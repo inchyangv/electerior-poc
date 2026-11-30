@@ -188,9 +188,10 @@ def test_pipeline_with_default_config_sends_nothing(env, monkeypatch):
                                     transport_factory=lambda c: pytest.fail("꺼져 있는데 전송 수단 생성"))
     last = pipeline.run(a)
     assert last["send_enabled"] is False and last["sent"] == 0 and t.sent == []
-    assert {s["name"]: s["status"] for s in last["steps"]}["발송"] == "꺼짐"
+    # 기본 설정은 발송 단계 자체를 건너뛴다([run] send = false)
+    assert {s["name"]: s["status"] for s in last["steps"]}["발송"] in ("꺼짐", "건너뜀")
     md = (tmp / "daily" / f"{last['day']}.md").read_text()
-    assert "## 발송" in md and "꺼짐" in md
+    assert "| 발송 | 건너뜀 |" in md or ("## 발송" in md and "꺼짐" in md)
 
 
 # ---------------------------------------------------------------- 발신 정보·보류 사유

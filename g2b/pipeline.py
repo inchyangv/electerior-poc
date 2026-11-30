@@ -539,6 +539,12 @@ def run(args) -> dict:
 
         full_cfg = _config.load(getattr(args, "config", None))
         run_cfg = full_cfg.run
+        # 범위 설정: [run] send / verify 가 꺼져 있으면 해당 단계를 건너뛴다(명령줄 --no-send/--no-verify 와 같음)
+        scope = getattr(getattr(args, "send_cfg", None), "run", None) or run_cfg  # 시험이 넘긴 설정이 있으면 그것을 따른다
+        if not getattr(scope, "send", False):
+            args.no_send = True
+        if not getattr(scope, "verify", False):
+            args.no_verify = True
         if getattr(args, "config", None) and getattr(args, "send_cfg", None) is None:
             args.send_cfg = full_cfg
         hist = ops.load_history(Path(args.history)) if getattr(args, "history", None) else ops.load_history()

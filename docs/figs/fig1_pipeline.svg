@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 652" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig1-title fig1-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 652" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig1-title fig1-desc"><rect data-bg="1" width="100%" height="100%" fill="#ffffff"/>
   <title id="fig1-title">매일 실행되는 공고 탐지와 사건 처리 흐름</title>
   <desc id="fig1-desc">매일 07:30 자동 실행한다. 첫째 줄은 수집, 파싱, 탐지, 선택적 LLM 2차 판정이다. 연결선을 따라 둘째 줄 왼쪽의 사건 등록·공문 초안으로 이어지고, 승인, 이메일 발송 또는 수동 접수, 수정 확인을 거쳐 종결한다. 첨부를 못 받은 공고는 판단 불가로 따로 센다. 사람 단계는 보라색 계열로 표시한다.</desc>
   <defs>

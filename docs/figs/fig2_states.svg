@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 550" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig2-title fig2-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 550" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig2-title fig2-desc"><rect data-bg="1" width="100%" height="100%" fill="#ffffff"/>
   <title id="fig2-title">사건 상태와 승인·송부 전이</title>
   <desc id="fig2-desc">탐지에서 검토대기, 승인, 송부, 확인중, 종결 순서로 진행한다. 검토대기는 기각되거나 보류로 유지될 수 있다. 사람은 review에서 승인하며, 자동 정책은 보류 사유가 하나도 없을 때만 승인한다. 이메일 발송 성공 또는 사람이 직접 접수한 뒤 기록하면 송부 상태가 된다. 수신 주소가 없으면 승인을 유지하며 수동 송부가 필요하다. 종결 결과는 정정됨, 취소됨, 미수정 마감이다.</desc>
   <defs>

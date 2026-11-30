@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 906" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig3-title fig3-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 906" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig3-title fig3-desc"><rect data-bg="1" width="100%" height="100%" fill="#ffffff"/>
   <title id="fig3-title">조달 단계에 따른 의견 제출과 신고 경로</title>
   <desc id="fig3-desc">시간축은 사전규격 공개, 입찰공고 게시, 입찰 마감, 개찰·계약 순이다. 사전규격 의견은 공개 중 제출한다. 수요기관 공문, 이의신청, 중기부·지방중기청 신고는 공고 게시부터 마감까지의 경로다. 조달청 신고센터는 전 기간 경로다. 수요기관 담당자 이메일만 자동 발송할 수 있으며, 나머지는 사람이 직접 처리한다. 각 경로의 법 조항과 설명은 요청된 원문을 표시한다.</desc>
   <defs>

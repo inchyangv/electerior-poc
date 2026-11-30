@@ -350,7 +350,8 @@ def test_run_sends_digest_and_redirect_copies(env):
         def send(self, msg):
             sent.append(msg)
 
-    c = config.Config(send=config.SendCfg(enabled=True, redirect_to="me@example.net", mail_from="x@resend.dev"))
+    c = config.Config(send=config.SendCfg(enabled=True, redirect_to="me@example.net", mail_from="x@resend.dev"),
+                      run=config.RunCfg(send=True))
     import os
 
     os.environ["RESEND_API_KEY"] = "re_test_only"
@@ -481,7 +482,8 @@ def test_review_approve_and_send_redirect_and_manual(env, monkeypatch):
             sent.append(msg)
 
     monkeypatch.setenv("RESEND_API_KEY", "re_test_only")
-    c = config.Config(send=config.SendCfg(enabled=True, redirect_to="me@example.net", mail_from="x@resend.dev"))
+    c = config.Config(send=config.SendCfg(enabled=True, redirect_to="me@example.net", mail_from="x@resend.dev"),
+                      run=config.RunCfg(send=True))
     lines = review.approve_and_maybe_send(s, "R26BK00000001-000", reviewer="kim", cfg=c, findings=data,
                                           send_now=True, transport=T())
     text = "\n".join(lines)
