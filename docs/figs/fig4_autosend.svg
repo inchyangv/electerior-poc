@@ -1,0 +1,157 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 936" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig4-title fig4-desc">
+  <title id="fig4-title">자동 발송 조건과 보류 사유 판정</title>
+  <desc id="fig4-desc">검토대기 사건은 자동 발송 설정, A 또는 T 등급, 보류 사유 유무, 수신 이메일, 시험 수신 전환 순으로 판단한다. 자동 발송이 꺼져 있으면 점검만 한다. 등급이 맞지 않거나 보류 사유가 있으면 검토대기를 유지한다. 수신 이메일이 없으면 승인 상태를 유지하고 수동 송부한다. 시험 모드는 본인 주소로만 보내며 제목에 [시험]을 붙이고 상태를 바꾸지 않는다. 실제 발송은 수요기관 담당자에게 보내고 송부 기록을 남긴다. 보류 사유 여덟 가지를 별도 상자에 표시한다.</desc>
+  <defs>
+    <marker id="fig4-arrow-line" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--line,#b9c3cd)" />
+    </marker>
+    <marker id="fig4-arrow-accent" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--accent,#0b6e6e)" />
+    </marker>
+    <marker id="fig4-arrow-muted" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--muted,#5b6876)" />
+    </marker>
+    <marker id="fig4-arrow-warn" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--warn,#b4541a)" />
+    </marker>
+    <marker id="fig4-arrow-human" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--human,#5a3fa0)" />
+    </marker>
+  </defs>
+  <g id="fig4-connections">
+    <path d="M 542 78 V 116" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-line)" />
+    <path d="M 542 198 V 250" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-accent)" />
+    <path d="M 542 324 V 382" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-accent)" />
+    <path d="M 542 464 V 526" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-accent)" />
+    <path d="M 542 606 V 668" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-accent)" />
+    <path d="M 542 748 V 820" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-accent)" />
+    <path d="M 702 157 H 762" fill="none" stroke="var(--muted,#5b6876)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-muted)" />
+    <path d="M 702 287 H 762" fill="none" stroke="var(--muted,#5b6876)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-muted)" />
+    <path d="M 702 423 H 762" fill="none" stroke="var(--warn,#b4541a)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-warn)" />
+    <path d="M 702 566 H 762" fill="none" stroke="var(--human,#5a3fa0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-human)" />
+    <path d="M 702 708 H 762" fill="none" stroke="var(--warn,#b4541a)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig4-arrow-warn)" />
+    <path d="M 342 423 H 382" fill="none" stroke="var(--warn,#b4541a)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4" />
+  </g>
+  <g id="fig4-nodes">
+    <rect x="382" y="24" width="320" height="54" rx="27" fill="var(--accent-soft,#dff1ef)" stroke="var(--accent,#0b6e6e)" stroke-width="1.5" />
+    <rect x="382" y="116" width="320" height="82" rx="22" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="382" y="250" width="320" height="74" rx="22" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="382" y="382" width="320" height="82" rx="22" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="382" y="526" width="320" height="80" rx="22" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="382" y="668" width="320" height="80" rx="22" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="762" y="125" width="286" height="64" rx="12" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="762" y="255" width="286" height="64" rx="12" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="762" y="385" width="286" height="76" rx="12" fill="var(--warn-soft,#fbe9dc)" stroke="var(--warn,#b4541a)" stroke-width="1.5" />
+    <rect x="762" y="530" width="286" height="72" rx="12" fill="var(--human-soft,#ece6f7)" stroke="var(--human,#5a3fa0)" stroke-width="1.5" />
+    <rect x="762" y="666" width="286" height="112" rx="12" fill="var(--warn-soft,#fbe9dc)" stroke="var(--warn,#b4541a)" stroke-width="1.5" />
+    <rect x="32" y="358" width="310" height="300" rx="14" fill="var(--warn-soft,#fbe9dc)" stroke="var(--warn,#b4541a)" stroke-width="1.5" />
+    <rect x="382" y="820" width="320" height="84" rx="14" fill="var(--accent-soft,#dff1ef)" stroke="var(--accent,#0b6e6e)" stroke-width="1.5" />
+  </g>
+  <g id="fig4-labels">
+    <text id="fig4-text-01" x="542" y="57" font-size="15" font-weight="700" fill="var(--accent,#0b6e6e)" text-anchor="middle">
+      <tspan x="542" y="57">검토대기 사건</tspan>
+    </text>
+    <text id="fig4-text-02" x="542" y="150" font-size="15" font-weight="600" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="542" y="150">자동 발송이 켜져 있는가</tspan>
+      <tspan x="542" y="173">(config.toml)</tspan>
+    </text>
+    <text id="fig4-text-03" x="542" y="293" font-size="15" font-weight="600" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="542" y="293">등급이 A 또는 T 인가</tspan>
+    </text>
+    <text id="fig4-text-04" x="542" y="416" font-size="15" font-weight="600" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="542" y="416">보류 사유가</tspan>
+      <tspan x="542" y="439">하나라도 있는가</tspan>
+    </text>
+    <text id="fig4-text-05" x="542" y="572" font-size="15" font-weight="600" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="542" y="572">수신 이메일이 있는가</tspan>
+    </text>
+    <text id="fig4-text-06" x="542" y="702" font-size="15" font-weight="600" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="542" y="702">시험 수신 전환이</tspan>
+      <tspan x="542" y="725">켜져 있는가</tspan>
+    </text>
+    <text id="fig4-text-07" x="556" y="229.0" font-size="14" font-weight="400" fill="var(--accent,#0b6e6e)" text-anchor="start">
+      <tspan x="556" y="229.0">예</tspan>
+    </text>
+    <text id="fig4-text-08" x="556" y="358.0" font-size="14" font-weight="400" fill="var(--accent,#0b6e6e)" text-anchor="start">
+      <tspan x="556" y="358.0">예</tspan>
+    </text>
+    <text id="fig4-text-09" x="556" y="500.0" font-size="14" font-weight="400" fill="var(--accent,#0b6e6e)" text-anchor="start">
+      <tspan x="556" y="500.0">아니오</tspan>
+    </text>
+    <text id="fig4-text-10" x="556" y="642.0" font-size="14" font-weight="400" fill="var(--accent,#0b6e6e)" text-anchor="start">
+      <tspan x="556" y="642.0">예</tspan>
+    </text>
+    <text id="fig4-text-11" x="556" y="789.0" font-size="14" font-weight="400" fill="var(--accent,#0b6e6e)" text-anchor="start">
+      <tspan x="556" y="789.0">아니오</tspan>
+    </text>
+    <text id="fig4-text-12" x="732" y="146" font-size="14" font-weight="400" fill="var(--muted,#5b6876)" text-anchor="middle">
+      <tspan x="732" y="146">아니오</tspan>
+    </text>
+    <text id="fig4-text-13" x="732" y="276" font-size="14" font-weight="400" fill="var(--muted,#5b6876)" text-anchor="middle">
+      <tspan x="732" y="276">아니오</tspan>
+    </text>
+    <text id="fig4-text-14" x="732" y="412" font-size="14" font-weight="400" fill="var(--warn,#b4541a)" text-anchor="middle">
+      <tspan x="732" y="412">예</tspan>
+    </text>
+    <text id="fig4-text-15" x="732" y="555" font-size="14" font-weight="400" fill="var(--human,#5a3fa0)" text-anchor="middle">
+      <tspan x="732" y="555">아니오</tspan>
+    </text>
+    <text id="fig4-text-16" x="732" y="697" font-size="14" font-weight="400" fill="var(--warn,#b4541a)" text-anchor="middle">
+      <tspan x="732" y="697">예</tspan>
+    </text>
+    <text id="fig4-text-17" x="905" y="163" font-size="14.5" font-weight="400" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="905" y="163">점검만 하고 보내지 않음</tspan>
+    </text>
+    <text id="fig4-text-18" x="905" y="293" font-size="14.5" font-weight="400" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="905" y="293">검토대기 유지</tspan>
+    </text>
+    <text id="fig4-text-19" x="905" y="416" font-size="14.5" font-weight="400" fill="var(--warn,#b4541a)" text-anchor="middle">
+      <tspan x="905" y="416">검토대기 유지</tspan>
+      <tspan x="905" y="439">(사유 기록)</tspan>
+    </text>
+    <text id="fig4-text-20" x="905" y="561" font-size="14.5" font-weight="400" fill="var(--human,#5a3fa0)" text-anchor="middle">
+      <tspan x="905" y="561">승인 유지 ·</tspan>
+      <tspan x="905" y="584">수동 송부 필요</tspan>
+    </text>
+    <text id="fig4-text-21" x="905" y="697" font-size="14.5" font-weight="400" fill="var(--warn,#b4541a)" text-anchor="middle">
+      <tspan x="905" y="697">본인 주소로만 발송</tspan>
+      <tspan x="905" y="722">제목에 [시험]</tspan>
+      <tspan x="905" y="747">상태 변화 없음</tspan>
+    </text>
+    <text id="fig4-text-22" x="50" y="388" font-size="15" font-weight="700" fill="var(--warn,#b4541a)" text-anchor="start">
+      <tspan x="50" y="388">보류 사유</tspan>
+    </text>
+    <text id="fig4-text-23" x="50" y="418" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="50" y="418">• 호환·연동 문맥</tspan>
+    </text>
+    <text id="fig4-text-24" x="50" y="444" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="50" y="444">• 근거가 공고 본문이 아님</tspan>
+    </text>
+    <text id="fig4-text-25" x="50" y="470" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="50" y="470">• 읽지 못한 첨부</tspan>
+    </text>
+    <text id="fig4-text-26" x="50" y="496" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="50" y="496">• 기관 판정이 추정</tspan>
+    </text>
+    <text id="fig4-text-27" x="50" y="522" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="50" y="522">• LLM 판정 없음 또는</tspan>
+    </text>
+    <text id="fig4-text-28" x="64" y="544" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="64" y="544">위반 가능성 낮음</tspan>
+    </text>
+    <text id="fig4-text-29" x="50" y="572" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="50" y="572">• 마감 24시간 이내</tspan>
+    </text>
+    <text id="fig4-text-30" x="50" y="598" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="50" y="598">• 발신 정보 미비 · 주소 출처 미확인</tspan>
+    </text>
+    <text id="fig4-text-31" x="50" y="624" font-size="14" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="50" y="624">• 탐지 신뢰도 high 아님 · 한도 초과</tspan>
+    </text>
+    <text id="fig4-text-32" x="542" y="854" font-size="15" font-weight="700" fill="var(--accent,#0b6e6e)" text-anchor="middle">
+      <tspan x="542" y="854">수요기관 담당자에게 발송</tspan>
+      <tspan x="542" y="879">→ 송부 기록</tspan>
+    </text>
+  </g>
+</svg>

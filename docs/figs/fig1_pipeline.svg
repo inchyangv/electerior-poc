@@ -1,0 +1,118 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 652" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig1-title fig1-desc">
+  <title id="fig1-title">매일 실행되는 공고 탐지와 사건 처리 흐름</title>
+  <desc id="fig1-desc">매일 07:30 자동 실행한다. 첫째 줄은 수집, 파싱, 탐지, 선택적 LLM 2차 판정이다. 연결선을 따라 둘째 줄 왼쪽의 사건 등록·공문 초안으로 이어지고, 승인, 이메일 발송 또는 수동 접수, 수정 확인을 거쳐 종결한다. 첨부를 못 받은 공고는 판단 불가로 따로 센다. 사람 단계는 보라색 계열로 표시한다.</desc>
+  <defs>
+    <marker id="fig1-arrow-line" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--line,#b9c3cd)" />
+    </marker>
+    <marker id="fig1-arrow-accent" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--accent,#0b6e6e)" />
+    </marker>
+  </defs>
+  <g id="fig1-connections">
+    <path d="M 268 166 H 292" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig1-arrow-line)" />
+    <path d="M 528 166 H 552" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig1-arrow-line)" />
+    <path d="M 788 166 H 812" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig1-arrow-line)" />
+    <path d="M 930 246 V 318 H 16 V 459 H 32" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig1-arrow-line)" />
+    <path d="M 268 459 H 292" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig1-arrow-line)" />
+    <path d="M 528 459 H 552" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig1-arrow-line)" />
+    <path d="M 788 459 H 812" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig1-arrow-line)" />
+    <path d="M 930 548 V 586" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig1-arrow-accent)" />
+  </g>
+  <g id="fig1-nodes">
+    <rect x="32" y="24" width="208" height="34" rx="17" fill="var(--accent-soft,#dff1ef)" stroke="var(--accent,#0b6e6e)" stroke-width="1.5" />
+    <rect x="32" y="86" width="236" height="160" rx="14" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="292" y="86" width="236" height="160" rx="14" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="552" y="86" width="236" height="160" rx="14" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="812" y="86" width="236" height="160" rx="14" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="32" y="370" width="236" height="178" rx="14" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="292" y="370" width="236" height="178" rx="14" fill="var(--human-soft,#ece6f7)" stroke="var(--human,#5a3fa0)" stroke-width="1.5" />
+    <rect x="552" y="370" width="236" height="178" rx="14" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="812" y="370" width="236" height="178" rx="14" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="48" y="492" width="104" height="32" rx="16" fill="var(--accent-soft,#dff1ef)" stroke="var(--accent,#0b6e6e)" stroke-width="1.5" />
+    <rect x="568" y="420" width="204" height="40" rx="10" fill="var(--accent-soft,#dff1ef)" stroke="var(--accent,#0b6e6e)" stroke-width="1.5" />
+    <rect x="568" y="494" width="204" height="40" rx="10" fill="var(--human-soft,#ece6f7)" stroke="var(--human,#5a3fa0)" stroke-width="1.5" />
+    <rect x="858" y="586" width="144" height="42" rx="21" fill="var(--accent-soft,#dff1ef)" stroke="var(--accent,#0b6e6e)" stroke-width="1.5" />
+  </g>
+  <g id="fig1-labels">
+    <text id="fig1-text-01" x="136" y="46" font-size="14.5" font-weight="700" fill="var(--accent,#0b6e6e)" text-anchor="middle">
+      <tspan x="136" y="46">매일 07:30 자동 실행</tspan>
+    </text>
+    <text id="fig1-text-02" x="48" y="114" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="48" y="114">① 수집</tspan>
+    </text>
+    <text id="fig1-text-03" x="48" y="146" font-size="14.5" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="48" y="146">나라장터 공개 화면</tspan>
+      <tspan x="48" y="170">공고 · 첨부 수집</tspan>
+      <tspan x="48" y="194">발주계획 · 사전규격</tspan>
+      <tspan x="48" y="218">첨부 포함</tspan>
+    </text>
+    <text id="fig1-text-04" x="308" y="114" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="308" y="114">② 파싱</tspan>
+    </text>
+    <text id="fig1-text-05" x="308" y="146" font-size="14.5" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="308" y="146">HWP · HWPX · PDF</tspan>
+      <tspan x="308" y="170">XLSX · ZIP</tspan>
+      <tspan x="308" y="194">스캔본은 OCR</tspan>
+    </text>
+    <text id="fig1-text-06" x="568" y="114" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="568" y="114">③ 탐지</tspan>
+    </text>
+    <text id="fig1-text-07" x="568" y="146" font-size="14.5" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="568" y="146">문구 패턴으로 등급 탐지</tspan>
+      <tspan x="568" y="170">A · T · S · M · P · B · C</tspan>
+      <tspan x="568" y="194">기관 유형 판정</tspan>
+    </text>
+    <text id="fig1-text-08" x="828" y="114" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="828" y="114">④ LLM 2차 판정</tspan>
+    </text>
+    <text id="fig1-text-09" x="828" y="146" font-size="14.5" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="828" y="146">선택적으로 수행</tspan>
+      <tspan x="828" y="170">인용문 검증</tspan>
+    </text>
+    <text id="fig1-text-10" x="568" y="272" font-size="14" font-weight="400" fill="var(--muted,#5b6876)" text-anchor="start">
+      <tspan x="568" y="272">첨부를 못 받은 공고는</tspan>
+      <tspan x="568" y="293">판단 불가로 따로 센다</tspan>
+    </text>
+    <text id="fig1-text-11" x="48" y="399" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="48" y="399">⑤ 사건 등록·공문 초안</tspan>
+    </text>
+    <text id="fig1-text-12" x="48" y="435" font-size="14.5" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="48" y="435">사건을 등록하고</tspan>
+      <tspan x="48" y="459">공문 초안 작성</tspan>
+    </text>
+    <text id="fig1-text-13" x="100" y="514" font-size="14.5" font-weight="700" fill="var(--accent,#0b6e6e)" text-anchor="middle">
+      <tspan x="100" y="514">검토대기</tspan>
+    </text>
+    <text id="fig1-text-14" x="308" y="399" font-size="15" font-weight="700" fill="var(--human,#5a3fa0)" text-anchor="start">
+      <tspan x="308" y="399">⑥ 승인</tspan>
+    </text>
+    <text id="fig1-text-15" x="308" y="445" font-size="14.5" font-weight="400" fill="var(--human,#5a3fa0)" text-anchor="start">
+      <tspan x="308" y="445">사람 검토</tspan>
+      <tspan x="308" y="469">또는 자동 정책</tspan>
+    </text>
+    <text id="fig1-text-16" x="568" y="399" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="568" y="399">⑦ 발송·접수</tspan>
+    </text>
+    <text id="fig1-text-17" x="670" y="446" font-size="14.5" font-weight="700" fill="var(--accent,#0b6e6e)" text-anchor="middle">
+      <tspan x="670" y="446">이메일 발송</tspan>
+    </text>
+    <text id="fig1-text-18" x="670" y="482" font-size="14" font-weight="400" fill="var(--muted,#5b6876)" text-anchor="middle">
+      <tspan x="670" y="482">또는</tspan>
+    </text>
+    <text id="fig1-text-19" x="670" y="520" font-size="14.5" font-weight="700" fill="var(--human,#5a3fa0)" text-anchor="middle">
+      <tspan x="670" y="520">수동 접수</tspan>
+    </text>
+    <text id="fig1-text-20" x="828" y="399" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="828" y="399">⑧ 수정 확인</tspan>
+    </text>
+    <text id="fig1-text-21" x="828" y="443" font-size="14.5" font-weight="400" fill="var(--fg,#16202a)" text-anchor="start">
+      <tspan x="828" y="443">정정 · 취소 여부 확인</tspan>
+      <tspan x="828" y="467">미수정 마감 여부 확인</tspan>
+    </text>
+    <text id="fig1-text-22" x="930" y="613" font-size="15" font-weight="700" fill="var(--accent,#0b6e6e)" text-anchor="middle">
+      <tspan x="930" y="613">종결</tspan>
+    </text>
+  </g>
+</svg>

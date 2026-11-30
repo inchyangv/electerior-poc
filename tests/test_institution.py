@@ -38,6 +38,7 @@ def test_public_matches_manual_table_by_name_only(lab):
     ("전남대학교", True, "국가"),
     ("서울특별시 서울시립대학교", True, "지방"),
     ("부경대학교 산학협력단", None, None),
+    ("충청북도 충북도립대학교 산학협력단", None, None),  # 도립(공립) 대학 산학협력단 — 사립으로 떨어지면 안 됨
     ("한양대학교 에리카산학협력단", False, "기타"),
     ("주식회사 마창대교", False, "기타"),
     ("각 수요기관", None, None),

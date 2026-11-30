@@ -116,6 +116,16 @@ def test_lock_prevents_concurrent_run(env):
             pipeline.run(args(env))
 
 
+def test_stale_lock_file_from_dead_process_does_not_block(env):
+    # 잠금은 flock(커널이 프로세스 종료 때 푼다) — 죽은 pid 가 적힌 파일이 남아 있어도 다음 실행은 잡고 자기 pid 로 덮어쓴다
+    import os
+
+    lock = env / "run.lock"
+    lock.write_text("pid=999999 started=2026-11-30 21:43:58\n")
+    with pipeline.run_lock(lock):
+        assert lock.read_text().startswith(f"pid={os.getpid()} ")
+
+
 def test_parse_since():
     assert pipeline.parse_since("1d") == 1 and pipeline.parse_since("3") == 3 and pipeline.parse_since(None) is None
     with pytest.raises(argparse.ArgumentTypeError):

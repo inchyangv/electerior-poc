@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import csv
 import re
+import time
 import json
 from dataclasses import asdict
 from datetime import datetime
@@ -416,15 +417,25 @@ def _llm_order(nid: str, v: dict) -> tuple:
     return (dk, gk, ik, nid)
 
 
+def _screen_order(nid: str, v: dict) -> tuple:
+    """선별 순서: 마감 전 > 공식 공공 확인 > 마감 임박순(밀린 첫 실행에서도 곧 마감되는 공고부터 본다)."""
+    from .cases import local_deadline, parse_dt
+
+    dl = parse_dt(local_deadline(nid))
+    dk, _gk, ik, _ = _llm_order(nid, v)
+    return (dk, ik, dl.timestamp() if dl else float("inf"), nid)
+
+
 def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | None = None, limit: int = 40,
-              cached_only: bool = False) -> dict:
+              cached_only: bool = False, deadline: float | None = None) -> dict:
     """후보에 LLM 2차 판정을 붙인다(등급은 바꾸지 않음). 판정은 근거 해시(evidence_hash)에 묶는다.
 
     - 하루 상한 limit 건(새 호출·캐시 모두 셈), 추천 가능성이 높은 순(_llm_order).
     - 근거 해시가 같은 기존 판정은 그대로 두고, 다르면 다시 판정(llm_judge 캐시가 있으면 호출 없이 재검증).
     - cached_only: 캐시에 있는 것만(새 호출 없음) — 시험·개발용.
     - 건당 실패는 건너뛰고 센다.
-    반환: {"status", "reason", "judged", "cached", "called", "failed", "skipped_cap", "skipped_uncached"}"""
+    - deadline(time.time() 기준): LLM 단계 시간 예산(선별과 공유)을 넘으면 남은 것은 다음 실행으로(skipped_budget).
+    반환: {"status", "reason", "judged", "cached", "called", "failed", "skipped_cap", "skipped_uncached", "skipped_budget"}"""
     from . import llm_judge
 
     try:
@@ -438,7 +449,7 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
             if v.get("grade") in grades and (only is None or nid in only) and not v.get("undecidable")
             and not ((v.get("llm") or {}).get("evidence_hash") and v["llm"]["evidence_hash"] == v.get("evidence_hash"))]
     todo.sort(key=lambda x: _llm_order(*x))
-    st = {"judged": 0, "cached": 0, "called": 0, "failed": 0, "skipped_cap": 0, "skipped_uncached": 0}
+    st = {"judged": 0, "cached": 0, "called": 0, "failed": 0, "skipped_cap": 0, "skipped_uncached": 0, "skipped_budget": 0}
     blocked = []
     saved = {}
     if cached_only:  # 판정마다 캐시 키가 다르다(2회 판정의 둘째 판정 등) — 실제 호출 함수를 막아 어떤 호출도 나가지 않게
@@ -454,6 +465,9 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
         for nid, v in todo:
             if st["judged"] + st["failed"] >= limit:
                 st["skipped_cap"] += 1
+                continue
+            if deadline is not None and time.time() > deadline:
+                st["skipped_budget"] += 1
                 continue
             docs = _docs_from_cache(nid, title=(v.get("meta") or {}).get("bidNtceNm") or "")
             n_blocked = len(blocked)
@@ -473,6 +487,102 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
             v["llm"] = r
             st["judged"] += 1
             st["cached" if r.get("cached") else "called"] += 1
+    finally:
+        for fn, f0 in saved.items():
+            setattr(llm_judge, fn, f0)
+    fp.write_text(json.dumps(findings, ensure_ascii=False, indent=1))
+    return {"status": "적용", "reason": "", **st}
+
+
+def _block_llm_calls(blocked: list) -> dict:
+    """캐시 전용 모드: 실제 호출 함수를 막는다(복원용 원래 함수 dict 반환)."""
+    from . import llm_judge
+
+    def _block(*a, **k):
+        blocked.append(1)
+        return None, {"error": "캐시 전용 모드 — 호출하지 않음"}
+
+    saved = {}
+    for fn in ("_call_cli", "_call_api"):
+        if hasattr(llm_judge, fn):
+            saved[fn] = getattr(llm_judge, fn)
+            setattr(llm_judge, fn, _block)
+    return saved
+
+
+def apply_screen(findings_path: Path | None = None, limit: int = 300, cached_only: bool = False,
+                 deadline: float | None = None) -> dict:
+    """LLM 선별(재현율 보강): 규칙 등급 '-'·C 공고 → 사전 필터(호출 없음) → 작은 모델 선별 → 통과하면 S 후보(screened)로 올린다.
+
+    - 2회 판정은 여기서 하지 않는다 — 다음 LLM 판정 단계(apply_llm)가 S 로서 같은 상한·순서로 판정한다.
+    - 탐지(cmd_scan)가 findings 를 새로 쓰므로 실행마다 다시 적용한다(선별 결과는 llm_cache 에 있어 다시 부르지 않음).
+    - limit: 하루 선별 호출 상한(새 호출만 셈, 날짜별 data/llm_cache/screen_usage.json). deadline: time.time() 기준 마감.
+    - 사전규격·판단 불가·마감 지난 공고는 건너뛴다. 건당 실패는 건너뛰고 센다.
+    반환: {"status", "reason", "eligible", "prefilter", "screened", "cached", "called", "passed", "failed",
+           "skipped_cap", "skipped_budget", "skipped_uncached", "passed_ids"}"""
+    import time as _time
+    from datetime import datetime
+
+    from . import llm_judge, prespec, screen
+    from .cases import local_deadline, parse_dt
+
+    try:
+        if not llm_judge.available():
+            return {"status": "미적용", "reason": "LLM 사용 불가(백엔드 없음)", "screened": 0, "passed": 0, "failed": 0}
+    except Exception as e:  # noqa: BLE001
+        return {"status": "미적용", "reason": f"available() 오류 {e}", "screened": 0, "passed": 0, "failed": 0}
+    fp = findings_path or (DATA / "findings_g2b.json")
+    findings = json.loads(fp.read_text())
+    now = datetime.now()
+    todo = []
+    for nid, v in findings.items():
+        if v.get("grade") not in ("-", "C") or v.get("undecidable") or v.get("screened"):
+            continue
+        if prespec.is_prespec(v.get("meta")) or v.get("stage") == prespec.STAGE:
+            continue
+        dl = parse_dt(local_deadline(nid))
+        if dl and dl < now:
+            continue
+        todo.append((nid, v))
+    todo.sort(key=lambda x: _screen_order(*x))
+    st = {"eligible": len(todo), "prefilter": 0, "screened": 0, "cached": 0, "called": 0, "passed": 0, "failed": 0,
+          "skipped_cap": 0, "skipped_budget": 0, "skipped_uncached": 0, "passed_ids": []}
+    blocked: list = []
+    saved = _block_llm_calls(blocked) if cached_only else {}
+    try:
+        for nid, v in todo:
+            docs = _docs_from_cache(nid, title=(v.get("meta") or {}).get("bidNtceNm") or "")
+            ok, _why = screen.prefilter(v, docs)
+            if not ok:
+                continue
+            st["prefilter"] += 1
+            if deadline is not None and _time.time() > deadline:
+                st["skipped_budget"] += 1
+                continue
+            cnt: dict = {}
+            n_blocked = len(blocked)
+            try:
+                r = screen.run(nid, v, docs, judge=False, cap=limit, stats=cnt)
+            except Exception as e:  # noqa: BLE001
+                st["failed"] += 1
+                print(f"  LLM 선별 실패 {nid}: {type(e).__name__}: {e}")
+                continue
+            sc = r.get("screen")
+            if sc is None:
+                if cnt.get("capped"):
+                    st["skipped_cap"] += 1
+                elif cached_only and len(blocked) > n_blocked:
+                    st["skipped_uncached"] += 1
+                else:
+                    st["failed"] += 1
+                continue
+            st["screened"] += 1
+            st["cached" if sc.get("cached") else "called"] += 1
+            if r.get("promote"):
+                findings[nid] = screen.promote(v, r)
+                findings[nid]["screen"] = {k: sc.get(k) for k in ("item", "brand", "model", "file", "quote")}
+                st["passed"] += 1
+                st["passed_ids"].append(nid)
     finally:
         for fn, f0 in saved.items():
             setattr(llm_judge, fn, f0)

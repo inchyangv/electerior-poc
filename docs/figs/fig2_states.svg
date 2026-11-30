@@ -1,0 +1,95 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 550" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig2-title fig2-desc">
+  <title id="fig2-title">사건 상태와 승인·송부 전이</title>
+  <desc id="fig2-desc">탐지에서 검토대기, 승인, 송부, 확인중, 종결 순서로 진행한다. 검토대기는 기각되거나 보류로 유지될 수 있다. 사람은 review에서 승인하며, 자동 정책은 보류 사유가 하나도 없을 때만 승인한다. 이메일 발송 성공 또는 사람이 직접 접수한 뒤 기록하면 송부 상태가 된다. 수신 주소가 없으면 승인을 유지하며 수동 송부가 필요하다. 종결 결과는 정정됨, 취소됨, 미수정 마감이다.</desc>
+  <defs>
+    <marker id="fig2-arrow-line" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--line,#b9c3cd)" />
+    </marker>
+    <marker id="fig2-arrow-human" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--human,#5a3fa0)" />
+    </marker>
+    <marker id="fig2-arrow-warn" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--warn,#b4541a)" />
+    </marker>
+    <marker id="fig2-arrow-accent" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--accent,#0b6e6e)" />
+    </marker>
+  </defs>
+  <g id="fig2-connections">
+    <path d="M 98 260 H 130" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-line)" />
+    <path d="M 242 248 H 272 V 104 H 432 V 230" fill="none" stroke="var(--human,#5a3fa0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-human)" />
+    <path d="M 164 230 V 190 H 208 V 230" fill="none" stroke="var(--warn,#b4541a)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-warn)" />
+    <path d="M 242 274 H 278 V 370 H 432 V 290" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-accent)" />
+    <path d="M 160 290 V 466" fill="none" stroke="var(--human,#5a3fa0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-human)" />
+    <path d="M 470 260 H 644" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-accent)" />
+    <path d="M 450 290 V 314 H 484" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4" />
+    <path d="M 720 260 H 756" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-line)" />
+    <path d="M 844 260 H 878" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-line)" />
+    <path d="M 954 260 H 966 V 218 M 966 260 V 302" fill="none" stroke="var(--line,#b9c3cd)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 966 218 H 978" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-accent)" />
+    <path d="M 966 260 H 978" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-accent)" />
+    <path d="M 966 302 H 978" fill="none" stroke="var(--accent,#0b6e6e)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#fig2-arrow-accent)" />
+  </g>
+  <g id="fig2-nodes">
+    <rect x="24" y="230" width="74" height="60" rx="12" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="130" y="230" width="112" height="60" rx="12" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="394" y="230" width="76" height="60" rx="12" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="644" y="230" width="76" height="60" rx="12" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="756" y="230" width="88" height="60" rx="12" fill="var(--card,#ffffff)" stroke="var(--line,#b9c3cd)" stroke-width="1.5" />
+    <rect x="878" y="230" width="76" height="60" rx="12" fill="var(--accent-soft,#dff1ef)" stroke="var(--accent,#0b6e6e)" stroke-width="1.5" />
+    <rect x="112" y="466" width="148" height="56" rx="12" fill="var(--human-soft,#ece6f7)" stroke="var(--human,#5a3fa0)" stroke-width="1.5" />
+  </g>
+  <g id="fig2-labels">
+    <text id="fig2-text-01" x="61.0" y="267" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="61.0" y="267">탐지</tspan>
+    </text>
+    <text id="fig2-text-02" x="186.0" y="267" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="186.0" y="267">검토대기</tspan>
+    </text>
+    <text id="fig2-text-03" x="432.0" y="267" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="432.0" y="267">승인</tspan>
+    </text>
+    <text id="fig2-text-04" x="682.0" y="267" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="682.0" y="267">송부</tspan>
+    </text>
+    <text id="fig2-text-05" x="800.0" y="267" font-size="15" font-weight="700" fill="var(--fg,#16202a)" text-anchor="middle">
+      <tspan x="800.0" y="267">확인중</tspan>
+    </text>
+    <text id="fig2-text-06" x="916.0" y="267" font-size="15" font-weight="700" fill="var(--accent,#0b6e6e)" text-anchor="middle">
+      <tspan x="916.0" y="267">종결</tspan>
+    </text>
+    <text id="fig2-text-07" x="342" y="86" font-size="14" font-weight="700" fill="var(--human,#5a3fa0)" text-anchor="middle">
+      <tspan x="342" y="86">사람이 review 에서 승인</tspan>
+    </text>
+    <text id="fig2-text-08" x="186" y="173" font-size="14" font-weight="400" fill="var(--warn,#b4541a)" text-anchor="middle">
+      <tspan x="186" y="173">보류(상태 유지)</tspan>
+    </text>
+    <text id="fig2-text-09" x="352" y="401" font-size="14" font-weight="700" fill="var(--accent,#0b6e6e)" text-anchor="middle">
+      <tspan x="352" y="401">자동 정책</tspan>
+      <tspan x="352" y="424">(보류 사유가 하나도 없을 때만)</tspan>
+    </text>
+    <text id="fig2-text-10" x="186" y="500" font-size="15" font-weight="700" fill="var(--human,#5a3fa0)" text-anchor="middle">
+      <tspan x="186" y="500">기각</tspan>
+    </text>
+    <text id="fig2-text-11" x="557" y="175" font-size="14" font-weight="400" fill="var(--muted,#5b6876)" text-anchor="middle">
+      <tspan x="557" y="175">이메일 발송 성공</tspan>
+      <tspan x="557" y="198">또는 사람이 직접</tspan>
+      <tspan x="557" y="221">접수 후 기록</tspan>
+    </text>
+    <text id="fig2-text-12" x="558" y="311" font-size="14" font-weight="400" fill="var(--human,#5a3fa0)" text-anchor="middle">
+      <tspan x="558" y="311">수신 주소 없음 →</tspan>
+      <tspan x="558" y="334">수동 송부 필요</tspan>
+      <tspan x="558" y="357">(승인 유지)</tspan>
+    </text>
+    <text id="fig2-text-13" x="986" y="223" font-size="14" font-weight="400" fill="var(--accent,#0b6e6e)" text-anchor="start">
+      <tspan x="986" y="223">정정됨</tspan>
+    </text>
+    <text id="fig2-text-14" x="986" y="265" font-size="14" font-weight="400" fill="var(--accent,#0b6e6e)" text-anchor="start">
+      <tspan x="986" y="265">취소됨</tspan>
+    </text>
+    <text id="fig2-text-15" x="986" y="307" font-size="14" font-weight="400" fill="var(--accent,#0b6e6e)" text-anchor="start">
+      <tspan x="986" y="307">미수정 마감</tspan>
+    </text>
+  </g>
+</svg>

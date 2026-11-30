@@ -169,6 +169,40 @@ def test_m_candidate_sme_only_and_other_priority_purchases():
     sme = "입찰참가자격: 판로지원법 시행령 제2조의2에 따른 소기업 또는 소상공인인 업체이어야 합니다. " + "가" * 6000
     ok, why = _m({"public": True, "kind": "국가기관", "reason": ""}, body=sme)
     assert not ok and "소기업" in why
+    cert = ("라.「중소기업기본법」제2조에 따른 소기업자 및 「소상공인 보호 및 지원에 관한 법률」 제2조에 따른 소기업 또는 소상공인으로서 "
+            "「중·소기업·소상공인 및 장애인기업 확인요령」에 따라 발급된 소기업·소상공인확인서(입찰마감일 전일까지 발급된 것으로 "
+            "유효기간 내에 있어야 함)를 소지한 업체 ") + "가" * 6000
+    assert not _m({"public": True, "kind": "지방자치단체", "reason": ""}, body=cert)[0]
+    broken = "「중소기업기본법」 제2조 제2항에 따른 소기업 또는 「소상공인 보호 및 지원에 관한 법\n    률」 제2조에 따른 소상공인으로 " + "가" * 6000
+    assert not _m({"public": True, "kind": "공립학교", "reason": ""}, body=broken)[0]
+
+
+@pytest.mark.parametrize("title", ["26년도 재생에너지 공급인증서(REC) 구매", "백수 학산1리 마을 농기계 구입 지원-민간대행",
+                                   "2027년도 국립중앙청소년디딤센터 식당 식자재 구매 입찰 공고",
+                                   "2027학년도 서울탑산초등학교 돌봄교실 간식 구매 2인 견적 제출 수의계약 공고"])
+def test_m_not_for_rights_private_agency_or_item_lists(title):
+    f = detect.Finding()
+    ok, why = detect.m_candidate(f, ["x(1)"], 1e8, "가" * 6000, title, {"public": True, "kind": "지자체", "reason": ""})
+    assert not ok and why
+
+
+def test_mandate_with_capability_compat_is_forced_but_existing_equipment_is_not():
+    # 요구 성능으로서의 '호환'은 정당 사유가 아니다(week 852779), 같은 문단의 '동급이상'(용량)도 상표를 열어 두지 않는다
+    f = detect.analyze([("시방서.hwpx", "- 전기히트펌프 실내기·실외기는 PC통신 호환(100%)되어 자동(중앙)제어가 가능한 엘지전자 제품으로 한다.\n"
+                                       "- 수량 및 규격: 붙임 설계내역서 참조 ※ 정격 냉ㆍ난방능력이 요구 성능과 동급이상")])
+    assert f.grade == "T"
+    # 기존 설비 증설(앞 문단)의 '정품·호환성' 요구는 강제로 보지 않는다(week 859173)
+    f = detect.analyze([("상세규격서.hwp", "발주처 가상화 서버(Dell R770)에 메모리 512Gbyte 증설을 위해 아래 사양과 규격을 만족하는 제품을 납품 및 설치하여야 한다. "
+                                        "① Main System 서버용 메모리 모듈 64GB DDR5 8개 512G ② Option - 입찰 시 제조사(Dell)가 발행한 정품 및 호환성을 인증하는 확인서를 제출하여야 한다.")])
+    assert f.grade not in ("A", "T")
+
+
+def test_item_list_purchase_title():
+    assert detect.item_list_purchase("2027년 수술 및 진료재료 구매(1군)")
+    assert detect.item_list_purchase("(재공고)검사재료 CD30 외 1,432종 구매(단가계약)")
+    assert not detect.item_list_purchase("의료장비 2종 구매(전자동혈액응고시간분석기, 양압지속유지기)")
+    assert not detect.item_list_purchase("중앙보훈병원 미생물 검사장비 2종 구매")
+    assert not detect.item_list_purchase("실험실 시약장 구매")
     for w in ("수의계약 사유: 중증 장애인 생산품 우선구매 특별법 제7조", "수의계약 사유: 생산자가 1인인 경우", "중소기업자간 경쟁 입찰계약 예외 사유서"):
         assert not _m({"public": True, "kind": "국가기관", "reason": ""}, body=w + " " + "가" * 6000)[0], w
 
