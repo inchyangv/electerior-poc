@@ -1,0 +1,10 @@
+# 수집·탐지·사건 데이터(공고 원문, 사건 대장, 공문 초안, 로그)는 저장소에 넣지 않는다
+data/
+# 로컬 설정(발신 명의·연락처). 예시는 config.example.toml
+config.toml
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

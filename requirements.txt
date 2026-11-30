@@ -1,0 +1,13 @@
+olefile
+cryptography
+pypdf
+openpyxl
+xlrd
+playwright
+pytest
+# 그림 크기로 대형 도면 스캔을 가려낸다(없으면 파일명 규칙만 사용)
+pillow
+# 선택: LLM 2차 판정(g2b/llm_judge.py). ANTHROPIC_API_KEY 가 없으면 쓰지 않는다
+anthropic
+# 선택(시스템): tesseract + kor/eng 언어 데이터(OCR), poppler(pdftotext, pdftoppm)
+python-docx

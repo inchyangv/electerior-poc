@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 나라장터 공고 점검 일일 실행(사용자 에이전트). scripts/install_launchd.sh 가 __ROOT__ 를 채워
+     ~/Library/LaunchAgents/com.electerior.g2b.daily.plist 로 설치한다. 이메일 발송은 config.toml [send] enabled=true 일 때만. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.electerior.g2b.daily</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/bash</string>
+		<string>__ROOT__/scripts/run_daily.sh</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__ROOT__</string>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>7</integer>
+		<key>Minute</key>
+		<integer>30</integer>
+	</dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>LANG</key>
+		<string>ko_KR.UTF-8</string>
+		<key>PYTHONUNBUFFERED</key>
+		<string>1</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>__ROOT__/data/logs/launchd.out.log</string>
+	<key>StandardErrorPath</key>
+	<string>__ROOT__/data/logs/launchd.err.log</string>
+	<key>RunAtLoad</key>
+	<false/>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>LowPriorityIO</key>
+	<true/>
+</dict>
+</plist>
