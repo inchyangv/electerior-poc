@@ -66,6 +66,19 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None) -> di
         out["missing"].append(f"첨부 일부만 읽음({len(v['parse_partial'])}건)")
     if v.get("attach_incomplete"):
         out["missing"].append("첨부 일부만 받음")
+    # 수의계약(N-8): 카드에 표시하고, 소액(추정가격 2천만원 이하·미상)·1인 견적·수의시담은 추천하지 않는다.
+    # 근거: 국가계약법 시행령 제30조제1항제2호·지방계약법 시행령 제30조제1항제2호(2천만원 이하는 1인 견적 가능 — 상대방을
+    # 정해 사는 구조라 상표 지정이 경쟁 제한인지 불확실), 같은 조 제2항(2천만원 초과 소액수의는 전자조달 견적 경쟁).
+    if not pre and _is_suui(v):
+        su = v.get("suui") or {}
+        price = float(v.get("price") or su.get("price") or 0)
+        method = su.get("method") or (v.get("meta") or {}).get("cntrctCnclsMthdNm") or ""
+        one = su.get("one") if su else False
+        if not price or price <= 20_000_000 or one:
+            out["missing"].append(f"수의계약 소액·1인 견적({method}, 추정가격 {int(price):,}원) — 상표 지정 적용 여부 사람 확인"
+                                  if price else f"수의계약({method}), 추정가격 미상 — 상표 지정 적용 여부 사람 확인")
+        else:
+            out["ok"].append(f"수의계약({method}, 추정가격 {int(price):,}원 — 견적 경쟁)")
     # LLM: 독립 판정 2회 이상이 모두 '위반 가능성 높음'이어야 추천
     llm = v.get("llm") or {}
     if not llm:
@@ -93,6 +106,10 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None) -> di
         out["level"], out["why"] = "추천", out["ok"]
     out["letter"] = "opinion" if pre else ("sme" if grade in SME_GRADES else "agency")
     return out
+
+
+def _is_suui(v: dict) -> bool:
+    return bool(v.get("suui")) or "수의" in str((v.get("meta") or {}).get("cntrctCnclsMthdNm") or "")
 
 
 def llm_agrees_high(llm: dict | None) -> bool:

@@ -109,7 +109,7 @@ def _by_name(name: str) -> tuple[bool | None, str | None, str, str]:
                 return None, None, "국립대 산학협력단", "국립대학 산학협력단은 별도 법인 — 판로지원법 '국립 교육기관' 해당 여부 불명확"
             return False, "기타", "사립대 산학협력단", "사립대학 산학협력단 — 판로지원법 공공기관 아님"
         if _GIST.search(name):
-            return None, "국가", "과학기술원", "특별법 법인(과학기술원) — 공운법 공공기관 지정 여부 확인 필요"
+            return False, "기타", "과학기술원", "특별법 법인(과학기술원) — 판로지원법 시행령 제2조제1항 열거·공운법 지정 목록에 없음"
         if national:
             reg = "지방" if re.search(r"시립|도립", name) else "국가"
             return True, reg, "국립·공립 대학", "판로지원법 제2조제2호아목(국립·공립 교육기관)"
@@ -323,6 +323,12 @@ def _decide(name: str, meta: dict) -> tuple[bool | None, str | None, str, list[s
                 return True, reg, f"국립·공립 대학({sub})", R + ["판로지원법 제2조제2호아목(국립·공립 교육기관)"], "list"
             if sub == "사립":
                 return False, "기타", "사립대 산학협력단" if iucf else "사립대학", R + ["사립 — 판로지원법 공공기관 아님"], "list"
+            if sub == "특별법법인" and _GIST.search(lname):
+                # N-11(2026-12-01): 과학기술원은 판로지원법 제2조제2호 가~사목 어디에도 없다 — 국가기관(국가재정법 제6조) 아님,
+                # 시행령 제2조제1항 열거 특별법 법인(중기중앙회·농협·수협·산림조합·한국은행·대한상의) 아님, 공운법 지정 목록
+                # (알리오, refdata as_of)에 없음(지정 해제), 아목은 국립·공립 교육기관만. 한국해양과학기술원(알리오 기타공공기관)은 다른 기관.
+                return False, "기타", "과학기술원(특별법 법인)", R + [
+                    "판로지원법 제2조제2호 열거에 없음: 시행령 제2조제1항 특별법 법인 목록·알리오 공운법 지정 목록 모두 해당 없음"], "list"
             return None, None, f"대학({sub})", R + [f"설립구분 '{sub}' — 판로지원법 열거 해당 여부 사람 확인"], "list"
     lg = _local_gov(name)
     if lg and re.search(r"교육청|교육지원청", name or ""):

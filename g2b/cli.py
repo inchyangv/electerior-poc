@@ -292,8 +292,13 @@ def carry_llm(prev: dict, grade: str, n_hits: int, ehash: str) -> dict | None:
     return llm
 
 
-def undecidable(state: str, kind: str, note: str) -> str:
-    """탐지 대상에서 뺄 사유(없으면 빈 문자열)."""
+def undecidable(state: str, kind: str, note: str, has_text: bool = True) -> str:
+    """탐지 대상에서 뺄 사유(없으면 빈 문자열).
+    has_text=False: 원문 폴더에서 읽은 문서가 하나도 없음(첨부 0개에 공고상세도 없음). 수집 기록(meta)이 없는 예전 행은
+    attach_state 가 비어 '받음'으로 취급되던 것 — recall 표본에서 8건이 판단 가능으로 잘못 셈(N-10).
+    공고상세만 있고 첨부가 원래 없는 공고('원래 없음')는 공고상세의 품목·규격으로 판단할 수 있어 그대로 둔다."""
+    if not has_text:
+        return "원문 없음 — 첨부와 공고상세 텍스트가 모두 없음" + (f"({note})" if note else "")
     if kind.startswith("연계기관"):
         return f"연계기관 공고 — {note or '첨부가 원문 시스템에 있음'}"
     if state == "받지 못함":
@@ -317,7 +322,7 @@ def _scan(folders: list[Path], notices: dict, tag: str):
         f = detect.analyze(docs, title=meta.get("bidNtceNm", ""), agency=meta.get("dminsttNm", "") or "")
         detail = load_detail(nid)
         a_state, a_note, a_kind = attach_status(meta, detail)
-        undec = undecidable(a_state, a_kind, a_note)
+        undec = undecidable(a_state, a_kind, a_note, has_text=any((t or "").strip() for n, t in docs if n != "공고명"))
         raw_grade = f.grade
         if undec:
             f.grade = "-"  # 근거 문서가 빠졌으니 등급을 매기지 않는다('판단 불가'로 따로 셈)

@@ -136,12 +136,12 @@ def load_detector(path: str | None):
     return mod
 
 
-def _undecidable(meta: dict, detail: dict | None) -> str:
+def _undecidable(meta: dict, detail: dict | None, has_text: bool = True) -> str:
     try:
         from . import cli
 
         st, note, kind = cli.attach_status(meta, detail or {})
-        return cli.undecidable(st, kind, note)
+        return cli.undecidable(st, kind, note, has_text)
     except Exception:  # noqa: BLE001 — cli 가 바뀌어도 평가는 돈다
         return ""
 
@@ -166,7 +166,7 @@ def judge_notice(nid: str, notices: dict | None = None, det=None) -> dict:
     detail = _detail(nid)
     inst = institution.classify(meta, detail)
     comp, price = competition_items(detail)
-    undec = _undecidable(meta, detail)
+    undec = _undecidable(meta, detail, any((t or "").strip() for n, t in docs if n != "공고명"))
     raw_grade = f.grade
     if undec:
         f.grade = "-"
