@@ -7,7 +7,7 @@ from g2b import evalset
 
 DOC = evalset.load_labels()
 LABELS = DOC["labels"]
-GRADES = set("ATMPBC-")
+GRADES = set("ATSMPBC-")
 
 
 def test_labels_well_formed():
@@ -40,3 +40,42 @@ KEY = ["R26BK01863166-000", "R26BK01861344-000", "R26BK01843814-000", "R26BK0183
 def test_regression_on_collected_notices(nid):
     lab = next(lab for lab in LABELS if lab["id"] == nid)
     assert evalset.grade_notice(nid)["grade"] in lab["accept"]
+
+
+def test_splits_scored_separately():
+    labels = [{"id": "a", "expect": "A", "accept": ["A"], "category": "x", "split": "dev"},
+              {"id": "b", "expect": "-", "accept": ["-"], "category": "x", "split": "holdout_a"},
+              {"id": "c", "expect": "T", "accept": ["T"], "category": "x", "split": "holdout_b"}]
+    res = evalset.score_splits(labels, {"a": "A", "b": "A", "c": "T"}, conf={"a": "high", "b": "low", "c": "high"})
+    assert set(res) >= {"all", "dev", "holdout", "holdout_a", "holdout_b"}
+    assert res["holdout"]["공문대상(A·T)"]["precision"] == 0.5
+    assert res["holdout"]["자동발송(A·T+공공+high)"]["precision"] == 1.0
+    assert res["dev"]["공문대상(A·T)"]["tp"] == 1
+
+
+def test_llm_eval_metrics(tmp_path, monkeypatch):
+    from g2b import llm_judge
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(llm_judge, "_claude_bin", lambda: None)
+    labels = [{"id": "a", "expect": "A", "accept": ["A"], "category": "x", "split": "dev"},
+              {"id": "b", "expect": "-", "accept": ["-"], "category": "오탐: x", "split": "day1"},
+              {"id": "c", "expect": "S", "accept": ["S"], "category": "x", "split": "dev"},
+              {"id": "d", "expect": "-", "accept": ["-"], "category": "x", "split": "dev"}]
+    rows = {"a": {"grade": "A"}, "b": {"grade": "A"}, "c": {"grade": "-"}, "d": {"grade": "-"}}
+    assert evalset.llm_eval(labels, rows, tmp_path / "r.json")["status"] == "미적용"
+    assert [l["id"] for l in evalset.llm_select(labels, rows)] == ["a", "b", "c"]
+    answers = {"a": {"ok": True, "verdict": "위반 가능성 높음", "confidence": "high", "seconds": 3},
+               "b": {"ok": True, "verdict": "위반 가능성 낮음", "confidence": "high", "seconds": 5},
+               "c": None}
+    monkeypatch.setattr(llm_judge, "available", lambda: True)
+    monkeypatch.setattr(llm_judge, "judge", lambda nid, v, docs, use_cache=True: answers[nid])
+    monkeypatch.setattr(evalset, "read_docs", lambda folder: ([], {}))
+    r = evalset.llm_eval(labels, rows, tmp_path / "r.json")
+    assert (r["llm"]["tp"], r["llm"]["fp"], r["llm"]["fn"]) == (1, 0, 1)
+    assert (r["rule_ATS"]["tp"], r["rule_ATS"]["fp"]) == (1, 1)
+    assert (r["rule_ATS_and_llm"]["tp"], r["rule_ATS_and_llm"]["fp"]) == (1, 0)
+    assert r["failed"] == ["c"] and r["seconds_mean"] == 4.0
+
+
+def test_every_label_has_split():
+    assert {lab["split"] for lab in LABELS} <= {"dev", "holdout_a", "holdout_b", "holdout2", "day1"}

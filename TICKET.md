@@ -158,6 +158,123 @@ launchd 등록 완료(매일 07:30), 첫 자동 실행이 종료 코드 0 으로
 - 현재 수집분: 공고 282건 중 수요기관 담당자 이메일이 있는 것 50건(18%). 검토대기 6건 중 2건(R26BK01744198, R26BK01846198).
 - 남은 것: 실제 SMTP(계정·Keychain) 시험 전송, 수신 기관의 메일 수신 정책 확인, 발신 명의 결정(열려 있는 결정 참고).
 
+### S-2 .env·시험 수신 전환·LLM 동의 조건
+- 상태: **구현·시험 완료.** 로컬 SMTP 서버(127.0.0.1, STARTTLS·AUTH 필수)로 실제 소켓 경로 확인. 외부 메일 서버 전송 0회.
+- `.env`(저장소 루트, 외부 패키지 없는 파서, 이미 설정된 환경변수 우선, config.toml 보다 우선)에 비밀·개인 정보를 모은다.
+  `.env.example` 에 항목별 필수 여부·용도. `python -m g2b settings` 로 적용 상태(가림) 확인. launchd 실행(`run_daily.sh`)에서도 읽힘 확인.
+  발송 스위치(`enabled`)는 config.toml 에서만, 시험 수신 주소는 .env 에서만 받는다.
+- 시험 수신 전환 `G2B_SEND_REDIRECT_TO`: 모든 발송을 그 주소 하나로(메시지·봉투·전송 직전 세 곳에서 확인, 다르면 거부), 제목 `[시험]`,
+  원래 수신자는 본문 맨 위·`X-Original-To`, bcc 무시, 수신 주소·발신 명의 없어도 가능, 상태 변화 없음, 기록 `redirect`(실제 발송을 막지 않음).
+- `[send] require_llm = true`(기본): 실제 자동 승인은 LLM 판정이 검증을 통과했고 위반 가능성 '높음'일 때만. 시험 전환에는 적용 안 함.
+- SMTP: EHLO 이름을 보내는 주소 도메인으로 지정(지정하지 않으면 macOS 에서 `getfqdn()` 으로 건당 약 35초), CA 파일 지정(`G2B_SMTP_CAFILE`), HWP MIME 형식.
+- 남은 것: 실제 계정으로 본인 주소 시험 발송(사람), 수신 메일 클라이언트에서 한글 첨부 파일명 표시 확인.
+
+### S-3 Resend 채널(기본)
+- 상태: **구현·시험 완료. resend.com 실제 호출 0회**(키 없음). 공식 문서로 확인한 사양으로 구현, 로컬 가짜 HTTP 서버로 실제 소켓 경로 확인.
+- `[send] channel = "resend"(기본) | "smtp"`. 표준 라이브러리 HTTP(SDK 없음): `POST https://api.resend.com/emails`,
+  `Authorization: Bearer`, `User-Agent`(필수), `Idempotency-Key`(실제 `g2b-letter/<사건 ID>`, 24시간), 첨부 base64(인코딩 뒤 40MB → 원본 29MB 상한),
+  응답 `id` 를 `sends.provider_id` 에 기록. HTTP 오류는 `Resend <코드> <name>: <message>` 로 기록하고 상태는 그대로.
+- `.env`: `RESEND_API_KEY`, `G2B_MAIL_FROM`(인증 전 `onboarding@resend.dev`), `G2B_RESEND_API_URL`(시험용, http 는 localhost 만).
+  `@resend.dev` 발신 주소로는 실제 수신자에게 보내지 않는다(Resend 가 계정 소유자 주소로만 허용) — 시험 전환에서만.
+- 남은 것: Resend 가입·키 발급·발신 도메인 DNS 인증(사람), 실제 API 로 본인 주소 시험 발송.
+
+### R-4 저장소 정리
+- 상태: 완료. 예전 평면 초안(`data/letters/*_agency.md`·`*_sme.md`), `data/backfill.log`·`collect2.log`, 빈 `data/recheck/`, 예전 dry-run `.eml` 삭제.
+  `scripts/backfill_attachments.py` → `python -m g2b refetch --missing-state | --nid … [--list]` 로 흡수. cli.py 의 예전 M 규칙 폴백·가드 정리.
+- `data/eval/` 은 평가 작업 중이라 손대지 않음.
+
+### S-4 수신 이메일 확보(본문 추출·기관 도메인 확인)
+- 상태: **구현·시험 완료.** `g2b/recipients.py`, `python -m g2b recipients [--coverage | --nid | --unverified]`.
+- 결정 순서: 나라장터 담당자 정보 → 공고 문서 본문(계약·입찰 담당 > 공고·규격 담당 > 수요기관 담당, 파싱 캐시의 문서 단위 텍스트) → `[send.recipients]`.
+  잡음 제외: 전자세금계산서 안내 주소, webmaster 등 대표 주소, 규정·기준서 문서와 '관련단체·작성기관' 문맥. 개인 메일은 후보로만.
+- 기관 도메인: 같은 기관의 나라장터 담당자 도메인(수집분에서 학습), `[send.agency_domains]`, 국가기관·지자체·교육청·공립학교의 korea.kr·*.go.kr.
+- 자동 발송: 출처가 나라장터 담당자 정보(개인 메일 제외) 또는 공고 문서 담당자 문맥 + 기관 도메인 확인일 때만. 근거는 review.md·`send --check`.
+- 확보율(수집분 489건): 나라장터 담당자 14% → 본문 추출 포함 20%, 자동 발송 가능 15%. A 1/1, T 0/2, M 1/4(자동 가능 1). S 후보 아직 없음.
+  본문 추출로 고른 28건 중 자동 가능 7건(정부 공용 도메인), 나머지 21건은 도메인 미확인 — `--unverified` 목록을 사람이 확인해 `[send.agency_domains]` 에 넣으면 늘어난다.
+
+### R-5 운영 감시
+- 상태: **구현·시험 완료**(launchd 재설치 불필요 — `run_daily.sh` 만 바뀜, plist 그대로).
+- 수집 건전성(`g2b/ops.py`): 평일 검색 0건, 검색 건수 급감(최근 중앙값의 20% 미만), 상세·첨부 실패율 ≥ `alert_fail_rate`, 첨부 '받지 못함' 급증,
+  알 수 없는 공고 종류 ≥ 30% → 일일 요약 맨 위·알림 제목 "수집 이상". 단계 실패·이상이 2회 이상 이어지면 "연속 N회 실패·이상".
+  오늘 요약이 없으면 알림 "실행 실패". 이력 `data/daily/run_history.jsonl`.
+- 수집 상한·시간 예산(`[run] max_new`, `time_budget_min`)과 이어받기: 다 못 받으면 `data/run_state.json` 에 밀린 날을 적고 다음 실행이 검색 기간을 넓힌다(최대 `max_backlog_days`).
+  browser.py 를 고치지 않고 `collect(limit=…, log=…)` 로 구현(시간 예산은 공고 하나를 끝낸 뒤 멈춤).
+- `python -m g2b doctor`: 패키지·Chromium·tesseract kor·pdftotext, .env 권한·config, 발송 준비(채널·시험 전환·발신 정보·LLM 키), 마지막 실행·실패·수집 이상·연속 실패·밀린 수집·잠금,
+  launchd plist·등록 상태, 디스크 여유·data 하위 용량·로그 보존·원본 정리 제안. 문제가 있으면 종료 코드 1.
+- 보존: `data/logs/run-*.log` 를 `log_keep_days`(30) 지나면 run 이 지운다. `data/raw` 는 지우지 않고 doctor 가 "종결·기각 후 30일 지난 사건 원본"을 압축 보관 후보로 보여 준다.
+- 검토대기인데 지금 규칙으로는 후보가 아닌 사건을 일일 요약에 "기각 검토"로 표시(현재 7건).
+- 남은 것: 실제 수집(평일 하루치)에서 상한·예산·이어받기 동작 확인, 수집 이상 임계값 조정.
+
+### D-5 탐지 신뢰도 연결 / D-6 등급 S
+- 상태: **연결 완료.** scan 이 `detect.analyze(…, agency=수요기관명)` 을 부르고 `confidence`·`confidence_score`·`reasons`·`counter_signals`·`doc_types` 를 findings 에 저장,
+  보고서·일일 요약·review 화면·review.md 에 표시. 판단 불가 공고는 신뢰도 low.
+- 자동 승인 조건에 탐지 신뢰도 high 추가(시험 전환에는 적용 안 함). LLM 동의는 `llm_judge.auto_send_ok()`(verdict·LLM 신뢰도·정당 사유)로, 사유를 `send --check` 에 표시.
+  보류 판단·대조 문구(evidence)·보고서 근거는 요구 규격(role=requirement) 언급만 쓴다.
+- 등급 S(단일 상표·모델 지정): 순서 A·T·S·M·P·B·C, 자동 등록 대상, 공문 유형 "특정 상표·모델 단일 지정"(근거 brand/brand_local). 자동 발송 기본 대상은 A·T 그대로.
+- 평가셋 dev/holdout: `python -m g2b eval` 이 all·dev·holdout·holdout_a·holdout_b 로 따로 채점.
+  현재 dev 공문대상 정밀도·재현율 1.00/1.00, holdout 1.00/0.20(놓친 4건), 등급 일치 dev 31/31, holdout 60/64.
+
+### K-3 실제 정정공고로 수정 확인 검증
+- 상태: **실제 쌍으로 검증·버그 수정 완료.** `python -m g2b cases scan-revisions` → `data/eval/revision_pairs.md`(사람 판정 포함).
+- 2026-11-30: 차수 000 으로 받은 공고 651건을 공고번호로 다시 검색(실패 0) → 새 차수 5건(취소 3, 변경 2). 수집 후 경과가 1~2일뿐이라 쌍이 적다.
+  변경 2건: 첨부 추가(제품사양서) 1, 참가자격 완화(거래실적 조건 삭제) 1. 우리 사건 30건은 모두 000 그대로(정정·취소 없음).
+- 고친 버그: (1) 압축 파일 안 문서 순서가 바뀌면 같은 내용이 수백 줄 바뀐 것처럼 나옴 → 다른 위치에 그대로 있는 줄 제외(moved_lines),
+  (2) 띄어쓰기·줄바꿈만 바뀐 줄을 변경으로 셈 → 제외, (3) 바뀐 줄 안의 상투어('제시 규격')로 참가자격 변경을 '규격'으로 분류 → 어절 단위 차이(changes)로 분류,
+  (4) 표 머리글의 글자 띄움('규 격')을 못 읽음 → 공백 제거 후 판정, (5) 취소 행 제목·기관 누락, 첨부 추가를 '교체'로 표기, 이미 받은 차수도 받기 상한에 셈.
+- 분류(`classify_change`): 상세 항목(일정·금액·참가자격·계약방법·공고명·품목·첨부 목록) + 본문 어절 차이. 실제 쌍 2건 발췌를 `tests/fixtures/revisions/` 에 고정.
+- 남은 것: 문제 문구가 있는 우리 사건이 실제로 정정되는 경우(아직 없음), 정정 쌍 표본 늘리기(주 1회 scan-revisions 권장).
+
+### S-5 일일 요약 메일·시험 공문
+- 상태: **구현·시험 완료**(로컬 가짜 Resend 서버로 실제 소켓 경로 확인, resend.com 호출 0회).
+- 발송이 켜져 있고 시험 수신 전환 중이면 run 끝에 `[나라장터 점검] YYYY-MM-DD 후보 N건 · 검토대기 M건` 요약 메일을 `G2B_DIGEST_TO`(없으면 전환 주소)로.
+  본문: 수집 이상, 사전규격 의견 마감, 신규 후보마다 등급·신뢰도·기관·마감·핵심 인용·반대 신호·실제 발송 보류 사유·시험 공문 여부, 오늘 보낸 시험 공문.
+  요약 메일은 .env 주소 하나에만 간다(봉투 확인). 같은 날 같은 내용은 한 번.
+- 시험 전환 중 공문: 검토대기의 A·T·S 를 초안이 바뀌지 않는 한 사건당 1회, 일일 한도 안에서 보낸다. 실제 발송이었다면 막혔을 사유(real_holds)는 요약 메일에.
+- `run --config <경로>` 추가(시험용 설정 파일).
+
+### S-6 사전규격 의견
+- 상태: **구현·시험 완료, 실제 A·T·S 사전규격 후보는 아직 없음.** `g2b/prespec.py`.
+- `stage == "사전규격"` 공고의 A·T·S → 사건 유형 "사전규격 의견", 공문 대신 `opinion.txt`(의견란 평문, 법 조문은 자르지 않고 인용을 줄여 약 2,000자 이내) +
+  `opinion_letter.md/.docx` + review.md. 이메일로 보내지 않음 — "수동 등록 필요". 의견 마감(`opinionDeadline`)을 사건에 넣고 일일 요약·요약 메일 맨 위에 마감 임박순.
+- 본 공고 연결: 사전규격 등록번호(`prespecNo`·`linkKey` ↔ `browser.link_from_notice_detail`) → 발주계획번호 → 기관·사업명·품목 유사도.
+  수집분 사전규격 45건 중 1건이 본 공고와 연결됨(유사도 1.00·품목 일치, 본 공고 상세에 사전규격 번호 없음).
+- 반영 여부: 사전규격 텍스트와 본 공고 텍스트를 diff_summary 로 비교 — 문구 삭제면 "의견 반영"(종결 정정됨), 남은 채 본 공고 마감이면 미수정 마감. 네트워크 없이 run 의 수정 확인 단계에서.
+
+### R-6 운영 보강
+- `doctor`·`settings` 에 LLM 백엔드(`llm_judge.backend_info()`: api / claude-cli / 없음) 표시. 현재 이 Mac 은 claude-cli 사용 가능.
+- 등급 S 자동 발송은 `auto_grades` 에 넣었을 때만 + LLM 동의 필수(시험 고정).
+- `review --reject-stale [--yes]`: 지금 탐지 결과로는 후보가 아닌 검토대기 건 일괄 기각(사유에 등록 당시·현재 등급).
+
+### R-7 추천 대기열 — "근거 붙은 추천 → 승인 한 번 → 나머지 자동"
+- 상태: **구현·시험 완료.** 평가(규칙 high 0/790, LLM 이 실제 위반을 high 로 확정한 적 없음)에 따라 무인 자동 발송은 기본 꺼짐 유지, README 에 "권하지 않음".
+- `g2b/priority.py`: 사건마다 추천/검토/참고(빠진 조건 표시), 사건 대장 `priority`·`priority_why`. 일일 요약 md·HTML·요약 메일·review 가 우선순위 → 마감 임박 순,
+  맨 위 "오늘 볼 것"(사전규격 의견 추천은 의견 마감 임박순으로 맨 위), 참고는 접음.
+- 승인 한 번: `review` 대화형 a 승인 / s 승인+발송(자동 발송 가능한 주소일 때만), 아니면 문서24 등 수동 접수 안내와 `cases sent` 명령. `review --approve ID --send`.
+  시험 수신 전환이면 "시험 주소로만, 상태 승인 그대로"를 그 자리에서 표시.
+- LLM 일일 연결: `[run] llm_max`(40), 추천 가능성 높은 순(마감 전 > A·T·S > 공식 공공), 캐시 재사용, 건당 실패 건너뜀, 요약에 건수. `run --llm-cached-only`.
+  판정은 근거 텍스트 해시(evidence_hash)에 묶임.
+- 사전규격 수집을 일일 실행에 포함(`collect(stage="prespec")`, `[run] prespec_max` 150, 시간 예산은 `collect(max_seconds=)` 로 공유).
+- 일일 HTML 보고(`data/daily/YYYY-MM-DD.html`, 외부 리소스 없음, 밝은/어두운 테마), `[run] open_report = true` 면 run_daily.sh 가 연다.
+- doctor: LLM 백엔드·하루 상한, CLI 로그인 만료일(14일 이내 주의) — `llm_judge.backend_info()` 가 만료일을 주면 표시(지금은 주지 않음).
+
+### A-1 codex 감사 대응(발송·사건·수신 영역)
+- 상태: **처리 완료.** 감사 docs/감사_codex_2026-11-30.md 의 01–10·13·15·16·19–21·23·24·26·27·29, 28(내 시험 파일)을 항목별로 확인 → 실패하는 시험 → 수정.
+  시험 `tests/test_audit_fixes.py` 32건 + 기존 시험 갱신. 수정 요지는 README '사건 상태'·'자동 발송 조건' 참고.
+- 02·04·20: 발송 예약(기발송·한도·sending)과 성공 기록+송부를 각각 한 트랜잭션, 사건별 활성 발송 유일 색인, 상태 전이는 조건부 UPDATE.
+- 03: 실패를 '안 보내짐(failed, 재시도)'과 '결과 불명(unknown, 재시도 안 함, `send --resolve`)'으로 나눔, SMTP Bcc 거부는 부분 성공.
+- 06: 발송 직전 최신 차수·취소 확인(수집분 → 나라장터 1회, 실패 시 보류). 07: LLM 판정을 근거 해시에 묶음. 08·09·10: 다른 기관 도메인 불인정·korea.kr 은 기관명 문맥 필요,
+  비표준 상세의 주소는 후보로만, 주소 토큰 전체 검사. 15·23: 초안 원자적 교체+manifest, 승인 초안 해시 대조. 16·19: 보수적 판정('정정 추정', 사람 종결).
+
+### A-2 탐지 쪽 감사 수정 연결(14·17·22, LLM 2회 일치)
+- 상태: **완료.** 시험 `tests/test_wiring.py` 12건(먼저 실패 확인).
+- 22: LLM 문서 = 탐지 문서(`_scan_folder` + 공고명) — ZIP 안 문서 이름 유지.
+- 14: 일부만 읽은 첨부(`node.partial`)를 `parse_partial` 로 findings·보고서에 싣고, 자동 발송 보류("첨부 일부만 읽음"), 우선순위는 추천 대신 검토.
+- 17: 공문 첨부 수집(`letter._walk_raw`)이 필요한 멤버와 중첩 ZIP 만 읽고, extract 와 같은 멤버 크기·해제 총량·멤버 수·중첩 상한을 지킨다. 상한으로 못 꺼낸 파일은 사유를 남긴다.
+- LLM 2회 일치: 추천은 독립 판정 2회 모두 "위반 가능성 높음"(+정당 사유 없음)일 때만, 1회뿐·엇갈림은 검토(카드에 "판정 엇갈림"). B·C·P 는 LLM 이 높음이어도 추천 아님(시험 고정).
+  `llm_max` 는 판정 건수 기준(호출 약 2배). `--llm-cached-only` 는 실제 호출 함수를 막아 둘째 판정(다른 캐시 키)도 호출하지 않는다(고친 결함).
+- Claude 로그인 만료: doctor 가 안전하게 직접 읽을 방법이 없다(자격 증명이 Keychain 에 있음, `claude` 상태 명령은 공식 출력 형식이 없음).
+  대신 "LLM 판정 연속 실패 N회"(판정 0·실패 1 이상인 실행이 2회 이상 이어짐)를 일일 요약·알림의 이상 신호로 넣었다.
+
 ---
 
 ## 구현 분담

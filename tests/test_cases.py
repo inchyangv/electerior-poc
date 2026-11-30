@@ -131,8 +131,8 @@ def test_migrate_json_is_idempotent(store, tmp_path):
 # ---------------------------------------------------------------- K-2 판정(순수 함수)
 
 CASE = {"evidence": ["반드시LG에서개발된분지관세트를사용해", "32U701B"], "base_order": "000", "deadline": "2026-12-08 10:00:00"}
-BEFORE = "배관은 구부러지는 부분을 적게 한다. 반드시 LG에서 개발된 분지관 세트를 사용해야 한다. 모니터 LG 32U701B 1대. 끝."
-AFTER = "배관은 구부러지는 부분을 적게 한다. 동등 이상 성능의 분지관 세트를 사용해야 한다. 모니터 32형 UHD 1대. 끝."
+BEFORE = "배관은 구부러지는 부분을 적게 한다. 반드시 LG에서 개발된 분지관 세트를 사용해야 한다. 모니터 LG 32U701B 1대. 끝. 납품 장소는 수요기관이 지정하는 곳으로 하며 기타 사항은 공고서와 시방서에 따른다."
+AFTER = "배관은 구부러지는 부분을 적게 한다. 동등 이상 성능의 분지관 세트를 사용해야 한다. 모니터 32형 UHD 1대. 끝. 납품 장소는 수요기관이 지정하는 곳으로 하며 기타 사항은 공고서와 시방서에 따른다."
 EARLY = datetime(2026, 12, 1)
 LATE = datetime(2026, 12, 9)
 
@@ -153,7 +153,8 @@ def test_assess_cancelled():
 def test_assess_revision_removed_phrase_with_diff():
     rows = [{"order": "000", "kind": "등록공고"}, {"order": "001", "kind": "변경공고"}]
     r = C.assess(CASE, rows, AFTER, BEFORE, now=EARLY)
-    assert r["verdict"] == "정정됨(문구 삭제)" and r["close"] == "정정됨"
+    # 문구가 빠져도 자동 종결하지 않는다(감사 19) — '정정 추정'으로 두고 사람이 cases close 로 종결
+    assert r["verdict"].startswith("정정 추정") and r["close"] is None
     d = r["diff"]
     assert d["status"] == "문구 삭제"
     first = d["evidence"][0]
@@ -171,12 +172,13 @@ def test_assess_revision_kept_phrase_closes_after_deadline():
     r = C.assess(CASE, rows, kept, BEFORE, now=LATE, deadline="2026-12-20 10:00")
     assert r["close"] is None
     r = C.assess(CASE, rows, kept, BEFORE, now=LATE)
-    assert r["verdict"] == "미수정 마감" and r["close"] == "미수정 마감"
+    # 정정공고가 있었으면 문구가 남아도 자동 '미수정 마감' 하지 않는다(사람 확인)
+    assert r["verdict"].startswith("정정됨(문구 유지) — 마감 지남") and r["close"] is None
 
 
 def test_assess_no_rows_or_text():
     assert C.assess(CASE, [], now=LATE)["verdict"] == "확인불가"
-    assert C.assess(CASE, [{"order": "001", "kind": "변경공고"}], None, None, now=EARLY)["verdict"] == "확인불가"
+    assert C.assess(CASE, [{"order": "001", "kind": "변경공고"}], None, None, now=EARLY)["verdict"].startswith("확인불가")
 
 
 def test_parse_dt_formats():
@@ -210,8 +212,8 @@ def test_verify_moves_sent_case_and_only_records_unsent(store, monkeypatch):
     pending = new_case(store, "R26BK00000011-000")
     remote = FakeRemote([{"order": "000", "kind": "등록공고"}, {"order": "001", "kind": "변경공고"}], AFTER)
     res = C.verify(store, [sent, pending], remote=remote, now=EARLY)
-    assert {r["nid"]: r["verdict"] for r in res} == {sent: "정정됨(문구 삭제)", pending: "정정됨(문구 삭제)"}
-    assert store.get(sent)["status"] == "종결" and store.get(sent)["outcome"] == "정정됨"
+    assert all(r["verdict"].startswith("정정 추정") for r in res)
+    assert store.get(sent)["status"] == "확인중"  # 자동 종결 안 함 — 사람이 cases close 로
     assert store.get(pending)["status"] == "검토대기"  # 송부 전 사건은 기록만
     assert len(store.checks(pending)) == 1
 
@@ -270,3 +272,52 @@ def test_assess_without_evidence_does_not_close():
     rows = [{"order": "000", "kind": "등록공고"}, {"order": "001", "kind": "변경공고"}]
     r = C.assess({**CASE, "evidence": []}, rows, AFTER, BEFORE, now=EARLY)
     assert r["verdict"] == "정정됨(대조 문구 없음)" and r["close"] is None
+
+
+# ---------------------------------------------------------------- 실제 정정공고 쌍(회귀 고정, 발췌)
+
+REV = Path(__file__).parent / "fixtures" / "revisions"
+PAIRS = json.loads((REV / "pairs.json").read_text()) if (REV / "pairs.json").exists() else {}
+
+
+def _pair(biz):
+    return (REV / f"{biz}-000.txt").read_text(), (REV / f"{biz}-001.txt").read_text()
+
+
+def test_real_pair_qualification_relaxed_ignores_moved_block_and_spacing():
+    prev, new = _pair("R26BK01865085")
+    d = C.diff_summary(prev, new, [])
+    assert d["moved_lines"] >= 6  # 압축 파일 안 순서만 바뀐 블록은 차이로 세지 않는다
+    joined = " ".join(c["before"] for c in d["changes"])
+    assert "연속 1년 이상 주․부식 납품업체로서, 100인 이상" in joined
+    assert not any("1년 이내" in c["after"] for c in d["changes"])  # '1년이내'→'1년 이내' 띄어쓰기만 바뀐 것은 제외
+    cls = C.classify_change({}, {}, d)
+    assert cls["categories"] == ["참가자격"]
+
+
+def test_real_pair_spec_sheet_added():
+    prev, new = _pair("R26BK01864924")
+    d = C.diff_summary(prev, new, [])
+    assert d["removed_lines"] == 0 and any("제 품 사 양" in c["after"] for c in d["changes"])
+    meta = PAIRS["R26BK01864924"]
+    files = lambda xs: {"_files": [{"orgnlAtchFileNm": x} for x in xs], "dmItemMap": {"x": 1}}  # noqa: E731
+    cls = C.classify_change(files(meta["files_000"]), files(meta["files_001"]), d)
+    assert cls["categories"][:2] == ["첨부 추가", "규격(본문)"] and cls["files_added"] == ["제품사양서.hwpx"]
+
+
+def test_real_pair_assess_without_evidence_does_not_close():
+    prev, new = _pair("R26BK01865085")
+    r = C.assess({"evidence": [], "base_order": "000"}, [{"order": "000", "kind": "등록공고"}, {"order": "001", "kind": "변경공고"}],
+                 new, prev, now=EARLY)
+    assert r["verdict"] == "정정됨(대조 문구 없음)" and r["close"] is None
+
+
+def test_classify_change_detail_fields():
+    pd = {"dmItemMap": {"slprRcptDdlnDt": "2026-12-01 10:00", "prspPrce": 100, "intpLmtCn": "A"},
+          "dmItemItemList": [{"dtlsPrnmNo": "1", "prchsDtlItemQty": 1}]}
+    nd = {"dmItemMap": {"slprRcptDdlnDt": "2026-12-08 10:00", "prspPrce": 120, "intpLmtCn": "B"},
+          "dmItemItemList": [{"dtlsPrnmNo": "1", "prchsDtlItemQty": 2}]}
+    cls = C.classify_change(pd, nd, {"changes": [], "same": True})
+    assert cls["categories"][:4] == ["일정", "금액", "참가자격", "품목·수량"]
+    assert cls["fields"]["slprRcptDdlnDt"] == ("2026-12-01 10:00", "2026-12-08 10:00")
+    assert "첨부 본문 같음" in cls["categories"]

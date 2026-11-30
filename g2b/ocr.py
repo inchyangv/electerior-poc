@@ -129,3 +129,22 @@ def pdf_text(data: bytes) -> tuple[str, str]:
                 raise RuntimeError("PDF 쪽 그림 변환 실패")
             return "\n\f\n".join(_run_tesseract(pg) for pg in pages)
     return _cached(data, "pdf", run)
+
+
+def pdf_pages_text(data: bytes, pages: list[int]) -> tuple[dict[int, str], str]:
+    """혼합 PDF 에서 텍스트 레이어가 없는 쪽만 OCR(쪽 번호는 0부터). (쪽→텍스트, 메모). 쪽수 상한은 max_pages()."""
+    pages = sorted(pages)[: max_pages()]
+    out: dict[int, str] = {}
+    for i in pages:
+        def run(i=i):
+            if not shutil.which("pdftoppm"):
+                raise RuntimeError("pdftoppm 없음(스캔 PDF OCR 불가)")
+            with tempfile.TemporaryDirectory() as td:
+                src = Path(td) / "in.pdf"
+                src.write_bytes(data)
+                subprocess.run(["pdftoppm", "-r", "200", "-gray", "-f", str(i + 1), "-l", str(i + 1), "-png", str(src),
+                                str(Path(td) / "pg")], check=True, capture_output=True, timeout=TIMEOUT * 2)
+                imgs = sorted(Path(td).glob("pg*.png"))
+                return _run_tesseract(imgs[0]) if imgs else ""
+        out[i], _ = _cached(data + f"#page{i}".encode(), "page", run)
+    return out, f"OCR({langs()}) {len(out)}쪽"

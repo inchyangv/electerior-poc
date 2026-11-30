@@ -59,6 +59,14 @@ class TransitionError(Exception):
     pass
 
 
+class SendReserved(Exception):
+    """발송 예약 거부: 이미 보냈거나(보내는 중·결과 불명 포함) 일일 한도에 닿음."""
+
+
+# 실제 수신자 발송에서 '보낸 것'으로 보는 상태: 보내는 중(sending), 보냄(sent), 결과 불명(unknown — 사람이 해소)
+ACTIVE_SEND = ("sending", "sent", "unknown")
+
+
 def _now() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -87,6 +95,7 @@ CREATE TABLE IF NOT EXISTS sends (
   recipient TEXT, bcc TEXT, message_id TEXT, sha256 TEXT, status TEXT NOT NULL, error TEXT, eml TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_sends_nid ON sends(nid);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_sends_active ON sends(nid) WHERE mode='smtp' AND status IN ('sending','sent','unknown');
 CREATE TABLE IF NOT EXISTS docno_seq (year INTEGER PRIMARY KEY, seq INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_cases_biz ON cases(biz_no);
 CREATE INDEX IF NOT EXISTS ix_hist_nid ON history(nid);
@@ -103,6 +112,14 @@ class Store:
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(cases)")}
         if "auto_hold" not in cols:  # 자동 승인 보류 사유(S-1)
             self.db.execute("ALTER TABLE cases ADD COLUMN auto_hold TEXT")
+            self.db.commit()
+        for col in ("kind", "opinion_deadline", "linked_nid", "priority", "priority_why",  # S-6, R-7
+                    "held", "letter_sha"):  # 감사 05 사람 보류, 15 승인한 초안 해시
+            if col not in cols:
+                self.db.execute(f"ALTER TABLE cases ADD COLUMN {col} TEXT")
+                self.db.commit()
+        if "provider_id" not in {r[1] for r in self.db.execute("PRAGMA table_info(sends)")}:  # S-3
+            self.db.execute("ALTER TABLE sends ADD COLUMN provider_id TEXT")
             self.db.commit()
 
     def close(self):
@@ -185,7 +202,11 @@ class Store:
         if to == "종결":
             sets["outcome"] = outcome
         with self.db:
-            self.db.execute(f"UPDATE cases SET {', '.join(k + '=?' for k in sets)} WHERE nid=?", (*sets.values(), nid))
+            # 읽은 상태가 그대로일 때만 바꾼다(다른 실행이 먼저 기각·승인했으면 덮어쓰지 않음)
+            cur = self.db.execute(f"UPDATE cases SET {', '.join(k + '=?' for k in sets)} WHERE nid=? AND status=?",
+                                  (*sets.values(), nid, frm))
+            if cur.rowcount != 1:
+                raise TransitionError(f"{nid}: 다른 실행이 먼저 상태를 바꿨습니다('{frm}' 이 아님) — 다시 판단합니다.")
             self._hist(nid, frm, to, action, actor, reason, detail)
         return self.get(nid)
 
@@ -196,17 +217,28 @@ class Store:
             raise TransitionError(f"{nid}: '{to}' 은 사람만 기록할 수 있습니다(review / cases sent).")
         return self._move(nid, to, action="상태 변경", actor=actor, reason=reason, outcome=outcome, detail=detail)
 
-    def approve(self, nid: str, *, reviewer: str, reason: str = "", docno: str = "") -> dict:
-        """review 명령에서만 부른다."""
+    def approve(self, nid: str, *, reviewer: str, reason: str = "", docno: str = "", letter_sha: str = "") -> dict:
+        """review 명령에서만 부른다. 사람 보류는 승인으로 풀린다. letter_sha: 승인한 초안의 해시(발송 직전 대조)."""
         if not reviewer:
             raise TransitionError("승인자는 비울 수 없습니다.")
-        return self._move(nid, "승인", action="승인", actor=f"review:{reviewer}", reason=reason,
-                          extra={"docno": docno} if docno else None)
+        extra = {"held": None}
+        if docno:
+            extra["docno"] = docno
+        if letter_sha:
+            extra["letter_sha"] = letter_sha
+        return self._move(nid, "승인", action="승인", actor=f"review:{reviewer}", reason=reason, extra=extra)
 
-    def auto_approve(self, nid: str, *, reason: str, docno: str = "") -> dict:
-        """정책 기반 자동 승인(send.py 만 부른다). 이력 행위자는 auto-policy 로 사람 승인과 구분한다."""
-        return self._move(nid, "승인", action="자동 승인", actor=AUTO_ACTOR, reason=reason,
-                          extra={"docno": docno} if docno else None)
+    def auto_approve(self, nid: str, *, reason: str, docno: str = "", letter_sha: str = "") -> dict:
+        """정책 기반 자동 승인(send.py 만 부른다). 이력 행위자는 auto-policy 로 사람 승인과 구분한다. 사람 보류 건은 거부."""
+        c = self.get(nid)
+        if c and c.get("held"):
+            raise TransitionError(f"{nid}: 사람이 보류한 사건은 자동 승인하지 않습니다({c['held']}).")
+        extra = {}
+        if docno:
+            extra["docno"] = docno
+        if letter_sha:
+            extra["letter_sha"] = letter_sha
+        return self._move(nid, "승인", action="자동 승인", actor=AUTO_ACTOR, reason=reason, extra=extra or None)
 
     def approved_by(self, nid: str) -> str | None:
         """마지막 승인 행위자(review:… 또는 auto-policy)."""
@@ -222,9 +254,53 @@ class Store:
                                   (nid, _now(), mode, recipient, bcc, message_id, sha256, status, error, eml))
         return cur.lastrowid
 
-    def update_send(self, send_id: int, *, status: str, error: str = ""):
+    def reserve_send(self, nid: str, *, mode: str, day: str, limit: int, recipient: str = "", bcc: str = "",
+                     message_id: str = "", sha256: str = "", error: str = "") -> int:
+        """기발송 확인·일일 한도 확인·'sending' 기록을 한 쓰기 트랜잭션으로(동시 실행 사이에서도 원자적).
+        실제 발송(mode='smtp')은 사건당 활성 기록 하나(유일 색인)."""
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            if mode == "smtp" and self.db.execute(
+                    f"SELECT 1 FROM sends WHERE nid=? AND mode='smtp' AND status IN ({','.join('?' * len(ACTIVE_SEND))})",
+                    (nid, *ACTIVE_SEND)).fetchone():
+                raise SendReserved("이미 발송 기록 있음(보내는 중·결과 불명 포함)")
+            n = self.db.execute(f"SELECT COUNT(*) FROM sends WHERE mode=? AND status IN ({','.join('?' * len(ACTIVE_SEND))}) AND at LIKE ?",
+                                (mode, *ACTIVE_SEND, day + "%")).fetchone()[0]
+            if n >= int(limit):
+                raise SendReserved(f"일일 한도 {limit}건")
+            cur = self.db.execute("INSERT INTO sends(nid, at, mode, recipient, bcc, message_id, sha256, status, error, eml)"
+                                  " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                  (nid, _now(), mode, recipient, bcc, message_id, sha256, "sending", error, ""))
+            self.db.commit()
+            return cur.lastrowid
+        except sqlite3.IntegrityError:
+            self.db.rollback()
+            raise SendReserved("이미 발송 기록 있음(다른 실행)") from None
+        except BaseException:
+            self.db.rollback()
+            raise
+
+    def complete_send(self, send_id: int, nid: str, *, actor: str, via: str, note: str = "", provider_id: str = "",
+                      status: str = "sent") -> dict:
+        """전송 성공 기록과 송부 전이를 한 트랜잭션으로. 사건이 승인 상태가 아니면 발송 기록만 남기고 이력에 적는다."""
+        c = self.get(nid)
         with self.db:
-            self.db.execute("UPDATE sends SET status=?, error=?, at=? WHERE id=?", (status, error, _now(), send_id))
+            self.db.execute("UPDATE sends SET status=?, error=?, at=?, provider_id=COALESCE(NULLIF(?, ''), provider_id) WHERE id=?",
+                            (status, note[:500], _now(), provider_id, send_id))
+            cur = self.db.execute("UPDATE cases SET status='송부', updated=?, sent_at=?, sent_via=? WHERE nid=? AND status='승인'",
+                                  (_now(), _now(), via, nid))
+            if cur.rowcount == 1:
+                self._hist(nid, "승인", "송부", "송부 기록", actor, note)
+            else:
+                self._hist(nid, c["status"] if c else None, c["status"] if c else None, "발송됨(상태 전이 불가)", actor,
+                           f"메일은 보냈으나 사건 상태가 '{c['status'] if c else '-'}' — 사람 확인 필요")
+        return self.get(nid)
+
+    def update_send(self, send_id: int, *, status: str, error: str = "", provider_id: str = ""):
+        """provider_id: 발송 서비스가 준 메시지 ID(Resend 응답 id 등)."""
+        with self.db:
+            self.db.execute("UPDATE sends SET status=?, error=?, at=?, provider_id=COALESCE(NULLIF(?, ''), provider_id) WHERE id=?",
+                            (status, error, _now(), provider_id, send_id))
 
     def sends(self, nid: str | None = None) -> list[dict]:
         q, a = ("SELECT * FROM sends WHERE nid=? ORDER BY id", (nid,)) if nid else ("SELECT * FROM sends ORDER BY id", ())
@@ -232,12 +308,22 @@ class Store:
 
     def was_sent(self, nid: str) -> bool:
         # 'sending'(전송 시작 후 결과 기록 전 중단)도 보낸 것으로 본다 — 이중 발송보다 사람 확인이 낫다
-        return self.db.execute("SELECT 1 FROM sends WHERE nid=? AND mode='smtp' AND status IN ('sent','sending')",
-                               (nid,)).fetchone() is not None
+        return self.db.execute(f"SELECT 1 FROM sends WHERE nid=? AND mode='smtp' AND status IN ({','.join('?' * len(ACTIVE_SEND))})",
+                               (nid, *ACTIVE_SEND)).fetchone() is not None
 
     def sent_count_on(self, day: str) -> int:
-        return self.db.execute("SELECT COUNT(*) FROM sends WHERE mode='smtp' AND status IN ('sent','sending') AND at LIKE ?",
+        return self.db.execute(f"SELECT COUNT(*) FROM sends WHERE mode='smtp' AND status IN ({','.join('?' * len(ACTIVE_SEND))}) AND at LIKE ?",
+                               (*ACTIVE_SEND, day + "%")).fetchone()[0]
+
+    def redirect_count_on(self, day: str) -> int:
+        """시험 전환(redirect) 발송 건수 — 실제 발송 한도와 따로 센다."""
+        return self.db.execute("SELECT COUNT(*) FROM sends WHERE mode='redirect' AND status IN ('sent','sending') AND at LIKE ?",
                                (day + "%",)).fetchone()[0]
+
+    def redirected_same(self, nid: str, sha256: str) -> bool:
+        """같은 내용을 이미 시험 주소로 보냈는지(실제 발송 여부에는 영향 없음)."""
+        return self.db.execute("SELECT 1 FROM sends WHERE nid=? AND mode='redirect' AND status IN ('sent','sending') AND sha256=?",
+                               (nid, sha256)).fetchone() is not None
 
     def note_event(self, nid: str, action: str, *, actor: str, reason: str = ""):
         """상태를 바꾸지 않는 이력(보류·수동 송부 필요 등)."""
@@ -251,13 +337,24 @@ class Store:
         return self._move(nid, "기각", action="기각", actor=f"review:{reviewer}", reason=reason)
 
     def hold(self, nid: str, *, reviewer: str, reason: str = "") -> dict:
-        """보류: 상태는 검토대기 그대로, 이력만 남긴다."""
+        """보류: 상태는 검토대기 그대로, 사람 보류 표시(held)를 남겨 자동 승인·발송에서 뺀다. 해제는 unhold 또는 승인."""
         c = self.get(nid)
         if not c or c["status"] != "검토대기":
             raise TransitionError(f"{nid}: 검토대기 건만 보류할 수 있습니다.")
         with self.db:
+            self.db.execute("UPDATE cases SET held=?, updated=? WHERE nid=?",
+                            (f"{reviewer}: {reason or '보류'}"[:300], _now(), nid))
             self._hist(nid, "검토대기", "검토대기", "보류", f"review:{reviewer}", reason)
-        return c
+        return self.get(nid)
+
+    def unhold(self, nid: str, *, reviewer: str, reason: str = "") -> dict:
+        c = self.get(nid)
+        if not c or not c.get("held"):
+            raise TransitionError(f"{nid}: 보류된 사건이 아닙니다.")
+        with self.db:
+            self.db.execute("UPDATE cases SET held=NULL, updated=? WHERE nid=?", (_now(), nid))
+            self._hist(nid, c["status"], c["status"], "보류 해제", f"review:{reviewer}", reason)
+        return self.get(nid)
 
     def mark_sent(self, nid: str, *, actor: str, via: str = "", note: str = "") -> dict:
         """사람이 직접 송부한 뒤 기록. 승인 상태이고 승인 이력이 있어야 한다."""
@@ -314,27 +411,45 @@ def migrate_json(store: Store, path: Path = CASES) -> dict:
         return out
     old = json.loads(path.read_text())
     for nid, v in old.items():
-        if store.get(nid):
+        cur = store.get(nid)
+        if cur and not (cur["status"] == "탐지" and str(cur.get("note") or "").startswith("cases.json 이전")):
             out["skipped"].append(nid)
             continue
-        opened = (v.get("opened") or _now())
-        opened = opened if len(opened) > 16 else opened + ":00"
-        f = {"grade": v.get("grade"), "meta": {"bidNtceNm": v.get("title"), "dminsttNm": v.get("agency")}, "hits": []}
-        store.create(nid, f, actor="migration", at=opened, note=f"cases.json 이전(기존 상태: {v.get('status')})")
-        store.set(nid, evidence=json.dumps(v.get("evidence") or [], ensure_ascii=False), deadline=local_deadline(nid))
-        store.transition(nid, "검토대기", actor="migration", reason=f"기존 상태 '{v.get('status')}'")
-        if v.get("sent"):  # 예전 대장에서 사람이 송부로 기록한 건
-            store._move(nid, "승인", action="승인", actor="review:migration", reason="cases.json 에 송부 기록이 있어 승인으로 간주")
-            store._move(nid, "송부", action="송부 기록", actor="migration", extra={"sent_at": v["sent"]})
-        for h in v.get("history") or []:
-            with store.db:
-                store.db.execute("INSERT INTO checks(nid, at, rows, verdict, diff) VALUES (?,?,?,?,?)",
-                                 (nid, h.get("at"), json.dumps(h.get("rows"), ensure_ascii=False), h.get("verdict"), None))
-        if v.get("last_check"):
-            store.set(nid, last_check=v["last_check"], last_verdict=(v.get("history") or [{}])[-1].get("verdict"))
+        if cur:  # 지난번 이전이 중간에 멈춘 사건 — 지우고 처음부터 다시
+            _purge(store, nid)
+        try:
+            _migrate_one(store, nid, v)
+        except BaseException:
+            _purge(store, nid)  # 반쯤 옮긴 사건을 남기지 않는다(다음 실행에서 다시)
+            raise
         out["moved"].append(nid)
     store.meta_set("migrated_cases_json", _now())
     return out
+
+
+def _purge(store: Store, nid: str):
+    with store.db:
+        for t in ("cases", "history", "checks"):
+            store.db.execute(f"DELETE FROM {t} WHERE nid=?", (nid,))
+
+
+def _migrate_one(store: Store, nid: str, v: dict):
+    """사건 하나를 옮긴다(실패하면 migrate_json 이 지우고 다음에 다시)."""
+    opened = (v.get("opened") or _now())
+    opened = opened if len(opened) > 16 else opened + ":00"
+    f = {"grade": v.get("grade"), "meta": {"bidNtceNm": v.get("title"), "dminsttNm": v.get("agency")}, "hits": []}
+    store.create(nid, f, actor="migration", at=opened, note=f"cases.json 이전(기존 상태: {v.get('status')})")
+    store.set(nid, evidence=json.dumps(v.get("evidence") or [], ensure_ascii=False), deadline=local_deadline(nid))
+    store.transition(nid, "검토대기", actor="migration", reason=f"기존 상태 '{v.get('status')}'")
+    if v.get("sent"):  # 예전 대장에서 사람이 송부로 기록한 건
+        store._move(nid, "승인", action="승인", actor="review:migration", reason="cases.json 에 송부 기록이 있어 승인으로 간주")
+        store._move(nid, "송부", action="송부 기록", actor="migration", extra={"sent_at": v["sent"]})
+    for h in v.get("history") or []:
+        with store.db:
+            store.db.execute("INSERT INTO checks(nid, at, rows, verdict, diff) VALUES (?,?,?,?,?)",
+                             (nid, h.get("at"), json.dumps(h.get("rows"), ensure_ascii=False), h.get("verdict"), None))
+    if v.get("last_check"):
+        store.set(nid, last_check=v["last_check"], last_verdict=(v.get("history") or [{}])[-1].get("verdict"))
 
 
 def open_store(path: str | Path = DB) -> Store:
@@ -360,7 +475,9 @@ def get_docno(nid: str) -> str | None:
 def evidence_keys(v: dict) -> list[str]:
     """수정 여부를 대조할 핵심 문자열: 브랜드 강제 문구 주변, 모델명."""
     keys = []
-    for h in v["hits"]:
+    hits = v["hits"]
+    req = [h for h in hits if h.get("role", "requirement") == "requirement"]  # 요구 규격으로 쓰인 언급만 대조(가격 출처·예시 등 제외)
+    for h in (req or hits):
         if h["models"]:
             keys += h["models"][:2]
         elif h.get("mandate"):
@@ -467,12 +584,31 @@ def diff_summary(prev_text: str, new_text: str, evidence: list[str], ctx: int = 
 
     pl, nl = lines(prev_text), lines(new_text)
     sm = difflib.SequenceMatcher(None, pl, nl, autojunk=False)
-    removed, added = [], []
+    ns = lambda x: re.sub(r"\s+", "", x)  # noqa: E731
+    in_new = {ns(x) for x in nl}
+    in_prev = {ns(x) for x in pl}
+    removed, added, changes, moved = [], [], [], 0
     for tag, a1, a2, b1, b2 in sm.get_opcodes():
-        if tag in ("replace", "delete"):
-            removed += pl[a1:a2]
-        if tag in ("replace", "insert"):
-            added += nl[b1:b2]
+        if tag == "equal":
+            continue
+        r = [x for x in pl[a1:a2] if ns(x) not in in_new]  # 다른 곳에 그대로 있는 줄 = 순서만 바뀜(압축 파일 안 순서 등)
+        a = [x for x in nl[b1:b2] if ns(x) not in in_prev]
+        moved += (a2 - a1 - len(r)) + (b2 - b1 - len(a))
+        rj, aj = " ".join(r), " ".join(a)
+        if ns(rj) == ns(aj):  # 띄어쓰기·줄바꿈만 바뀜
+            continue
+        removed += r
+        added += a
+        # 어절 단위로 실제로 바뀐 부분만 뽑는다(줄 나눔이 달라도 같은 문장이면 차이만 남김)
+        rt, at = rj.split(), aj.split()
+        for t2, x1, x2, y1, y2 in difflib.SequenceMatcher(None, [ns(t) for t in rt], [ns(t) for t in at], autojunk=False).get_opcodes():
+            if t2 == "equal":
+                continue
+            before, after = " ".join(rt[x1:x2]), " ".join(at[y1:y2])
+            if ns(before) == ns(after):
+                continue
+            ctx = " ".join(rt[max(0, x1 - 6):x2 + 6]) if rt else " ".join(at[max(0, y1 - 6):y2 + 6])
+            changes.append({"before": before[:300], "after": after[:300], "context": ctx[:300]})
     present_before = [x for x in items if x["before"]]
     status = ("문구 삭제" if present_before and not any(x["after"] for x in present_before)
               else "문구 유지" if any(x["after"] for x in present_before)
@@ -483,42 +619,105 @@ def diff_summary(prev_text: str, new_text: str, evidence: list[str], ctx: int = 
         "same": prev_text == new_text or pn == nn,
         "removed_lines": len(removed),
         "added_lines": len(added),
+        "moved_lines": moved,
+        "changes": changes[:30],
         "removed_sample": [x[:200] for x in removed[:5]],
         "added_sample": [x[:200] for x in added[:5]],
     }
 
 
+MIN_TEXT = 50  # 새 차수 텍스트가 이보다 짧으면(빈 파일·읽기 실패) 판정하지 않는다
+
+
+def _requirement_hits(text: str) -> list:
+    """새 차수 텍스트에 남은 요구 규격 지정(다른 상표·모델로 바뀐 경우 포함)."""
+    try:
+        from . import detect
+
+        f = detect.analyze([("새 차수", text)])
+    except Exception:  # noqa: BLE001
+        return []
+    return [h for h in f.hits if getattr(h, "role", "requirement") == "requirement"
+            and (h.models or h.mandate) and not h.equiv and not getattr(h, "local_equiv", False)]
+
+
+def _equiv_near(text: str, keys: list[str], window: int = 80) -> bool:
+    try:
+        from .detect import EQUIV
+    except ImportError:
+        return False
+    nn, idx = _norm_map(text)
+    for k in keys:
+        i = nn.find(k)
+        if i >= 0 and idx:
+            a, b = idx[max(0, i - window)], idx[min(len(idx) - 1, i + len(k) + window)]
+            if EQUIV.search(text[a:b + 1]):
+                return True
+    return False
+
+
 def assess(case: dict, rows: list[dict], new_text: str | None = None, prev_text: str | None = None,
            *, now: datetime | None = None, deadline: str | None = None) -> dict:
-    """수정 확인 판정(네트워크 없음).
+    """수정 확인 판정(네트워크 없음). 보수적으로: 자동 종결은 결과가 분명할 때만.
 
-    case: {"evidence": [...], "base_order": "000", "deadline": "YYYY-MM-DD HH:MM:SS"}
-    rows: 같은 공고번호의 검색 결과 [{"order","kind"}]
-    new_text: 최신 차수 텍스트(새 차수가 있을 때), prev_text: 기준 차수 텍스트
-    deadline: 최신 차수의 입찰 마감(없으면 case 의 것)
-    반환: {"verdict", "close": 종결 사유 또는 None, "diff": 차이 요약 또는 None, "latest": 최신 차수}
+    - 취소공고 → 종결(취소됨)
+    - 정정이 아예 없고 마감이 지남 → 종결(미수정 마감)
+    - 정정이 있으면 자동 종결하지 않는다: 문구가 빠졌으면 '정정 추정', 남았으면 '문구 유지'로 적고 사람이 `cases close` 로 종결.
+      새 차수 텍스트가 비었거나 짧으면(읽기 실패), 기준 차수에서 근거 문구를 못 찾으면 '확인불가'.
+    반환: {"verdict", "close": 자동 종결 사유 또는 None, "diff", "latest"}
     """
     now = now or datetime.now()
     base = case.get("base_order") or "000"
     dl = parse_dt(deadline or case.get("deadline"))
     passed = bool(dl and now > dl)
-    v = judge(case, base, rows, new_text)
-    if v.startswith("정정됨") and not case.get("evidence"):
-        v = "정정됨(대조 문구 없음)"  # 무엇이 빠졌는지 판단할 근거가 없으면 종결하지 않는다
-    latest = max(rows, key=lambda r: r["order"])["order"] if rows else None
-    out = {"verdict": v, "close": None, "diff": None, "latest": latest, "deadline_passed": passed}
-    if v == "취소됨":
-        out["close"] = "취소됨"
-    elif v == "정정됨(문구 삭제)":
-        out["close"] = "정정됨"
-    elif v == "미수정" and passed:
-        out["verdict"], out["close"] = "미수정 마감", "미수정 마감"
-    elif v == "정정됨(문구 유지)" and passed:
-        out["verdict"], out["close"] = "미수정 마감", "미수정 마감"
-        out["note"] = "정정공고가 나왔으나 문제 문구가 남은 채 마감"
+    ev = case.get("evidence") or []
+    latest_row = max(rows, key=lambda r: r["order"]) if rows else None
+    out = {"verdict": "확인불가", "close": None, "diff": None, "latest": latest_row["order"] if latest_row else None,
+           "deadline_passed": passed}
+    if not rows:
+        out["verdict"] = "확인불가"
+    elif "취소" in (latest_row.get("kind") or ""):
+        out["verdict"], out["close"] = "취소됨", "취소됨"
+    elif latest_row["order"] <= base:
+        out["verdict"] = "미수정 마감" if passed else "미수정"
+        out["close"] = "미수정 마감" if passed else None
+    elif new_text is None or len(_norm(new_text)) < MIN_TEXT:
+        out["verdict"] = "확인불가(새 차수 텍스트 없음·비어 있음 — 첨부 읽기 확인)"
+    elif not ev:
+        out["verdict"] = "정정됨(대조 문구 없음)"
+    elif prev_text is not None and not any(k in _norm(prev_text) for k in ev):
+        out["verdict"] = "확인불가(기준 차수에서 근거 문구를 찾지 못함)"
+    else:
+        t = _norm(new_text)
+        remain = [k for k in ev if k in t]
+        if not remain:
+            other = _requirement_hits(new_text)
+            out["verdict"] = ("정정 추정 — 다른 상표·모델 지정이 있음(사람 확인)" if other
+                              else "정정 추정(문구 삭제 확인 — 사람 확인)")
+        elif _equiv_near(new_text, remain):
+            out["verdict"] = "정정 추정 — 문구는 남았으나 동등 이상 허용이 붙음(사람 확인)"
+        else:
+            out["verdict"] = "정정됨(문구 유지)" + (" — 마감 지남(사람 확인)" if passed else "")
     if new_text is not None and prev_text is not None:
-        out["diff"] = diff_summary(prev_text, new_text, case.get("evidence") or [])
+        out["diff"] = diff_summary(prev_text, new_text, ev)
     return out
+
+
+def reconcile_sends(store: "Store") -> list[str]:
+    """메일 성공 기록은 있는데 사건이 승인에 머문 경우(기록 사이 중단) 다시 보내지 않고 송부로 맞춘다."""
+    fixed = []
+    for c in store.list("승인"):
+        rows = [r for r in store.sends(c["nid"]) if r["mode"] == "smtp" and r["status"] == "sent"]
+        if not rows:
+            continue
+        try:
+            store._move(c["nid"], "송부", action="송부 기록(복구)", actor="reconcile",
+                        reason=f"발송 기록 {rows[-1]['at']} {rows[-1].get('message_id') or ''}",
+                        extra={"sent_at": rows[-1]["at"], "sent_via": f"email:{rows[-1].get('recipient') or ''}"})
+            fixed.append(c["nid"])
+        except TransitionError:
+            continue
+    return fixed
 
 
 def format_diff(d: dict) -> list[str]:
@@ -634,8 +833,15 @@ class Remote:
         try:
             self._wait()
             r = self.g.fetch_notice(biz_no, order)
+            avail = sorted(str(x) for x in (r.get("available_orders") or []))
+            if r.get("error") and avail and avail[-1] != order:  # 요청 차수가 없고 더 최신 차수가 있다
+                print(f"  {nid}: 차수 {order} 없음 — 최신 차수 {avail[-1]} 를 받음")
+                order, nid = avail[-1], f"{biz_no}-{avail[-1]}"
+                self._wait()
+                r = self.g.fetch_notice(biz_no, order)
         finally:
             b.RAW, b.DETAIL = old
+        self.last_fetched = nid
         if r.get("error") and not r.get("downloads"):
             print(f"  {nid}: 받기 실패 {r.get('error')}")
         # 검색 목록에는 최신 차수만 나와서, 이전 차수를 요청하면 최신 차수가 열린다 — 차수가 다르면 버린다
@@ -709,7 +915,8 @@ def check_case(store: Store, c: dict, remote, *, now: datetime | None = None, re
 def verify(store: Store, nids: list[str] | None = None, *, limit: int = 20, remote=None, now=None) -> list[dict]:
     """송부·확인중 사건(또는 지정한 사건)을 재확인. remote 를 주면 그것을 쓴다(시험용)."""
     todo = [store.get(n) for n in nids] if nids else store.list(ACTIVE)
-    todo = [c for c in todo if c][:limit]
+    # 한 번도 확인 안 한 사건 → 오래전에 확인한 사건 순(앞의 사건이 계속 차례를 막지 않게)
+    todo = sorted([c for c in todo if c], key=lambda c: (c.get("last_check") is not None, c.get("last_check") or ""))[:limit]
     if not todo:
         return []
     own = remote is None
@@ -721,6 +928,7 @@ def verify(store: Store, nids: list[str] | None = None, *, limit: int = 20, remo
                 r = check_case(store, c, remote, now=now)
             except Exception as e:  # noqa: BLE001 — 한 건 실패가 나머지를 막지 않게
                 r = {"verdict": "확인불가", "error": f"{type(e).__name__}: {e}"}
+                store.set(c["nid"], last_check=_now(), last_verdict="확인불가")  # 실패해도 차례를 넘긴다
             r["nid"] = c["nid"]
             out.append(r)
     finally:
@@ -739,17 +947,27 @@ def register(store: Store, nid: str, finding: dict, *, actor: str, make_letter: 
         return {"nid": nid, "registered": False, "reason": "이미 등록됨"}
     if store.by_biz(no):
         return {"nid": nid, "registered": False, "reason": f"같은 공고번호 사건 있음({store.by_biz(no)[0]['nid']})"}
+    from . import prespec
+
+    pre = prespec.is_prespec(finding.get("meta"))
     store.create(nid, finding, actor=actor, deadline=local_deadline(nid))
-    note, letter_dir = "", ""
+    note, letter_dir, odl = "", "", ""
     if make_letter:
         try:
-            from . import letter
+            if pre:  # 사전규격: 공문 대신 규격 의견서(나라장터 의견 등록은 수동)
+                p = prespec.write_opinion(nid, finding)
+                odl = p.get("deadline") or ""
+            else:
+                from . import letter
 
-            p = letter.write_letters(nid, finding, ("agency", "sme") if finding.get("grade") == "M" else ("agency",))
+                p = letter.write_letters(nid, finding, ("agency", "sme") if finding.get("grade") == "M" else ("agency",))
             letter_dir = p["dir"]
         except Exception as e:  # noqa: BLE001
             note = f"초안 생성 실패: {type(e).__name__}: {e}"
-    store.set(nid, letter_dir=letter_dir, note=note or None)
+    if pre:
+        note = (note + "; " if note else "") + "수동 등록 필요(나라장터 사전규격 의견란)"
+    store.set(nid, letter_dir=letter_dir, note=note or None, kind=prespec.KIND if pre else "공문",
+              opinion_deadline=odl or None)
     store.transition(nid, "검토대기", actor=actor, reason=note or "초안 생성")
     return {"nid": nid, "registered": True, "letter_dir": letter_dir, "note": note}
 
@@ -856,7 +1074,7 @@ def _evidence_from_text(nid: str) -> list[str]:
     docs = []
     for d in (TEXT / nid, RECHECK / "text" / nid):
         docs += [(p.name, p.read_text(errors="replace")) for p in sorted(d.glob("*.txt"))] if d.is_dir() else []
-    fd = detect.analyze(docs)
+    fd = detect.analyze(docs, agency=(_findings().get(nid) or {}).get("meta", {}).get("dminsttNm") or "")
     return evidence_keys({"hits": [asdict(h) for h in fd.hits]})
 
 
@@ -886,6 +1104,229 @@ def cmd_probe(a):
         print(f"요청 {r.requests}회")
     finally:
         r.close()
+
+
+# ---------------------------------------------------------------- 실제 정정공고 훑기(평가용)
+
+SCHEDULE_KEYS = ("slprRcptBgngDt", "slprRcptDdlnDt", "onbsPrnmntDt", "bidQlfcRegDt", "bidDepoPayTermDt")
+PRICE_KEYS = ("prspPrce", "alotBgtAmt", "bizAmt", "vatAmt")
+QUAL_KEYS = ("mnftrItemLmtYn", "mnftrItemLmtCn", "intpLmtCn", "lcnsLmtYn", "rgnLmtYn", "rgnLmtYnNm", "prfmncLmtYn",
+             "itemClsfLmtYn", "itemClsfBdngLmtAtrbNm", "jintCtrtCmnMthoNm", "lrcoPtcpLmtExcpYn", "smrlCmptItemYn")
+METHOD_KEYS = ("bidCtrtMthdNm", "stdCtrtMthdNm", "scsbdMthdNm", "scsbdMthdDtlsNm", "pnprDcsnMthoNm")
+SPEC_WORDS = re.compile(r"규격|사양|모델|시방|성능|용량|크기|치수|재질|품목|수량|동등|제조사|상표")
+QUAL_WORDS = re.compile(r"자격|직접생산|중소기업|면허|업종|지역\s*제한|실적|제한경쟁")
+DATE_ONLY = re.compile(r"^[\s\d.:년월일시분()~\-/·,]*(?:까지|부터)?[\s\d.:년월일시분()~\-/·,]*$")
+
+
+def _detail(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text()) if path.exists() else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def classify_change(prev_detail: dict, new_detail: dict, diff: dict | None) -> dict:
+    """정정 내용 분류(순수 함수). 상세 응답 항목 차이 + 첨부 본문 차이.
+
+    반환: {"categories": [...], "fields": {항목: (이전, 새)}, "files_added": [...], "files_removed": [...]}"""
+    pm, nm = prev_detail.get("dmItemMap") or {}, new_detail.get("dmItemMap") or {}
+    cats, fields = [], {}
+
+    def chk(keys, cat):
+        hit = False
+        for k in keys:
+            a, b = pm.get(k), nm.get(k)
+            if (a or b) and str(a) != str(b):
+                fields[k] = (a, b)
+                hit = True
+        if hit and cat not in cats:
+            cats.append(cat)
+
+    chk(SCHEDULE_KEYS, "일정")
+    chk(PRICE_KEYS, "금액")
+    chk(QUAL_KEYS, "참가자격")
+    chk(METHOD_KEYS, "계약·낙찰방법")
+    chk(("bidPbancNm",), "공고명")
+    items = lambda d: sorted((str(i.get("dtlsPrnmNo")), str(i.get("prchsDtlItemQty")), str(i.get("itemDtlSpecCn")))  # noqa: E731
+                             for i in (d.get("dmItemItemList") or []))
+    if prev_detail and new_detail and items(prev_detail) != items(new_detail):
+        cats.append("품목·수량")
+        fields["dmItemItemList"] = (len(items(prev_detail)), len(items(new_detail)))
+    fn = lambda d: {str(f.get("orgnlAtchFileNm") or f.get("atchFileNm") or f.get("fileNm") or "") for f in (d.get("_files") or [])} - {""}  # noqa: E731
+    fa, fb = fn(prev_detail), fn(new_detail)
+    added, removed = sorted(fb - fa), sorted(fa - fb)
+    if prev_detail and new_detail and (added or removed):
+        cats.append("첨부 추가" if added and not removed else "첨부 삭제" if removed and not added else "첨부 교체")
+    if diff:
+        ch = diff.get("changes")
+        if ch is None:  # 예전 형식
+            ch = [{"before": x, "after": "", "context": x} for x in (diff.get("removed_sample") or [])] + \
+                 [{"before": "", "after": x, "context": x} for x in (diff.get("added_sample") or [])]
+        # 바뀐 어절 자체로 먼저 분류하고, 모호하면 문맥으로(참가자격 문장 안의 '제시 규격' 같은 상투어에 끌려가지 않게)
+        body = []
+        for c in ch:
+            frag = f"{c.get('before', '')} {c.get('after', '')}".strip()
+            if not frag or DATE_ONLY.match(frag):
+                if frag:
+                    body.append("일정")
+                continue
+            # 표 머리글은 '규 격'·'제 품 사 양'처럼 글자 사이를 띄우는 경우가 많아 공백을 뺀 문자열로 본다
+            ctx = re.sub(r"\s+", "", c.get("context", ""))
+            frag = re.sub(r"\s+", "", frag)
+            if QUAL_WORDS.search(frag) or (not SPEC_WORDS.search(frag) and QUAL_WORDS.search(ctx)):
+                body.append("참가자격")
+            elif SPEC_WORDS.search(frag) or SPEC_WORDS.search(ctx):
+                body.append("규격(본문)")
+            else:
+                body.append("본문 기타")
+        if diff.get("same") or (not ch and not diff.get("added_lines") and not diff.get("removed_lines")):
+            cats.append("첨부 본문 같음")
+        for b in ("참가자격", "규격(본문)", "일정", "본문 기타"):
+            if b in body and b not in cats:
+                cats.append(b if b != "일정" else "일정(본문)")
+        if diff.get("status") == "문구 삭제":
+            cats.append("문제 문구 삭제")
+    return {"categories": cats or ["변화 확인 안 됨"], "fields": fields, "files_added": added, "files_removed": removed}
+
+
+def scan_revisions(*, max_search: int = 800, max_fetch: int = 30, out: Path | None = None, remote=None,
+                   notices: dict | None = None, log=print) -> dict:
+    """차수 000 으로 받은 공고를 공고번호로 다시 검색해 새 차수가 올라온 것을 찾고(이어하기 가능),
+    새 차수를 받아(상한 max_fetch) 처음 받은 텍스트와 비교한다. 결과: out/revision_scan.json, out/revision_pairs.md"""
+    out = out or (DATA / "eval")
+    out.mkdir(parents=True, exist_ok=True)
+    sp = out / "revision_scan.json"
+    st = json.loads(sp.read_text()) if sp.exists() else {"checked": {}, "pairs": {}}
+    if notices is None:
+        notices = {}
+        for line in (DATA / "notices.jsonl").read_text().splitlines():
+            if line.strip():
+                j = json.loads(line)
+                notices[f"{j['bidNtceNo']}-{j['bidNtceOrd']}"] = j
+    targets = sorted({n.rsplit("-", 1)[0] for n in notices if n.endswith("-000") and n.startswith("R")})
+    own = remote is None
+    searched = 0
+    try:
+        for biz in targets:
+            if biz in st["checked"]:
+                continue
+            if searched >= max_search:
+                break
+            if remote is None:
+                remote = Remote()
+            try:
+                rows = remote.orders(biz)
+            except Exception as e:  # noqa: BLE001 — 한 건 실패로 멈추지 않는다
+                rows = None
+                log(f"  {biz} 검색 실패: {type(e).__name__}: {str(e)[:80]}")
+            searched += 1
+            st["checked"][biz] = {"rows": rows, "at": _now()}
+            if searched % 25 == 0:
+                sp.write_text(json.dumps(st, ensure_ascii=False, indent=1))
+                log(f"  검색 {searched}건 / 새 차수 {sum(1 for v in st['checked'].values() if _newer(v.get('rows')))}건")
+        sp.write_text(json.dumps(st, ensure_ascii=False, indent=1))
+        fetched = 0
+        findings = _findings()
+        for biz, v in st["checked"].items():
+            latest = _newer(v.get("rows"))
+            if not latest or biz in st["pairs"]:
+                continue
+            base = f"{biz}-000"
+            if "취소" in latest["kind"]:
+                st["pairs"][biz] = {"base": base, "latest": latest, "verdict": "취소됨", "categories": ["취소"],
+                                    "title": (notices.get(base) or {}).get("bidNtceNm"),
+                                    "agency": (notices.get(base) or {}).get("dminsttNm")}
+                continue
+            lid = f"{biz}-{latest['order']}"
+            new_text = local_text(lid)
+            if new_text is None:
+                if fetched >= max_fetch:  # 상한은 새로 받아야 할 때만 센다(이미 받은 차수는 그대로 대조)
+                    continue
+                if remote is None:
+                    remote = Remote()
+                new_text = remote.fetch(biz, latest["order"])
+                fetched += 1
+            prev_text = local_text(base)
+            f = findings.get(base) or {}
+            ev = evidence_keys(f) if f.get("hits") else []
+            nd = _detail(RECHECK / "detail" / f"{lid}.json") or _detail(DETAIL / f"{lid}.json")
+            dl = str((nd.get("dmItemMap") or {}).get("slprRcptDdlnDt") or "") or local_deadline(base)
+            res = assess({"evidence": ev, "base_order": "000", "deadline": dl}, [{"order": "000", "kind": "등록공고"}, latest],
+                         new_text, prev_text, deadline=dl) if new_text is not None and prev_text is not None else None
+            cls = classify_change(_detail(DETAIL / f"{base}.json"), nd, (res or {}).get("diff"))
+            st["pairs"][biz] = {"base": base, "latest": latest, "grade": f.get("grade"), "evidence": ev,
+                                "verdict": (res or {}).get("verdict", "텍스트 없음"), "close": (res or {}).get("close"),
+                                "diff": (res or {}).get("diff"), **cls,
+                                "title": (notices.get(base) or {}).get("bidNtceNm"), "agency": (notices.get(base) or {}).get("dminsttNm")}
+            sp.write_text(json.dumps(st, ensure_ascii=False, indent=1, default=str))
+            log(f"  {lid}: {st['pairs'][biz]['verdict']} {cls['categories']}")
+    finally:
+        if own and remote is not None:
+            remote.close()
+    sp.write_text(json.dumps(st, ensure_ascii=False, indent=1, default=str))
+    (out / "revision_pairs.md").write_text(revision_report(st))
+    return st
+
+
+def _newer(rows):
+    if not rows:
+        return None
+    latest = max(rows, key=lambda r: r["order"])
+    return latest if latest["order"] > "000" else None
+
+
+def revision_report(st: dict) -> str:
+    checked = st.get("checked") or {}
+    pairs = st.get("pairs") or {}
+    fail = sum(1 for v in checked.values() if v.get("rows") is None)
+    newer = [b for b, v in checked.items() if _newer(v.get("rows"))]
+    cnt: dict[str, int] = {}
+    for p in pairs.values():
+        for c in p.get("categories") or []:
+            cnt[c] = cnt.get(c, 0) + 1
+    L = ["# 실제 정정공고 대조(평가용)", "", f"- 다시 검색한 차수 000 공고: {len(checked)}건(검색 실패 {fail}건)",
+         f"- 그 사이 새 차수가 올라온 공고: {len(newer)}건, 대조한 쌍: {len(pairs)}건",
+         "- 유형 분포: " + (" / ".join(f"{k} {v}" for k, v in sorted(cnt.items(), key=lambda x: -x[1])) or "-"), "",
+         "- 참고: 검색 목록은 공고의 최신 차수만 보여 주므로, 처음 받은 뒤 경과가 짧은 공고(대부분 1~2일)는 정정 쌍이 적게 나온다.", ""]
+    for nid, note in (st.get("notes") or {}).items():
+        L.append(f"- 사람 판정 {nid}: {note}")
+    L += ["", "| 공고 | 차수 | 공고명 / 기관 | 판정 | 바뀐 것 | 상세 항목 차이 | 본문 차이(표본) |", "|---|---|---|---|---|---|---|"]
+    for biz, p in sorted(pairs.items()):
+        lt = p.get("latest") or {}
+        fields = "; ".join(f"{k}: {a} → {b}" for k, (a, b) in list((p.get("fields") or {}).items())[:4])
+        d = p.get("diff") or {}
+        if d.get("changes") is not None:
+            sample = " / ".join(f"「{c['before'][:50]}」→「{c['after'][:50]}」" for c in d["changes"][:3])
+            if d.get("moved_lines"):
+                sample += f" (순서만 바뀐 줄 {d['moved_lines']}개 제외)"
+        else:
+            sample = " / ".join(["−" + x[:60] for x in (d.get("removed_sample") or [])[:2]] + ["+" + x[:60] for x in (d.get("added_sample") or [])[:2]])
+        files = ""
+        if p.get("files_added") or p.get("files_removed"):
+            files = f" 첨부 +{len(p.get('files_added') or [])}/−{len(p.get('files_removed') or [])}"
+        cell = lambda x: str(x).replace("|", "/").replace("\n", " ")  # noqa: E731
+        L.append(f"| {p['base']} | {lt.get('order')} {lt.get('kind', '')} | {cell((p.get('title') or '')[:40])} / {cell((p.get('agency') or '')[:20])} "
+                 f"| {p.get('verdict')}{' → ' + p['close'] if p.get('close') else ''} | {', '.join(p.get('categories') or [])}{files} "
+                 f"| {cell(fields)[:200]} | {cell(sample)[:220]} |")
+    return "\n".join(L) + "\n"
+
+
+def cmd_scan_revisions(a):
+    st = scan_revisions(max_search=a.max_search, max_fetch=a.max_fetch)
+    print(f"→ {DATA / 'eval' / 'revision_pairs.md'} (검색 {len(st['checked'])}건, 쌍 {len(st['pairs'])}건)")
+
+
+def cmd_close(a):
+    import getpass
+
+    with open_store() as s:
+        c = s.get(a.nid)
+        if not c:
+            raise SystemExit(f"{a.nid}: 사건이 없습니다.")
+        if c["status"] == "송부":
+            s.transition(a.nid, "확인중", actor=f"human:{getpass.getuser()}", reason="사람 확인")
+        s.transition(a.nid, "종결", actor=f"human:{getpass.getuser()}", outcome=a.outcome, reason=a.reason or "사람 확인")
+        print(f"{a.nid} 종결({a.outcome})")
 
 
 def cmd_migrate(a):
@@ -925,6 +1366,15 @@ def main():
     s.add_argument("nid", help="기준 차수 id(예: R26BK01861351-000)")
     s.add_argument("--key", nargs="+")
     s.set_defaults(fn=cmd_probe)
+    s = sub.add_parser("scan-revisions", help="차수 000 공고의 새 차수를 찾아 대조(평가용, 나라장터 접속)")
+    s.add_argument("--max-search", type=int, default=800)
+    s.add_argument("--max-fetch", type=int, default=30)
+    s.set_defaults(fn=cmd_scan_revisions)
+    s = sub.add_parser("close", help="정정 추정·문구 유지 사건을 사람이 확인하고 종결")
+    s.add_argument("nid")
+    s.add_argument("--outcome", required=True, choices=OUTCOMES)
+    s.add_argument("--reason", default="")
+    s.set_defaults(fn=cmd_close)
     s = sub.add_parser("migrate", help="cases.json → cases.db")
     s.set_defaults(fn=cmd_migrate)
     a = ap.parse_args()

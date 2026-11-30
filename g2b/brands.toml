@@ -36,7 +36,7 @@
 "Canon" = ['\bCANON\b', '{KO}캐논']
 "Daikin" = ['\bDAIKIN\b', '{KO}다이킨']
 "Siemens" = ['\bSIEMENS\b', '{KO}지멘스']
-"ABB" = ['(?<![A-Za-z])ABB(?![A-Za-z])']
+"ABB" = ['(?<![A-Za-z0-9])ABB(?![A-Za-z0-9])']   # 품목코드·해시(ABB104200000, 5B59F617ABB35…) 제외
 "Schneider" = ['\bSCHNEIDER\b', '{KO}슈나이더']
 "Honeywell" = ['\bHONEYWELL\b', '{KO}하니웰']
 "Hikvision" = ['\bHIKVISION\b', '{KO}하이크비전']
@@ -63,3 +63,17 @@ cue = ['(?:모델명?|형\s*식|형\s*명|품\s*번|MODEL|Model)\s*[:：]?\s*({t
        '\d+(?:\.\d+)?\s*(?:HP|kW|KW|RT|W)\s*\(\s*({token})\s*\)']
 # 모델이 아닌 단위·치수·재질·냉매·공고번호
 not_model = '^(?:AC|DC)?\d+(?:V|W|KW|KG|MM|CM|M|A|HZ|GB|TB|EA|T|MW|KVA)$|X\d|^R\d{2}B[A-Z]\d+$|^(?:SM|SS|STS|SUS)\d+|^R\d{2,3}[A-Z]?$'
+
+# 수요기관 이름에 이 표기가 들어 있으면 그 브랜드 언급은 발주기관 자신의 상호로 본다(예: ㈜KCC글라스가 발주한 공고의 'KCC').
+[issuer_alias]
+"KCC" = ["KCC", "케이씨씨"]
+"LG" = ["LG", "엘지"]
+"삼성" = ["삼성"]
+"현대" = ["현대"]
+"SK" = ["SK", "에스케이"]
+"포스코" = ["포스코", "POSCO"]
+"한화" = ["한화"]
+"효성" = ["효성"]
+"두산" = ["두산"]
+"LS" = ["LS", "엘에스"]
+"LX" = ["LX", "엘엑스"]

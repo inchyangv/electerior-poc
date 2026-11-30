@@ -208,3 +208,319 @@ def test_collect_retry_skip_and_summary(tmp_path, monkeypatch):
     _FakeG2B.calls = []
     r4 = b.collect(since_days=1, log=lambda *a, **k: None)
     assert r4["skipped"] == 3 and _FakeG2B.calls == []
+
+
+E1_ROWS = [
+    {"untyGrpNo": "IN0100000112519", "instCd": "M049704", "grpSeCd": "단030006", "grpNm": "주식회사 E1", "jrdtSeCd": None},
+    {"untyGrpNo": "IN0100000112681", "instCd": "ZT03978", "grpSeCd": "단030005", "grpNm": "주식회사 E1",
+     "jrdtSeCd": "소110008", "hghrkInstCd": "ZT03978"},
+]
+
+
+def test_pick_inst_and_codes():
+    hit = b.pick_inst(E1_ROWS, "IN0100000112681")
+    assert b.inst_from_row(hit) == {"instType": "소110008", "instTypeNm": "기타기관", "instGrpSe": "단030005",
+                                    "instGrpSeNm": "기관", "instCd": "ZT03978"}
+    assert b.pick_inst(E1_ROWS, "IN0000000000000") is None
+    assert b.JRDT_SE["소110002"] == "지방자치단체" and len(b.JRDT_SE) == 10
+
+
+def test_correction_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(b, "DETAIL", tmp_path)
+    (tmp_path / "OLD-000.json").write_text(json.dumps({"dmItemMap": {"dmstUntyGrpNo": "IN0100000112681"}}))
+    last = {
+        "OLD-000": {"bidNtceNo": "OLD", "bidNtceOrd": "000", "dminsttNm": "주식회사 E1", "fetch": {"kind": "표준"}},
+        "NEW-000": {"bidNtceNo": "NEW", "bidNtceOrd": "000", "dminsttCd": "IN0100000112681", "maagSe": "공공",
+                    "instType": "소110008"},
+        "PRV-000": {"bidNtceNo": "PRV", "bidNtceOrd": "000", "fetch": {"kind": "selectBidPbancDetl.do"}},
+    }
+    calls = []
+
+    def lookup(name, code):
+        calls.append((name, code))
+        return b.inst_from_row(b.pick_inst(E1_ROWS, code) or {})
+
+    rows = b.correction_rows(last, lookup)
+    assert calls == [("주식회사 E1", "IN0100000112681")]
+    assert len(rows) == 2
+    old = rows[0]
+    assert (old["dminsttCd"], old["maagSe"], old["instTypeNm"]) == ("IN0100000112681", "공공", "기타기관")
+    assert "instType" in old["_corrected"] and old["fetch"] == {"kind": "표준"}
+    assert rows[1]["maagSe"] == "민간" and rows[1]["_corrected"] == ["maagSe"]
+
+
+PS_DETAIL = {
+    "dlBfSpecM": {"bfSpecRegNo": "R26BD00308807", "oderPlanNo": None, "bfSpecNm": "[긴급] 신일중 냉난방기 구매 및 설치",
+                  "dmstUntyGrpNo": "IN0100000000001", "dmstUntyGrpNm": "서울특별시교육청 신일중학교",
+                  "pbancInstUntyGrpNm": "서울특별시교육청 신일중학교", "pbancBsneNm": "김**", "pbancBsneTel": "-",
+                  "alotBgtPrspAmt": 50000000, "opnnRegDdlnDt": "2026/12/03 23:59", "specRlsDt": "2026/11/30 15:12",
+                  "prcmBsneSeCdNm": "물품&#40;내자&#41;"},
+    "dlBfSpecItemL": [{"dtlsPrnmNo": "4010178702", "dtlsPrnmNm": "냉난방기", "itemQty": 3, "itemCfnm": "에어컨"}],
+    "dlBfSpecOpnnL": [],
+}
+
+
+def test_prespec_payload():
+    p = b._prespec_payload("20261127", "20261130", 2, 100)["dlOderReqSrchM"]
+    assert (p["srchTy"], p["prcmBsneSeCd"], p["currentPage"], p["prgrsBgngYmd"]) == ("0002", "01", 2, "20261127")
+    assert b._prespec_payload("", "", 1, 10, prespec_no="R26BD1", goods=False)["dlOderReqSrchM"]["bfSpecRegNo"] == "R26BD1"
+
+
+def test_prespec_meta_keys_and_id():
+    row = {"oderPlanNo": "R26BD00308807", "tkcgDeptNm": "행정실", "bfSpecOpnnCnt": 0}
+    m = b.prespec_meta(row, PS_DETAIL, "사전규격:3d")
+    assert f"{m['bidNtceNo']}-{m['bidNtceOrd']}" == "PS-R26BD00308807-000"
+    assert (m["stage"], m["prespecNo"], m["linkKey"], m["opinionDeadline"], m["opinionDeadlineDt"]) == (
+        "사전규격", "R26BD00308807", "R26BD00308807", "2026/12/03 23:59", "20261203235900")
+    assert m["bidNtceDt"] == "20261130151200" and m["presmptPrce"] == "50000000" and m["itemNos"] == ["4010178702"]
+    assert m["contact"]["dept"] == "행정실" and m["contact"]["tel"] == "" and m["opinionCount"] == 0
+    for k in ("bidNtceNm", "dminsttNm", "ntceInsttNm", "cntrctCnclsMthdNm", "itemNm", "noticeKind", "searchKeyword",
+              "bidNtceDtlUrl", "maagSe", "upperInstCd", "dminsttCd"):
+        assert k in m
+
+
+def test_save_prespec(tmp_path, monkeypatch):
+    monkeypatch.setattr(b, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(b, "DETAIL", tmp_path / "detail")
+    meta = b.prespec_meta({"oderPlanNo": "R26BD00308807"}, PS_DETAIL, "x")
+    b.save_prespec("PS-R26BD00308807-000", meta, PS_DETAIL, {})
+    txt = (tmp_path / "raw" / "PS-R26BD00308807-000" / "00_공고상세.txt").read_text()
+    assert "의견등록마감일시: 2026/12/03 23:59" in txt and "품목: 냉난방기 (4010178702) 수량 3" in txt
+    d = json.loads((tmp_path / "detail" / "PS-R26BD00308807-000.json").read_text())
+    assert d["_stage"] == "사전규격" and d["dlBfSpecM"]["bfSpecRegNo"] == "R26BD00308807"
+
+
+def test_link_from_notice_detail():
+    d = {"dmItemMap": {"bfSpecRegNo": "R26BD00304393", "oderPlanUntyNo": "R26DD20939541"}}
+    assert b.link_from_notice_detail(d) == {"prespecNo": "R26BD00304393", "oderPlanNo": "R26DD20939541",
+                                            "linkKey": "R26BD00304393"}
+    d2 = {"dmItemMap": {}, "_workPrgs": {"bfSpecRegNo": "R26BD1", "oderPlanNo": "R26DD1"}}
+    assert b.link_from_notice_detail(d2)["linkKey"] == "R26BD1"
+    assert b.link_from_notice_detail({})["linkKey"] == ""
+
+
+# ---------------------------------------------------------------- 감사(codex 2026-11-30) 수집 항목
+
+import time as _time
+
+_real_sleep = _time.sleep
+
+
+class _FakePage:
+    """page.evaluate 만 흉내. on_click(인덱스)이 불리면 상세 응답을 넣는다."""
+
+    def __init__(self, g, on_click=None, eval_result=None):
+        self.g, self.on_click, self.clicks, self.eval_result, self.scripts = g, on_click, [], eval_result, []
+        self.url = b.HOME
+
+    def evaluate(self, script, arg=None):
+        self.scripts.append((script, arg))
+        if "grdTotalSrch_${i}_bizNm" in script:
+            self.clicks.append(arg)
+            if self.on_click:
+                self.on_click(arg)
+            return None
+        if self.eval_result is not None:
+            return self.eval_result(script, arg)
+        return []
+
+    def wait_for_timeout(self, ms):
+        pass
+
+
+def _bare_g2b(tmp_path, monkeypatch, lst, on_click=None):
+    monkeypatch.setattr(b, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(b, "DETAIL", tmp_path / "detail")
+    g = b.G2B.__new__(b.G2B)
+    g._resp, g._last_resp, g._last_req, g._ready, g._ps_ready = [], 0.0, 0.0, True, True
+    g.page = _FakePage(g, on_click)
+    monkeypatch.setattr(b, "GAP", 0)
+    g._show_in_list = lambda no: lst
+    return g
+
+
+def test_audit18_missing_exact_row_is_failure_not_other_row(tmp_path, monkeypatch):
+    # 000 을 요청했는데 목록에 001 만 있으면 다른 행을 열지 말고 실패로
+    g = _bare_g2b(tmp_path, monkeypatch, [{"bizNo": "BID", "bizOrd": "001", "bizNm": "x"}])
+    r = g.fetch_notice("BID", "000")
+    assert r["error"] and "차수" in r["error"] and r["attach_state"] == "받지 못함"
+    assert g.page.clicks == [] and not (tmp_path / "detail" / "BID-000.json").exists()
+    assert r.get("available_orders") == ["001"]
+
+
+def test_audit18_detail_number_mismatch_is_not_saved(tmp_path, monkeypatch):
+    # 목록 행은 맞았는데 열린 상세가 다른 공고·차수면 저장하지 않는다
+    def on_click(i):
+        g._resp.append(("https://x/pn/pnp/pnpe/ItemBidPbac/selectItemAnncMngV.do", None,
+                        {"dmItemMap": {"bidPbancNo": "BID", "bidPbancOrd": "001"}, "dmItemList2": []}))
+    g = _bare_g2b(tmp_path, monkeypatch, [{"bizNo": "BID", "bizOrd": "000", "bizNm": "x"}], on_click)
+    r = g.fetch_notice("BID", "000")
+    assert "상세 공고번호" in r["error"] and r["attach_state"] == "받지 못함"
+    assert not (tmp_path / "detail" / "BID-000.json").exists() and "contact" not in r
+
+
+def test_audit18_detail_number_check_helper():
+    assert b.detail_identity({"dmItemMap": {"bidPbancNo": "A", "bidPbancOrd": "001"}}) == ("A", "001")
+    raw = {"_raw": [{"url": "u", "data": {"dlUntyBidPbancM": {"bidPbancUntyNoOrd": "2026LCN1-02"}}}]}
+    assert b.detail_identity(raw) == ("2026LCN1", "02")
+    assert b.detail_identity({"_raw": []}) == (None, None)  # 알 수 없으면 검사하지 않음
+
+
+def test_audit13_partial_download_sets_attach_complete_false():
+    assert b.attach_complete(6, 5, ["첨부1.zip"], "") is False
+    assert b.attach_complete(6, 6, ["첨부1.zip"], "") is True
+    assert b.attach_complete(0, 0, [], "") is True        # 원래 없음
+    assert b.attach_complete(2, 2, ["a.zip"], "다운로드 시간 초과") is False
+    assert b.attach_complete(3, None, ["a.zip"], "") is False  # 받은 수를 모르면 완전하다고 하지 않는다
+
+
+def test_audit13_state_values_unchanged():
+    # 하위 코드(cli.ATTACH_STATES 집계·undecidable)가 세 값만 알므로 상태 값은 그대로 둔다
+    st, note = b.classify_attach("표준", 3, ["files.zip"], "", {}, 1)
+    assert st in (b.ATTACH_OK, b.ATTACH_NONE, b.ATTACH_FAIL) and "1/3" in note
+
+
+@pytest.mark.parametrize("raw,expect_ok", [
+    ("../../etc/passwd", True), ("..\\..\\x.hwp", True), ("a/b/c.pdf", True), ("\x00\x1fnull.hwp", True),
+    ("..", True), ("", True), ("정상 파일(1).hwpx", True), ("가" * 400 + ".hwp", True), (".hidden", True),
+])
+def test_audit_safe_filename(raw, expect_ok):
+    n = b.safe_filename(raw, "download1.bin")
+    assert n and "/" not in n and "\\" not in n and n not in (".", "..") and not n.startswith(".")
+    assert not any(ord(c) < 32 for c in n) and len(n.encode()) <= 200
+    if raw == "정상 파일(1).hwpx":
+        assert n == raw
+    if raw.endswith(".hwp") and len(raw) > 300:
+        assert n.endswith(".hwp")
+
+
+class _FakeDownload:
+    def __init__(self, name, delay=0.0):
+        self.suggested_filename, self.delay, self.saved, self.cancelled = name, delay, None, False
+
+    def save_as(self, path):
+        _real_sleep(self.delay)
+        self.saved = path
+        path.write_bytes(b"x")
+
+    def cancel(self):
+        self.cancelled = True
+
+
+class _ExpectCtx:
+    def __init__(self, d):
+        self.value = d
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _dl_g2b(tmp_path, monkeypatch, d):
+    g = _bare_g2b(tmp_path, monkeypatch, [])
+    g.page.expect_download = lambda timeout=None: _ExpectCtx(d)
+    return g
+
+
+def test_audit_download_name_cannot_escape_folder(tmp_path, monkeypatch):
+    d = _FakeDownload("../../escape.txt")
+    g = _dl_g2b(tmp_path, monkeypatch, d)
+    dest = tmp_path / "raw" / "N-000"
+    dest.mkdir(parents=True)
+    res = {"downloads": [], "error": ""}
+    g._download("btn", 1, "발주계획", dest, res)
+    assert d.saved.resolve().parent == dest.resolve()
+    assert not (tmp_path / "escape.txt").exists() and not (tmp_path / "raw" / "escape.txt").exists()
+    assert res["downloads"] == [d.saved.name] and d.saved.name.startswith("발주계획_")
+
+
+def test_audit25_download_completion_has_deadline(tmp_path, monkeypatch):
+    monkeypatch.setattr(b, "DOWNLOAD_DONE_TIMEOUT", 0.3)
+    d = _FakeDownload("slow.zip", delay=3)
+    g = _dl_g2b(tmp_path, monkeypatch, d)
+    dest = tmp_path / "raw" / "N-000"
+    dest.mkdir(parents=True)
+    res = {"downloads": [], "error": ""}
+    t0 = _time.time()
+    g._download("btn", 1, "공고", dest, res)
+    assert _time.time() - t0 < 2 and "완료 시간 초과" in res["error"] and res["downloads"] == []
+    assert d.cancelled and g._broken
+
+
+def test_audit25_deadline_interrupts_blocking_call():
+    t0 = _time.time()
+    with pytest.raises(b.CollectTimeout):
+        with b.deadline(0.2, "시험"):
+            _real_sleep(3)
+    assert _time.time() - t0 < 1.5
+    with b.deadline(5, "바깥"):  # 중첩: 안쪽이 끝나면 바깥 마감이 되살아난다
+        with b.deadline(1, "안쪽"):
+            pass
+        with pytest.raises(b.CollectTimeout):
+            with b.deadline(0.2, "다시"):
+                _real_sleep(2)
+
+
+def test_audit25_browser_fetch_uses_abort_and_size_cap(tmp_path, monkeypatch):
+    g = _bare_g2b(tmp_path, monkeypatch, [])
+    g.page.eval_result = lambda script, arg: [0, "timeout"]
+    with pytest.raises(RuntimeError, match="시간 초과"):
+        g._post_json("/x.do", {"a": 1}, "{}", "sid")
+    script, arg = g.page.scripts[-1]
+    assert "AbortController" in script and arg[4] == b.FETCH_TIMEOUT_MS and arg[5] == b.FETCH_MAX_BYTES
+    g.page.eval_result = lambda script, arg: [-1, "too large"]
+    with pytest.raises(RuntimeError, match="응답이 너무 큼"):
+        g._post_json("/x.do", {}, "{}", "sid")
+    g.page.eval_result = lambda script, arg: [200, '{"ok": 1}']
+    assert g._post_json("/x.do", {}, "{}", "sid") == {"ok": 1}
+
+
+class _SlowFakeG2B(_FakeG2B):
+    instances = 0
+
+    def __init__(self, headless=True):
+        super().__init__(headless)
+        _SlowFakeG2B.instances += 1
+
+    def fetch_notice(self, no, od):
+        if no == "BAD":
+            _real_sleep(5)  # 끝나지 않는 공고
+        return super().fetch_notice(no, od)
+
+
+def test_audit25_notice_and_run_deadlines(tmp_path, monkeypatch):
+    monkeypatch.setattr(b, "G2B", _SlowFakeG2B)
+    monkeypatch.setattr(b, "NOTICES", tmp_path / "notices.jsonl")
+    monkeypatch.setattr(b, "DATA", tmp_path)
+    monkeypatch.setattr(b, "NOTICE_TIMEOUT", 0.3)
+    monkeypatch.setattr(b.time, "sleep", lambda s: None)
+    _SlowFakeG2B.instances, _FakeG2B.calls = 0, []
+    t0 = _time.time()
+    r = b.collect(since_days=1, log=lambda *a, **k: None)
+    assert _time.time() - t0 < 3
+    assert (r["new"], r["failed"]) == (2, 1) and "BAD-000" in r["failed_ids"]
+    assert _SlowFakeG2B.instances >= 2  # 시간 초과 뒤 브라우저를 새로 띄움
+    rows = [json.loads(x) for x in (tmp_path / "notices.jsonl").read_text().splitlines()]
+    bad = [x for x in rows if x["bidNtceNo"] == "BAD"][0]["fetch"]
+    assert "시간 초과" in bad["error"] and bad["retry"] is True
+    # 전체 실행 상한
+    monkeypatch.setattr(b, "NOTICE_TIMEOUT", 30)
+    (tmp_path / "notices.jsonl").unlink()
+    t0 = _time.time()
+    r2 = b.collect(since_days=1, log=lambda *a, **k: None, max_seconds=0.4)
+    assert _time.time() - t0 < 3 and r2["budget_hit"] and "실행 시간 상한" in r2["note"]
+
+
+def test_audit25_deadline_refires_if_swallowed():
+    # 중간의 넓은 except 가 시간 초과를 한 번 삼켜도 다시 울려 결국 블록을 끝낸다
+    t0 = _time.time()
+    with pytest.raises(b.CollectTimeout):
+        with b.deadline(0.2, "실행"):
+            try:
+                _real_sleep(3)
+            except Exception:  # noqa: BLE001
+                pass
+            _real_sleep(5)
+    assert _time.time() - t0 < 3
