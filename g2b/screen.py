@@ -7,7 +7,7 @@
   promote(finding, result)        → finding 을 S 후보(신뢰도 low, reasons 'LLM 선별')로 바꾼다(새 등급은 만들지 않음)
 
 환경변수: G2B_LLM_SCREEN_MODEL(기본 claude-haiku-5-5), G2B_SCREEN_DAILY_CAP(하루 선별 호출 상한, 기본 300),
-          G2B_SCREEN_PRIVATE=1(공공기관 아님으로 판정된 기관도 선별 — 평가용)
+          G2B_SCREEN_PRIVATE=1(공공기관 아님으로 판정된 기관도 선별 — 평가용), G2B_SCREEN_USAGE_TAG(평가용 별도 사용량 파일)
 """
 from __future__ import annotations
 
@@ -156,7 +156,8 @@ SCREEN_SYSTEM = ("너는 입찰공고 첨부를 빠르게 훑는 선별기다. �
 def _usage_ok(cap: int | None = None) -> bool:
     if cap is None:
         cap = int(os.environ.get("G2B_SCREEN_DAILY_CAP", str(DAILY_CAP)))
-    p = llm_judge.CACHE / "screen_usage.json"
+    tagname = re.sub(r"[^A-Za-z0-9_-]", "", os.environ.get("G2B_SCREEN_USAGE_TAG", ""))  # 평가는 운영 상한과 따로 센다
+    p = llm_judge.CACHE / f"screen_usage{('_' + tagname) if tagname else ''}.json"
     day = time.strftime("%Y-%m-%d")
     try:
         u = json.loads(p.read_text()) if p.exists() else {}

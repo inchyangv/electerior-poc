@@ -65,8 +65,8 @@ class SendCfg:
 
 @dataclass
 class RunCfg:
-    max_new: int = 800                 # 한 번 실행에서 새로 받을 공고 상한(넘으면 다음 실행이 이어받음)
-    time_budget_min: float = 150       # 수집 시간 예산(분). 넘으면 멈추고 다음 실행이 이어받음
+    max_new: int = 1200                # 한 번 실행에서 새로 받을 공고 상한(넘으면 다음 실행이 이어받음)
+    time_budget_min: float = 180       # 수집 시간 예산(분). 넘으면 멈추고 다음 실행이 이어받음
     max_backlog_days: int = 7          # 밀린 수집을 이어받을 때 검색 기간을 최대 며칠까지 넓힐지
     log_keep_days: int = 30            # data/logs/run-*.log 보존 기간
     alert_fail_rate: float = 0.3       # 상세·첨부 수집 실패율이 이 이상이면 '수집 이상'
@@ -75,6 +75,8 @@ class RunCfg:
     llm_max: int = 40                  # 하루 LLM 판정 상한 — 판정(공고) 건수 기준. 판정 1건 = 독립 호출 G2B_LLM_VOTES(기본 2)회
     screen_max: int = 300              # 하루 LLM 선별(작은 모델) 호출 상한 — 규칙이 등급을 내지 않은 공고 중 사전 필터 통과분
     llm_budget_min: float = 60         # LLM 단계 시간 예산(분) — 선별과 판정이 나눠 쓴다. 넘으면 남은 것은 다음 실행으로
+    model: str = "v1"                  # 탐지 모델: v1(정규식 사전 필터 + 선별 + 2회 판정) | v2(구조화 추출 + 결정 규칙). G2B_MODEL 이 우선
+    extract_max: int = 400             # v2: 하루 새 추출 호출 상한(1차 작은 모델 + 2차 큰 모델 2회 모두 셈)
     open_report: bool = False          # 실행이 끝나면 일일 HTML 보고를 연다(run_daily.sh)
     send: bool = False                 # 발송 단계를 돌릴지(기본 끔: 지금 범위는 탐지와 공문 작성까지)
     verify: bool = False               # 송부한 사건의 수정 확인 단계를 돌릴지(기본 끔)
@@ -186,6 +188,7 @@ ENV_MAP = {
 }
 # 다른 모듈이 환경변수에서 직접 읽는 항목(설명·점검용)
 OTHER_ENV = ("RESEND_API_KEY", "G2B_RESEND_API_URL", "G2B_SMTP_PASSWORD", "ANTHROPIC_API_KEY", "G2B_LLM_BACKEND", "G2B_LLM", "G2B_LLM_MODEL", "G2B_LLM_EFFORT",
+             "G2B_MODEL", "G2B_LLM_PARALLEL", "G2B_V2_WIDE_MODEL", "G2B_V2_CONFIRM_MODEL", "G2B_EXTRACT_DAILY_CAP",
              "G2B_OCR", "G2B_OCR_LANGS", "G2B_OCR_MAX_PAGES", "G2B_TESSERACT", "G2B_OCR_CACHE")
 SECRET = {"G2B_SMTP_PASSWORD", "ANTHROPIC_API_KEY", "RESEND_API_KEY"}
 # 진단 출력에서 값을 보이지 않을 개인 정보(공문에는 그대로 들어간다)

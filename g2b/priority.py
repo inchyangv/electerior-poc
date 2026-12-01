@@ -25,8 +25,9 @@ def _dt(s):
     return parse_dt(s)
 
 
-def compute(case: dict, finding: dict | None, now: datetime | None = None) -> dict:
-    """반환 {level, missing: [...], why: [...], hours_left, deadline, deadline_kind, ok: [...]}"""
+def compute(case: dict, finding: dict | None, now: datetime | None = None, model: str | None = None) -> dict:
+    """반환 {level, missing: [...], why: [...], hours_left, deadline, deadline_kind, ok: [...]}
+    model: 'v1' | 'v2' | None(설정·G2B_MODEL 을 따름)"""
     now = now or datetime.now()
     v = finding or {}
     pre = case.get("kind") == PRESPEC_KIND
@@ -79,6 +80,10 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None) -> di
                                   if price else f"수의계약({method}), 추정가격 미상 — 상표 지정 적용 여부 사람 확인")
         else:
             out["ok"].append(f"수의계약({method}, 추정가격 {int(price):,}원 — 견적 경쟁)")
+    # v2(G2B_MODEL=v2): 상표 지정 계열은 'LLM 2회 높음' 대신 구조화 추출 2회 + 결정 규칙이 모두 '위반'이어야 추천
+    if _use_v2(v, model):
+        _v2_conditions(v, out, refer)
+        return _finish(out, refer, pre, grade)
     # LLM: 독립 판정 2회 이상이 모두 '위반 가능성 높음'이어야 추천
     llm = v.get("llm") or {}
     if not llm:
@@ -98,6 +103,10 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None) -> di
         refer.append("LLM 위반 가능성 낮음" + (f" — {', '.join(map(str, llm.get('legit_reasons') or []))}" if llm.get("legit_reasons") else ""))
     else:
         out["missing"].append(f"LLM '{llm.get('verdict') or '판단 불가'}'")
+    return _finish(out, refer, pre, grade)
+
+
+def _finish(out: dict, refer: list, pre: bool, grade: str) -> dict:
     if refer:
         out["level"], out["why"] = "참고", refer
     elif out["missing"]:
@@ -106,6 +115,38 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None) -> di
         out["level"], out["why"] = "추천", out["ok"]
     out["letter"] = "opinion" if pre else ("sme" if grade in SME_GRADES else "agency")
     return out
+
+
+def _use_v2(v: dict, model: str | None = None) -> bool:
+    """v2 모델이 켜져 있고 상표 지정 계열(M 아님)이면 v2 조건을 쓴다."""
+    if (v.get("grade") or "-") in SME_GRADES:
+        return False
+    if model:
+        return model == "v2"
+    try:
+        from .v2 import active
+
+        return active()
+    except ImportError:
+        return False
+
+
+def _v2_conditions(v: dict, out: dict, refer: list) -> None:
+    r = v.get("v2") or {}
+    fin = r.get("final") or {}
+    if not r or r.get("evidence_hash") not in (None, v.get("evidence_hash")):
+        out["missing"].append("v2 판정 없음(또는 원문이 바뀜)")
+        return
+    if r.get("stage") == "실패":
+        out["missing"].append(f"v2 판정 실패({r.get('error', '')[:60]})")
+    elif fin.get("level") == "위반" and fin.get("agree"):
+        out["ok"].append("v2 추출 2회 일치 위반: " + "; ".join(fin.get("reasons") or [])[:120])
+        if (v.get("grade_rule") or v.get("grade")) == "B":
+            out["missing"].append("규칙 교차 확인: 규칙은 동등 이상·호환 문맥(B)으로 봄")
+    elif fin.get("level") == "경계" or fin.get("level") == "위반":
+        out["missing"].append("v2 경계: " + "; ".join(fin.get("reasons") or ["두 추출의 결론이 다름"])[:160])
+    else:
+        refer.append("v2 해당 없음" + (f" — {'; '.join(fin.get('reasons') or [])[:120]}" if fin.get("reasons") else ""))
 
 
 def _is_suui(v: dict) -> bool:

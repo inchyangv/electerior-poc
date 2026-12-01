@@ -1,7 +1,7 @@
 {
  "version": 1,
  "updated": "2026-11-30",
- "description": "원문 대조로 확정한 판정. expect=기대 등급, accept=정답으로 인정하는 등급 목록. 공문 대상(양성)은 A·T. institution 은 g2b.institution.classify 기대값(public, regime). split: dev(규칙을 만들 때 본 사례) / holdout_a·holdout_b(2026-11-30 새로 수집한 표본, 규칙을 고치기 전에 라벨링. holdout_a 만 보고 규칙을 고치고 holdout_b 로 재확인). week(2026-11-30 수집 7일치 1,336+재수집 223건 중 고도화 후 규칙 후보·LLM 선별 통과 건을 원문 판정; 규칙·프롬프트 고도화 후 라벨). recall(2026-11-30: 규칙 '-'·C 이고 선별로 올라오지 않은 판단 가능 공고를 세 층 — 가 사전 필터 탈락, 나 사전 필터 통과·선별 탈락, 다 사전 필터 통과·미선별 — 으로 나눠 무작위 추출한 재현율 표본. half a/b 는 공고번호 해시. a 만 보고 고치고 b 로 재확인. stratum 은 층(A=가, B=나, C=다), borderline 은 판단이 갈리는 건. 목록 data/eval/recall_sample.json).",
+ "description": "원문 대조로 확정한 판정. expect=기대 등급, accept=정답으로 인정하는 등급 목록. 공문 대상(양성)은 A·T. institution 은 g2b.institution.classify 기대값(public, regime). split: dev(규칙을 만들 때 본 사례) / holdout_a·holdout_b(2026-11-30 새로 수집한 표본, 규칙을 고치기 전에 라벨링. holdout_a 만 보고 규칙을 고치고 holdout_b 로 재확인). week(2026-11-30 수집 7일치 1,336+재수집 223건 중 고도화 후 규칙 후보·LLM 선별 통과 건을 원문 판정; 규칙·프롬프트 고도화 후 라벨). recall(2026-11-30: 규칙 '-'·C 이고 선별로 올라오지 않은 판단 가능 공고를 세 층 — 가 사전 필터 탈락, 나 사전 필터 통과·선별 탈락, 다 사전 필터 통과·미선별 — 으로 나눠 무작위 추출한 재현율 표본. half a/b 는 공고번호 해시. a 만 보고 고치고 b 로 재확인. stratum 은 층(A=가, B=나, C=다), borderline 은 판단이 갈리는 건. 목록 data/eval/recall_sample.json). fresh(2026-12-01: v2 확정 뒤 새로 받은 7일 검색분 400건 — v1·v2 후보 전부 24건 + 양쪽 탈락·판단 가능·공공 아님 미확정 160건 중 무작위 60건을 에이전트가 모델 결과 없이 원문 판정. 양성·경계는 원문 재확인과 codex 발췌 판정을 note 에 남김. 목록 data/eval/fresh/).",
  "positive_grades": [
   "A",
   "T"
@@ -7647,6 +7647,1108 @@
     "reason": "[동남권원자력의학원]; 나라장터 소관구분: 기타공공기관(소110006); 공식 목록 대조: 알리오 공공기관 지정 현황(2026-11-30) '동남권원자력의학원'(기타공공기관); 판로지원법 제2조제2호라목; 상세 법령구분: 국가"
    },
    "note": "층 다 사전 필터 통과·미선별(평가용 선별도 탈락)"
+  },
+  {
+   "id": "R26BK01847717-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 후보: -",
+   "evidence": "[시방서[부림정수장 배수지 증설사업(토목·기계) 관급자재(물탱크)]] 'STS304 또는 동등이상' — 재질 규격(STS) 위주의 시방서로 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01851098-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 후보: C",
+   "evidence": "[사전규격/냉난방기(GHP) 시방서.hwpx] '반드시 LG에서 개발된 분지관 세트를 사용해야 한다.' — 사전규격 시방서에서 구성부품(분지관)에 LG 지정이 있었으나 본공고 수정 시방서는 '특정 제조사 또는 상표로 제한하지 않으며, 동등 이상의 제품을 사용할 수 있다'로 정정됨. 완제품 지정 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "codex(발췌만) T actionable=True: LG에서 개발된 분지관 세트를 반드시 사용하도록 강제한다. 일반적인 KS 동등재료 문구는 해당 상표의 대체 허용이 아니며, 기존 설비 호환 사유도 확인되지 않는다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01854074-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 후보: B",
+   "evidence": "[3. 물품구매규격서(공기스프링 1종).hwp] '『다이아프램 1종』의 원제조(공급)사는 SUMITOMO ELECTRIC INDUSTRIES이며, 계약상대자는 제시한 규격을 참고하여 원제조사의 순정품을 납품하여야 합니다.' — 기존 3호선 전동차 현수장치의 교체 부품으로 원제조사 순정품을 요구(기존 설비 호환 문맥). 교체 부품이라 S·T로 보지 않음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01854343-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 후보: -",
+   "evidence": "[사전규격/(공고)산출내역서(소우 후지모토 건축전시_전시 조성 용역).xlsx] '기타 부득이한 경우 발주기관이 인정하는 동등품 이상의 재료를 사용할 수 있음' — 전시 조성 사업으로 자재·장비 상표 지정이 확인되지 않음. 동등품 허용 문구만 있음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855136-001",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 후보: C",
+   "evidence": "[[공고]규격서.pdf] '5) Aperio GT450 Scanner Admin MGR Sever' — 규격서 TYPE A는 Leica Aperio GT450 구성, TYPE B는 다른 제조사 구성으로 두 유형을 병기하고 사양도 'A or B' 형식이라 단일 지정 아님(복수 제조사 열거). 의료용 모니터 32HL512D도 부속품.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "codex(발췌만) S actionable=True: 의료용 모니터 완제품을 32HL512D로 지정하고 해당 품목의 동등품 허용은 제시하지 않는다. 다만 시스템에 복수 사양과 TYPE A 구성이 병기되어 전체 구성의 대체 허용 범위는 불명확하다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855657-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 후보: -",
+   "evidence": "[00_공고상세.txt] '품목: 버스및차량정보안내장치 (4321151403) 수량 1 식 / 규격: 버스및차량정보안내장치, 수요기관규격' — 첨부에 설치 위치와 계약조건만 있고 BIT 사양서 본문이 없어 상표 지정 판단 근거 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855742-000",
+   "expect": "S",
+   "accept": [
+    "S"
+   ],
+   "category": "fresh 후보: S",
+   "evidence": "[사전규격/남전교 시방서 (하자담보명시 포함).hwpx] '본 지침은 특허 제 10-1742721호(프리스트레스 합성 콘크리트 빔) 및 재난안전신기술 제107-1-1호 (PSC형 거더 상부에 돌출된 I형 강재를 적용한 거더 공법_청구항1)의 제작 및 시공에 대한 지침으로, SS-Girder를 제작하는데 이 지침서의 규정을 원칙적으로 적용하여야 하고' — SS-Girder(효성 특허공법) 단일 지정 수의계약이나 특허증·신기술 근거가 첨부되어 정당 사유가 보임.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855964-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 후보: C",
+   "evidence": "[1.입찰공고(2026-0788).hwp] '5. 입찰품목은 입찰서에 명기된 제조회사 제품(제조원이 선정회사 이어야 함)이어야 하며, 선정회사 이외의 제품을 납품하여서는 안된다.' — 방사선재료·동위원소재료 다품목 단가계약으로 품목별 선정제조사(대부분 무지정) 방식. 가이드상 치료재료 품목표는 S·T 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856276-000",
+   "expect": "S",
+   "accept": [
+    "S"
+   ],
+   "category": "fresh 후보: S",
+   "evidence": "[과업지시서.pdf] '- 롤러식원형결속기(대형) 85 - 560' — 규격서에 형식명(F5-560 등 OCR)과 PROFI-FLO 등 특정 기종 고유 사양을 적고 동등 문구 없음. 다만 OCR 훼손이 심하고 보조사업자(영농조합법인) 제시 형식으로 보이는 입찰대행이라 borderline.",
+   "split": "fresh",
+   "actionable": false,
+   "borderline": true,
+   "note": "재확인: 포항시는 입찰만 대행, 낙찰자는 보조사업자(영농조합법인)와 계약 — 실제 구매자 민간이라 공문 대상 아님(codex 같은 판단) / codex(발췌만) S actionable=False: 원형결속기를 F5-560 모델로 지정하고 동등품 허용은 보이지 않는다. 포항시는 입찰만 대행하며 실제 계약·대금 지급 주체는 공문 대상에서 제외되는 영농조합법인이다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856429-000",
+   "expect": "A",
+   "accept": [
+    "A"
+   ],
+   "category": "fresh 후보: A",
+   "evidence": "[00_공고상세.txt] '품목: 눈및얼음융해장치 (4616150601) 수량 1 1식 / 규격: EP-S3806' — 제조물품 제한 수의시담 공고인데 규격란에 모델코드(EP-S3806)만 기재되고 동등 문구 없음. 첨부가 없어 우선구매 등 수의계약 사유 확인 불가하여 borderline.",
+   "split": "fresh",
+   "actionable": true,
+   "borderline": true,
+   "note": "codex(발췌만) A actionable=True: 제조물품으로 참가자격을 제한하면서 눈및얼음융해장치를 EP-S3806으로 지정했다. 공립학교 구매이며 동등품 허용이나 구체적인 수의계약 사유는 발췌에 없다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856486-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 후보: B",
+   "evidence": "[00_공고상세.txt] '품목: 색채계 (4111531801) 수량 1 대 / 규격: 색채계, Konica minolta, (JP)CM-5' — 품목 규격에 Konica Minolta CM-5가 적혔으나 규격적합 조사표에 대비모델(GretagMacbeth Color Eye 7000A)을 함께 제시해 실질 경쟁을 둠. 국립대 소액수의라 S로 볼 여지가 있어 borderline.",
+   "split": "fresh",
+   "actionable": false,
+   "borderline": true,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856635-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 후보: B",
+   "evidence": "[(시설1과-9219 (첨부)) 냉난방기 구매 설치 시방서(중동초등학교).hwp] '- 실외기, 실내기 납품 및 설치(기존 사용 중인 제품들과 상호 호환이 가능하도록 제품 제조사' — 내역서에 품목마다 삼성전자 모델(AM100HCVHHH1 등)이 동등 문구 없이 기재되나 시방서에 기존 제품 호환 문맥이 있어 B. 내역서 기준 사실상 삼성 지정으로 볼 여지가 있어 borderline.",
+   "split": "fresh",
+   "actionable": false,
+   "borderline": true,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856775-000",
+   "expect": "S",
+   "accept": [
+    "S"
+   ],
+   "category": "fresh 후보: S",
+   "evidence": "[자재규격서(핸드크림 립밤 세트).hwp] '가. 제품명 : 록시땅 핸드크림 립밤 듀오세트' — 구매 완제품을 록시땅 제품 하나로 지정, 동등 이상 문구 없음. 한전KDN은 공공기관이나 소액 수의계약 사유(국가계약법 시행령 제26조①5가2)가 게시돼 있어 false로 두되 경계.",
+   "split": "fresh",
+   "actionable": false,
+   "borderline": true,
+   "note": "codex(발췌만) S actionable=False: 록시땅 핸드크림 립밤 듀오세트를 동등품 허용 없이 지정했다. 다만 추정가격 2천만원 이하 구매라는 수의계약 사유와 근거 조항을 공고문에 명시했으므로 공문 대상에서 제외한다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856785-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 후보: B",
+   "evidence": "[1. 입찰공고문[전원공급기]] '품이 아닌 전동차용으로 설계되어 기존 부품과 호환성이 요구되며 특정제품으로 지정된 원제조사' — 원제조사 브이씨텍 순정품(VSP01157)을 요구하나 기존 전동차 추진제어장치 부품과의 호환이라는 사유가 명시된 교체 부품.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856814-000",
+   "expect": "S",
+   "accept": [
+    "S"
+   ],
+   "category": "fresh 후보: S",
+   "evidence": "[00_공고상세.txt] '공고명: 리줌 제너레이터 구입' — 공고명이 특정 상표(Rezum, Boston Scientific 수증기 BPH 치료기)로 품목을 지정하고 동등 이상 문구가 없음. 규격서는 'Water vapor therapy system' 성능치(or more)로 기술돼 있어 상표 단일지정으로 볼지 판단이 갈림. 국립대병원(공공기관), 정당 사유 게시 없음.",
+   "split": "fresh",
+   "actionable": true,
+   "borderline": true,
+   "note": "codex(발췌만) S actionable=True: 구매 대상을 공고명에서 리줌 제너레이터로 특정하고 타사 동등품 허용이나 독점 공급 근거는 제시하지 않는다. 다만 본문 규격은 일반적인 수증기 치료시스템의 성능 중심이므로 공고명의 제품명이 단일 지정으로 작용하는지는 경계 사례다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856839-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 후보: C",
+   "evidence": "[규격서.pdf] '상품명                      메디폼(5mm)' — 드레싱·흡인 소모품 등 25종 품목표에 품목마다 상품명·제조업체 기재. 다품목 치료재료·소모품(일부 기존 흡인기 교체부품)이라 S·T 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856844-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 후보: C",
+   "evidence": "[규격(복강경시스템).pdf] 'Optional - Light Guide Port Turret: ACMI'™ Standard, Storz™, Wolf and Olympus™' — 4K ICG 복강경 카메라 규격에 상표·모델 지정은 없고 라이트가이드 포트 호환 대상으로 여러 제조사가 열거될 뿐임.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01857244-000",
+   "expect": "T",
+   "accept": [
+    "T"
+   ],
+   "category": "fresh 후보: T",
+   "evidence": "[4. 구매규격서_급전전화시스템 콜서버 외 4종(최종).hwp] '※ 본 규격서의 제품 모델 및 규격은 당사가 고객사에 제안하는 제품으로 응찰자는        반드시 모델 및 규격을 준수하여 입찰에 참여하여야 하며, 제품 모델 단종 시 단종 근거       서류 제출 후 상위기종으로 응찰 후 납품할 수 있다.' — 품명표에 콜서버(삼성전자 IPX-S550P2)·게이트웨이(IPX-G300)·전화기(SMT-i7050)·터치패널(현진ICT H-800) 등 완제품 모델을 적고 '반드시 모델 준수'를 요구. 한전KDN(공공기관)이며, 다른 조항의 '동등 이상의 성능' 문구와 동서발전 기존 설비 호환 문맥이 있어 경계.",
+   "split": "fresh",
+   "actionable": true,
+   "borderline": true,
+   "note": "codex(발췌만) B actionable=False: 삼성전자·현진ICT 모델의 준수를 강제하지만, 성능 조항에서는 해당 구매품목에 동등 이상 성능을 보장하는 제품을 허용한다. 같은 품목에 적용되는 허용 문구를 반영해 B로 판정하되 모델 강제 조항과 충돌하므로 경계 사례다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01857278-000",
+   "expect": "T",
+   "accept": [
+    "T"
+   ],
+   "category": "fresh 후보: T",
+   "evidence": "[5. 제안요청서_급전전화시스템 녹음서버(최종).hwp / 4. 구매규격서_급전전화시스템 녹음서버(최종).hwp] '※ 본 규격서의 제품 모델 및 규격은 당사가 고객사에 제안하는 제품으로 응찰자는 반드시 모델 및 규격을 준수하여 입찰에 참여하여야 하며, 제품 모델 단종 시 근거 서류 제출 후 상위기종으로 응찰 후 납품할 수 있다.' — 녹음서버 1대를 'HPE DL360 Gen12'로 지정하고 반드시 모델 준수를 요구(단종 시 상위기종만 허용). 한전KDN은 공공기관. 다만 성능 항목에 '동등 이상의 성능' 문구와 제조사 공급·기술지원 협약 조건이 있어 경계.",
+   "split": "fresh",
+   "actionable": true,
+   "borderline": true,
+   "note": "codex(발췌만) B actionable=False: HPE DL360 Gen12 모델 준수를 강제하지만, 녹음서버 성능 조항에는 동등 이상 성능의 제품을 허용하는 문구도 있다. 해당 품목의 동등 이상 문맥을 반영해 B로 판정하되 반복된 모델 강제 조항과 충돌하므로 경계 사례다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01864161-000",
+   "expect": "S",
+   "accept": [
+    "S"
+   ],
+   "category": "fresh 후보: S",
+   "evidence": "[00_공고상세.txt] '품목: 관청소기 (4010187401) 수량 5 개 / 규격: 관청소기, 부덕실업, BDP-C-SMWT-CIP-150, Φ150mm' — 지자체(상수도사업소) 관급자재 구매에서 관청소기 2개 품목을 부덕실업 특정 모델로만 기재, 동등 이상 문구 없음. 다만 긴급 누수복구용 소액수의 관급자재로 기존 배관 규격 맞춤·목록 식별번호 표기일 가능성이 있어 경계.",
+   "split": "fresh",
+   "actionable": true,
+   "borderline": true,
+   "note": "codex(발췌만) S actionable=True: 관청소기를 부덕실업의 BDP-C-SMWT-CIP-150 및 BDP-C-SMWT-CIP-200으로 지정하고 동등품을 허용하지 않는다. 수의계약 표시와 혁신장터 파일명만으로는 우선구매나 수의계약 사유가 게시되었다고 볼 수 없다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867691-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 후보: C",
+   "evidence": "[사전규격_시방서 및 규격서(안산시새마을회 차량 구입).pdf] '파워트레인/   스마트스트림 LPG 3.5엔진, 8단 자동변속기, 통합 주행 모드, 후륜 멀티 링크 서' — 특정 제조사 고유 명칭(스마트스트림, 블루링크)이 사양에 들어 있으나 상표·모델 지정은 없음. 실수요자는 민간단체(새마을회).",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867761-000",
+   "expect": "S",
+   "accept": [
+    "S"
+   ],
+   "category": "fresh 후보: S",
+   "evidence": "[8. 물품 규격서.pdf] '품   목    무선마이크+스피커         규       격   EG-512+EG-12' — 무선마이크+스피커 품목의 규격을 모델번호(EG-512+EG-12)로만 적고 동등 이상 문구 없음. 동작소방서(지자체). 소액 다품목 중 1품목이고 사양 수치도 병기돼 경계.",
+   "split": "fresh",
+   "actionable": true,
+   "borderline": true,
+   "note": "codex(발췌만) S actionable=True: 무선마이크와 스피커를 EG-512+EG-12로만 지정하고 해당 품목의 동등품 허용은 없다. 수의시담 상대자는 명시되어 있으나 정당 사유에 해당하는 수의계약 근거는 발췌에 제시되지 않았다.",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867802-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 후보: C",
+   "evidence": "[[보훈공단] 계약조건 첨부 / 2026년 보훈병원 위생재료 물품내역서(단가배부율표)(고시미만).xlsx] '“계약상대자”는 복수제조사 품목 계약체결 시 제조회사 선정 명시하고, 제조사 생산중단 등 공급이 불가능한 사유가 발생하였을 경우에는 사용부서의 승인을 거쳐 대체 제조사 품목으로 납품 한다.' — 다품목 위생재료(치료재료) 단가 품목표에 품목별 제조사(3M, AILEE, ETHICON 등)가 적혀 있을 뿐이며 대체 제조사 납품도 허용. 단일 상표 강제 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867889-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 후보: C",
+   "evidence": "[2026년 보훈병원 위생재료 물품내역서(단가배부율표)(고시미만).xlsx] 'Top Probe(체내형 범용 프로브_Gonimed Model)' — 위생재료 다품목 단가 품목표에서 품목별로 제조사·모델이 적힌 것으로, 가이드상 S·T 대상 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01847114-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[과업지시서.hwpx] '조립볼트와 보강 재료는 한국산업규격(KS)정품으로 조립 설치한다.' — 제작 규격(SUS-304 등)만 있고 상표·모델 기재 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01850255-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[시방서(강동중 냉난방).hwpx] '전기히트펌프(EHP) 실내기·실외기는 교사동 피크제어기 호환이 가능한 제품으로 한다.' — 특정 상표·모델 지정 없음. 기존 피크제어기 호환 요구만 있음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01850387-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[00_공고상세.txt] '품목: 서적 (5510151001) 수량 1 식 / 규격: 도서목록 및 과업지시서 참조' — 도서 구입으로 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01854099-001",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[3. 규격서.hwpx] '구성 품목은 동등 이상 제품(동등 이상의 제품이라 함은 명시된 장비의 구매규격 및 사양과 동일하거나 해당 규격 및 사양을 모두 포함하고 추가된 사항이 있음을 의미)이 납품되어야 한다.' — 성능 규격만 있고 상표·모델 언급 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01854307-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[규격서 및 납품조건 (1).hwpx] '※ 위 규격서 상의 규격과 동등하거나 그 이상이면 납품 가능함.' — 파이프 밴딩기 규격서에 상표·모델 없음, 동등 이상 허용.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01854616-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[] '' — 전시연출 설계·제작 설치 공고로 상표·모델 지정 문구 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855389-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[● 서울대학교병원 [의약품] (LMSR200I)Lumasiran sodium 100mg0.5mL inj 품목리스트.xlsx] '1\tLMSR200I\t2005419000014\t(LMSR200I)#Lumasiran sodium 100mg/0.5mL inj\t200mg/1mL, 0.5mL vial\tVIAL\t4\tALNYLAM\t079900021\t옥스루모주(루마시란나트륨)_(94.5mg/0.5mL)\t69000000' — 의약품 단가 품목으로 제품명·선정회사가 기재된 것이며, 가이드상 의약품은 S·T로 보지 않음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855450-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[2. PET CHIP(MR-PET)_ 물품구매사양서.hwp] '❍ 본 사양서는 제주특별자치도개발공사 삼다수공장 병제조용 PET CHIP(MR-PET) 구매에 적용합니다.' — 삼다수는 발주기관 자체 상표이며 원료는 물성 규격으로만 지정.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855506-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[사전규격/5-1. 제안평가기초자료_저온챔버.hwp] '제품의 성능 및 구성은 아래 제시된 사양과 동등 이상이어야 함.' — 저온챔버를 사양으로만 규정, 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855523-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[2. 인쇄 수축필름 물품구매사양서.hwp] '재   질\nPE(Polyethylene)' — 재질·두께·강도 등 물성 규격만 있고, '삼다수'는 발주기관 자사 제품명으로 상표 지정 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855597-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[영상의학과 진료소모품.xlsx] '1\tS-tube(㎛ filter)\tmaiwei\t150cm\tea\t6000\t0' — 기존 조영제 주입기(LF Dual, Nemoto Dual)용 소모품 3종 단가 품목표에 제조사 기재. 소모품·기존 장비 호환 성격이라 S·T 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855610-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[발주계획/자재규격서.hwp] '(구매 예정 모델: 블루맥스 NGF 100)' — VPN 장비 모델명은 '별도로 제공된다'고 한 함체 설치 고려 참고 정보로 구매 대상 아님. 그 외 동등 이상 제품 납품 허용.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01855664-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[2. 파레트간지 물품구매사양서.hwp] '❍ 본 사양서는 제주특별자치도개발공사 파레트간지 구매에 적용합니다.' — 규격·물성만 제시, 상표 지정 없음(삼다수는 발주기관 자체 상표).",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856042-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[구매물품 세부규격서v1.0.hwp] '- CPU : Intel 6507P 3.5GHz * 2P / 16Core 이상 (동급이상)' — 서버·워크스테이션 규격에 CPU·GPU 칩(Intel, NVIDIA GB10), 스토리지 컨트롤러(MR408i-o) 등 구성품 제조사·모델이 언급될 뿐 완제품 상표 지정은 없고 CPU 는 동급이상 허용.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856056-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): B",
+   "evidence": "[의료장비 전자 입찰 공고(2026.11.25)/규격서] '2. Connection with PressureWire - Wireless or equivalent' — 묶음 규격서 중 한 품목에 PressureWire(상표) 연결 언급이 있으나 'or equivalent' 허용. 인공호흡기(MR) 규격은 동등이상 명시, 상표 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856093-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[00_공고상세.txt] '공고명: 다항목수질측정기(DWS-9000) 하반기 정도검사용 소모품 및 예비품 구매' — 기존 장비(DWS-9000)의 소모품·예비품 구매로 모델명은 대상 설비 표시.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856146-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[2026-057 물품구입 시방서(수입산 수분조절제).hwp] '○ 제품형태 : 수입산 톱밥(소나무가 포함된 양질의 톱밥)' — 수입산 대패톱밥 품질 규격만 제시, 상표 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856181-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[시방서(창원시 농산물가공지원센터 가공장비 구매 및 제작 설치).pdf] '동등 이상의 제품으로 대체하여 공급할 수 있다.' — 가공장비 규격서에 상표·모델 없음, 제조사별 규격 변동 허용.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856197-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[발주계획/1. (공)관급자재(송풍기) 내역서.xlsx] 'M-126A/B/C 세정기 교반용 송풍기\t형식 : 터보블로워(VVVF) 용량 : 18㎥/min×3,000mmAq' — 형식·용량만 제시, 상표·모델 지정 없음(M-126은 기기번호).",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856242-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[(재)과업지시서(미세먼지 시료채취기 구입설치).hwpx] '7) 계약자는 규격서상의 규격과 동등하거나 동등 이상의 성능 및 품질의 규격품을 해당 부서의 승인을 받은 후 납품하여야 한다.' — 미세먼지 시료채취기 성능 규격만 제시하고 상표·모델 언급 없음, 동등 이상 허용.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856304-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[2. 일체형손잡이테이프 물품구매사양서.hwp] '❍ 본 사양서는 제주특별자치도개발공사 일체형 손잡이테이프 구매에 적용합니다.' — 테이프 재질·치수·점착력 규격만 제시, '삼다수'는 발주기관 제품명으로 상표 지정 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856305-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[시방서_덕장중 냉난방기 구매 및 설치.hwpx] 'b) 엘지전자(주)의 난방강화형 멀티 전기히트펌프시스템 라인업은 일반 1등급 모' — 시방서 표준문구 속 제조사 언급뿐이고 규격서는 '세부규격은 제시된 기준 동등이상으로 납품'.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856340-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[00_공고상세.txt] '품목: 남성용조끼 (5310310101) 수량 1 식 / 규격: 별도 규격서 제출' — 공고문·일반조건뿐이며 상표·모델 기재 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856362-002",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[공고문[상주시 시민운동장 사용연료 LPG(일반프로판)구입(단가계약)]] '※ 붙임 시방서 및 특수조건을 반드시 숙지하고 세부물품규격 및 수량 등 과업에 관한 사항은상주시 새마을체육과(☎054-537-7667)에 확인하신 후 투찰하시기 바라며' — LPG(일반프로판) 연료 단가계약으로 상표 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856372-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[2. 합성수지류 전용용기 시방서(2027년).hwp] '의료폐기물 합성수지류 전용용기는 폐기물관리법 제2조 및 같은 법 시행령 별표2 의료폐기물의 종류에 의한 의료폐기물(격리의료폐기물, 조직물류폐기물, 손상성폐기물, 기타 액상의료폐기물) 등을 보관할 수 있는 전용용기로 하며' — 용량·색상·형태와 법정 검사 기준만 규정하고 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856396-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[시방서/도면(가평군 생활폐기물전처리시설 파쇄기 제작 설치)] '1. 기존 파쇄기의 축을 교체하며, 기존보다 성능이나 재질이 우수하여야 한다.' — 파쇄기 부품 제작·교체 사양으로 재질·치수만 규정하고 KS 또는 동등 이상 자재 사용. 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856401-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[입찰사양서.hwpx] '입찰 제안서에 명기하는 사양은 본 극한환경 복합시험 챔버규격서 사양의 동등 또는 동등 이상으로 공급하여야 하며' — 성능 사양 위주 규격이며 특정 상표·모델 지정 없음('PLC와 동일 제조사' 등 브랜드 미특정 요구만 있음).",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856418-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): B",
+   "evidence": "[과업지시서(2026년 통합돌봄 맞춤형 영양식 구입).hwpx] '2) 제품은 수요기관에서 제시한 규격, 영양성분, 용량 및 품질 기준을 충족하여야 하며 동등이상 제품이어야 한다.' — 품목표가 '뉴케어' 제품명으로 적혀 있으나 동등이상 제품 허용 문구가 있음(식품 다품목).",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856492-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[시방서 및 규격서(2026년 축산분야 ICT 융복합 확산사업 원유냉각기 구입(입찰대행)).pdf] '교반감속모터-오리엔탈 90W      1/50' — 구성품(교반모터) 제조사 이름만 언급되고, 규격서 말미에 '위 규격서 상의 규격과 동등하거나 그 이상이면 납품 가능함' 명시.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856494-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[2. 영문규격서.xlsx] '1. Application\t: Pediatric, adult or equivalent' — 성능 규격만 'or equivalent'로 기재, 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856538-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): B",
+   "evidence": "[2. 영문규격서.xlsx] '-\tPhilips FAST SpO2, Nellcor or equivalent' — SpO2 측정 기술에 제조사명이 언급되나 여러 제조사를 열거하고 'or equivalent'가 붙어 있으며, 규격 전반이 동등 이상 허용.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856539-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[02.규격서.pdf] '득이한 경우(일치 제품 부존재, 인증 불필요, 사양 협의 등) 인천도시공사 담당자와 협의' — 운동기구 다품목을 사양·예시 이미지로 규정, 상표·모델 지정 없음(동등 이상 허용).",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856571-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[2. 규격서(27년 1월).hwp] '컵쌀국수와 도시락김은 오프라인 대형마트(이마트(트레이더스), 코스트코, 롯데마트, 홈플러스, 하나로마트) 각기 다른 브랜드 2곳 이상에 납품하는 제조사 물품이어야 하며' — 유통업체·PB 브랜드를 열거한 조건일 뿐 특정 상표 지정 아님. 수요기관도 대한적십자사(특수법인).",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856587-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[(시설1과-9277 (첨부)) 냉난방기 구매 설치 시방서(유목초등학교).hwp] '향후 냉난방기의 효율적 유지관리를 위해 당해 현장에 납품 및 설치되는 냉난방기는 제조사를 통일하여 납품/설치한다.' — 특정 상표·모델 기재 없음. 제조사 통일·기존 제품 호환 협의 문구만 있음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856621-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[(교육재정과-33386 (첨부)) 냉난방기 구매 설치 시방서(동진중학교 외 1교(덕산초)).hwp] '실외기, 실내기 납품 및 설치(기존 사용 중인 제품들과 상호 호환이 가능하도록 제품 제조사\n      선정은 발주청과 사전 협의할 것)' — 내역서에 분지관 모델(PBL-7001H2) 등 부속 구성품 모델만 있고, 본체 상표 지정 없이 기존 설비 호환을 위한 제조사 협의만 요구.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856627-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): B",
+   "evidence": "[[규격서][의료기기] 의료영상저장전송분석장치 1SET.hwp] '2. Connection with PressureWire - Wireless or equivalent ' — PressureWire(상표) 연결을 언급하나 'or equivalent' 및 '구성 (동등이상)' 문구가 있음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856674-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[사전규격_(강원대)[규격서 계약특약사항] [의료기기] 혈전흡인기 1SET.pdf] '■ 사양 (동등이상)' — 혈전흡인기 규격서에 상표·모델 없음, 동등이상 허용.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856689-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[사전규격_(강원대)[규격서 계약특약사항] [의료기기] 전동식의료용흡인기 4SET.pdf] '■ 사양 (동등이상)' — 흡인기 규격서에 상표·모델 지정 없음, 사양·구성 모두 동등이상 허용. 동봉된 타 품목 규격서는 이 공고 대상 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856704-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): B",
+   "evidence": "[사전규격_(강원대)[규격서 계약특약사항] [의료기기] 식도-위-십이지장경 1SET.hwp] '8. CV-290, CLV-290, CLV-290SL 장비와 완벽하게 호환이 가능하다.' — 기존 올림푸스 프로세서(CV-290 등) 호환 요구, 사양은 동등이상이며 제조사별 명칭이 달라도 동등 기능이면 인정한다고 명시.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856711-000",
+   "expect": "B",
+   "accept": [
+    "B"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): B",
+   "evidence": "[사전규격_(강원대)[규격서 계약특약사항] [의료기기] 비디오연성십이지장경 1SET 외 1종.hwp] '8. CV-290, CLV-290, CLV-290SL과 완벽하게 호환됩니다.' — 규격이 올림푸스 제품 설명(올림푸스만의 영상 기능, EVIS LUCERA ELITE, CF-HQ260I)을 옮겨왔으나 기존 올림푸스 프로세서 호환 요구이며 '사양 (동등이상)'·명칭 상이해도 동등 기능이면 인정 문구가 있음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856763-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[00_공고상세.txt] '품목: 방사능탐지기 (2614170201) 수량 1 식 / 규격: 내역서 참조' — 공고상세만 있고 첨부 원문이 없어 판단 근거 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856777-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[00_공고상세.txt] '품목: 프로판가스 (1511150101) 수량 52644 kg / 규격: 공고문 참조' — LPG 연료 구매로 상표 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856782-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[] '' — 순환토사 구입, 상표 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856828-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[00_공고상세.txt] '규격: 금속제기타울타리, 수요기관규격, 기타물품포함' — 첨부 원문 없음, 상표 지정 근거 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01856997-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[과업지시서(시방서)(노후 위험건축물 스마트 IoT 계측센서 구매 설치).hwpx] '※ 위 사양의 동등 이상의 규격을 갖추어야 하며, 경사측정범위는 ±30°(-30°~+30°), 균열측정범위는 50mm 이상을 확보하여야 한다.' — 성능 규격만 있고 상표·모델 기재 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01857229-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[임대 농기계 구입목록 및 규격서-라이그라스 파종기 등 2종.hwpx] '※ 동등 또는 그 이상의 규격만 허용' — 성능 규격만 제시, 상표·모델 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01857234-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[사전규격_냉난방기(EHP)구매 설치 시방서.hwp] '5) EHP은 실내기·실외기 제품은 「효율관리기자재 운용규정」 에너지소비효율 1등급 제품으로 한다.' — 내역서·시방서에 용량·성능만 있고 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01860717-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[00_공고상세.txt] '품목: 폐쇄형배전반 (3912110301) 수량 1 식 / 규격: 수요기관 규격' — 우수조달 수의계약 관급자재 건으로 첨부는 서식·관련규정뿐, 상표 지정 문구 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01861722-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[규격서(기록물 보존장비(저산소살충챔버) 도입 사업).hwpx] '- PLC / SIEMENS' — 챔버 제어반 구성품(PLC)의 제조사와 질소발생기 구성(PKC-5)이 언급되나 구매 완제품(챔버) 상표 지정 아님. 과업내용서에 '규격과 동일하거나 동등 이상' 문구가 있음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01863295-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[시방서 및 규격서(누수저수지(봉영제) 개보수사업 관급자재(전석) 구입).hwp] '석재는 국내산 화강암류로써 물리적 성질상 경석으로 분류된 암석을 사용하여야 하며 색상은 수요기관과 계약자간의 협의에 의한다.' — 석재 물성 규격만 있고 상표·산지 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01864378-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[5. 공내역서 (1).xlsx] '전기용 연동연선 BC Wire 95mm2 10189 m' — 직접생산 연동연선 구매이나 규격(BC Wire 95mm2, 자재규격서)만 제시하고 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01864835-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[사전규격/단일규격사유서_국립부경대학교_2027 MS사 연간 라이선스.hwp] 'MS사 연간 라이선스(OVS-ES) 임대는 현재 우리대학에서 계속 사용 중이며, 필수 소프트웨어로서 교육과 연구, 행정 업무의 연속성과 효율성을 위하여 특정제품(단일규격)을 임대하여야 하므로 단일규격으로 입찰을 하고자 함.' — 소프트웨어 라이선스 구매로 제품 단위 구매가 당연하고 단일규격 사유서도 게시됨.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01865917-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[2027년 동두천시 영양플러스사업 보충식품(일반)공급 기초단가설계서.pdf] '두부 풀무원 국산콩두부(부침용/찌개용) 국내산 300g 대체식품 2,868' — 영양플러스 보충식품 37종 다품목 단가 설계서에 품목별 상품명·제조회사(서울우유, 풀무원, 오뚜기 등)가 적힌 식자재 품목표로 S·T 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01866791-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[2027년도 진료재료 입찰내역서(소액수의견적) 재공고_게시용.xlsx] '3\t9\tB244881\tANGIO TOUCH KIT\t산정불가\tAT-P54\tea\t150\t산정불가\tACIST Medical Systeams' — 다품목 진료재료 단가 품목표에 품목별 제품명·제조사가 적힌 형태로, 가이드상 S·T 대상 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867325-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[과업지시서(2027년 제물포소식지 제작).hwpx] '- 지질 및 색도 : 이플러스 70g 이상, 전면원색(4도)' — 직접생산 소식지 인쇄에서 용지 지종명만 언급되며 규격·지질은 자유 제안 가능. 구성 재료 언급 수준.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867351-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[00_공고상세.txt] '공고명: 2027년 고지서 제작' — 인쇄 제작 과업, 상표·모델 기재 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867450-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[4.과업지시서(물품 규격 포함)_ 철원역사문화공원 2층전기버스 구매 및 구조변경.hwpx] '* 위 규격과 동등 이상의 기능과 속성을 가져야 하며 불가피한 경우 버스 제조사에서 공시한 옵션에 따르되, 발주기관의 사전 승인을 받아야 함' — 차량 상표·모델 지정 없이 성능 규격과 동등 이상 허용만 있음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867472-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[사전규격/[과업지시서]농업회사법인(주)참 선별 후 공정 스마트 자동화 및 운영시스템 구축.hwpx] '입찰 참가자는 발주처에서 제시한 제안요청서를 기준으로 동등 이상의 성능 및 물량을 제안하여야 하며' — 선과 자동화 설비 협상계약, 상표·모델 지정 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867510-000",
+   "expect": "-",
+   "accept": [
+    "-"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): -",
+   "evidence": "[시방서 일이동처리구역 하수관로(지선) 불명수저감사업 계측제어설비 구입(완료).hwpx] '여러 제작사의 각종 설비와도 H/W 및 S/W적으로 호환성이 확보되도록 OPEN구조이어야 한다.' — 제조물품 제한 공고이나 시방서·내역서에 상표·모델 기재 없음.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
+  },
+  {
+   "id": "R26BK01867843-000",
+   "expect": "C",
+   "accept": [
+    "C"
+   ],
+   "category": "fresh 무작위(양쪽 탈락): C",
+   "evidence": "[2026년 보훈병원 위생재료 물품내역서(단가배부율표)(고시미만).xlsx] '⑩ “계약상대자”는 복수제조사 품목 계약체결 시 제조회사 선정 명시하고, 제조사 생산중단 등 공급이 불가능한 사유가 발생하였을 경우에는 사용부서의 승인을 거쳐 대체 제조사 품목으로 납품 한다.' — 위생재료 다품목 단가 품목표에 품목별 제조사가 기재된 형태로 S·T 대상 아님.",
+   "split": "fresh",
+   "actionable": false,
+   "note": "",
+   "labeled_at": "2026-12-01"
   }
  ]
 }
