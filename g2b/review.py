@@ -48,6 +48,7 @@ def describe(c: dict, v: dict | None, p: dict | None = None) -> list[str]:
     L = [f"■ {c['nid']}  [{c['grade']}]  {C.label(c)}" + (f"  ({c['kind']})" if c.get("kind") and c["kind"] != "공문" else ""),
          f"  우선순위: {p['level']} — {' / '.join(p['why'])}  ({priority.fmt_hours(p['hours_left'])})",
          f"  공고명: {c['title']}", f"  수요기관: {c['agency']}", f"  입찰 마감: {c.get('deadline') or '-'}"]
+    L += [f"  판정 기준: {x}" for x in priority.policy_lines(p)]
     if c.get("kind") == "사전규격 의견":
         L.append(f"  의견 마감: {c.get('opinion_deadline') or '미상'} — 수동 등록 필요(opinion.txt 를 나라장터 의견란에)")
     if v:
@@ -266,8 +267,10 @@ def main(argv=None):
                 ranked = priority.rank(s, C._findings(), statuses=("검토대기",))
                 for r in ranked:
                     c, p = r["case"], r["p"]
+                    pn = (p.get("policy") or {}).get("nos") or []
                     print(f"{p['level']} {c['grade'] or '':2} {c['nid']} | {(c['title'] or '')[:40]} | {(c['agency'] or '')[:20]} | "
-                          f"{priority.fmt_hours(p['hours_left'])} | {' / '.join(p['why'])[:80]}")
+                          f"{priority.fmt_hours(p['hours_left'])} | " + (f"[기준 {','.join(map(str, pn))}] " if pn else "")
+                          + f"{' / '.join(p['why'])[:80]}")
                 cnt = {lv: sum(1 for r in ranked if r["p"]["level"] == lv) for lv in priority.LEVELS}
                 print(f"검토대기 {len(ranked)}건 — " + " / ".join(f"{k} {v}" for k, v in cnt.items()))
             elif a.show:

@@ -20,7 +20,7 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 10px}.sub{color
 .card h3{font-size:16px;margin:0 0 6px}.meta{color:var(--muted);font-size:13px;margin-bottom:8px}
 .chip{display:inline-block;background:var(--chip);border-radius:999px;padding:1px 9px;font-size:12px;margin:0 4px 4px 0}
 .due{font-weight:600;color:var(--warn)}.q{border-left:3px solid var(--accent);padding:4px 10px;margin:8px 0;font-size:14px}
-.q .src{color:var(--muted);font-size:12px}.llm{font-size:14px;margin:6px 0}.counter{font-size:13px;color:var(--warn)}
+.q .src{color:var(--muted);font-size:12px}.llm{font-size:14px;margin:6px 0}.policy{font-size:13px;margin:6px 0}.counter{font-size:13px;color:var(--warn)}
 code{background:var(--code);border-radius:6px;padding:2px 6px;font-size:13px;word-break:break-all}
 .cmd{display:block;margin-top:8px;padding:8px 10px}table{border-collapse:collapse;width:100%;font-size:13px}
 td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500}
@@ -41,6 +41,8 @@ def _card(c: dict) -> str:
              "<div>" + "".join(f'<span class="chip">{_e(x)}</span>' for x in c.get("ok") or []) + "</div>"]
     if q:
         parts.append(f'<div class="q">“{_e(q.get("text"))}”<div class="src">{_e(q.get("source"))} · {_e(q.get("tag"))}</div></div>')
+    if c.get("policy"):
+        parts.append('<div class="policy">판정 기준: ' + " / ".join(_e(x) for x in c["policy"]) + "</div>")
     if c.get("llm"):
         parts.append(f'<div class="llm">LLM: {_e(c["llm"])}</div>')
     if c.get("counter"):
@@ -71,7 +73,7 @@ def render(day: str, cards: list[dict], *, steps: list | None = None, alerts: li
               f"<td>{_e(x['deadline'] or '미상')}</td></tr>" for x in upcoming]
         H.append("</table>")
     if review:
-        H.append(f"<h2>검토 {len(review)}건 <span class='sub'>조건 일부 빠짐</span></h2><table><tr><th>공고</th><th>남은 시간</th><th>빠진 것</th></tr>")
+        H.append(f"<h2>검토 {len(review)}건 <span class='sub'>조건 일부 빠짐 또는 판정 기준</span></h2><table><tr><th>공고</th><th>남은 시간</th><th>빠진 것</th></tr>")
         H += [f"<tr><td>[{_e(c['grade'])}] {_e(c['title'])}<br><span class='sub'>{_e(c['agency'])} · {_e(c['nid'])}</span></td>"
               f"<td>{_e(c['time_left'])}</td><td>{_e(' / '.join(c['missing']))}</td></tr>" for c in review]
         H.append("</table>")

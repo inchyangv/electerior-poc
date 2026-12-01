@@ -5,8 +5,9 @@
 
 추천: 규칙 후보(A·T·S, 또는 공공 M — B·C·P 는 LLM 이 높음이어도 추천 아님) + 기관이 공식 목록·나라장터 소관구분으로 공공 확인(basis list/nara)
       + LLM 독립 판정 2회 이상 모두 "위반 가능성 높음"(인용 검증 통과, 정당 사유 없음) + 첨부 완전 + 마감 전
-검토: 규칙 후보이나 위 조건 중 하나 이상이 빠짐(무엇이 빠졌는지 missing 에)
-참고: 마감 지남, 공공기관 아님, LLM 이 위반 가능성 낮다고 봄, 지금은 후보가 아님 등
+      + 판정 기준(g2b/policy.toml — docs/판정기준.md)에서 '검토'·'참고'로 내리는 기준에 걸리지 않음
+검토: 규칙 후보이나 위 조건 중 하나 이상이 빠짐, 또는 판정 기준이 검토로 보냄(무엇인지 missing 에 '기준 N: …')
+참고: 마감 지남, 공공기관 아님, LLM 이 위반 가능성 낮다고 봄, 지금은 후보가 아님, 판정 기준이 대상 아님으로 봄 등
 """
 from __future__ import annotations
 
@@ -67,22 +68,14 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None, model
         out["missing"].append(f"첨부 일부만 읽음({len(v['parse_partial'])}건)")
     if v.get("attach_incomplete"):
         out["missing"].append("첨부 일부만 받음")
-    # 수의계약(N-8): 카드에 표시하고, 소액(추정가격 2천만원 이하·미상)·1인 견적·수의시담은 추천하지 않는다.
-    # 근거: 국가계약법 시행령 제30조제1항제2호·지방계약법 시행령 제30조제1항제2호(2천만원 이하는 1인 견적 가능 — 상대방을
-    # 정해 사는 구조라 상표 지정이 경쟁 제한인지 불확실), 같은 조 제2항(2천만원 초과 소액수의는 전자조달 견적 경쟁).
-    if not pre and _is_suui(v):
-        su = v.get("suui") or {}
-        price = float(v.get("price") or su.get("price") or 0)
-        method = su.get("method") or (v.get("meta") or {}).get("cntrctCnclsMthdNm") or ""
-        one = su.get("one") if su else False
-        if not price or price <= 20_000_000 or one:
-            out["missing"].append(f"수의계약 소액·1인 견적({method}, 추정가격 {int(price):,}원) — 상표 지정 적용 여부 사람 확인"
-                                  if price else f"수의계약({method}), 추정가격 미상 — 상표 지정 적용 여부 사람 확인")
-        else:
-            out["ok"].append(f"수의계약({method}, 추정가격 {int(price):,}원 — 견적 경쟁)")
+    # 판정 기준(g2b/policy.toml, docs/판정기준.md): 수의계약·강제+동등 병존·단일 모델 품목·내부 선정 절차·사전규격 전용 근거·
+    # 보조사업 대행·설치 지침·기존 설비 호환. 기준이 '검토'면 추천에서 내리고, '참고'면 대상 아님, '표시'면 카드에만.
+    pol = _policy(v, pre) if finding else None
+    out["policy"] = pol
     # v2(G2B_MODEL=v2): 상표 지정 계열은 'LLM 2회 높음' 대신 구조화 추출 2회 + 결정 규칙이 모두 '위반'이어야 추천
     if _use_v2(v, model):
         _v2_conditions(v, out, refer)
+        _apply_policy(pol, out, refer)
         return _finish(out, refer, pre, grade)
     # LLM: 독립 판정 2회 이상이 모두 '위반 가능성 높음'이어야 추천
     llm = v.get("llm") or {}
@@ -100,10 +93,38 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None, model
         else:
             out["missing"].append("LLM 높음이 1회뿐(2회 일치 필요)")
     elif llm.get("verdict") == "위반 가능성 낮음":
-        refer.append("LLM 위반 가능성 낮음" + (f" — {', '.join(map(str, llm.get('legit_reasons') or []))}" if llm.get("legit_reasons") else ""))
+        lr = [str(x) for x in llm.get("legit_reasons") or []]
+        if pol and pol.get("llm_compat_override") and lr and set(lr) <= {"기존 설비 호환"}:
+            # 기준 8: LLM 이 든 정당 사유가 '기존 설비 호환'뿐인데 원문에 기존 설비 문장이 없음 → 참고가 아니라 검토
+            out["missing"].append("LLM 위반 가능성 낮음(기존 설비 호환) — 기준 8: 원문에 기존 설비 문장이 없어 정당 사유로 보지 않음")
+        else:
+            refer.append("LLM 위반 가능성 낮음" + (f" — {', '.join(lr)}" if lr else ""))
     else:
         out["missing"].append(f"LLM '{llm.get('verdict') or '판단 불가'}'")
+    _apply_policy(pol, out, refer)
     return _finish(out, refer, pre, grade)
+
+
+def _policy(v: dict, pre: bool) -> dict | None:
+    try:
+        from . import policy
+
+        return policy.evaluate(v, prespec_case=pre)
+    except Exception as e:  # noqa: BLE001 — 정책 파일 오류가 우선순위 계산을 막지 않게(검토로 내린다)
+        return {"applied": [{"no": 0, "name": "정책 오류", "effect": "검토", "why": f"policy.toml 오류 {type(e).__name__}: {e}"[:160],
+                             "basis": ""}], "cap": "검토", "marks": [], "llm_compat_override": False, "nos": [0]}
+
+
+def _apply_policy(pol: dict | None, out: dict, refer: list) -> None:
+    """기준 결과를 반영: 참고 → 대상 아님, 검토 → 빠진 조건, 표시 → 확인된 사항(카드에 보임)."""
+    for a in (pol or {}).get("applied") or []:
+        line = f"기준 {a['no']}: {a['why']}"
+        if a["effect"] == "참고":
+            refer.append(line)
+        elif a["effect"] == "검토":
+            out["missing"].append(line)
+        else:
+            out["ok"].append(line)
 
 
 def _finish(out: dict, refer: list, pre: bool, grade: str) -> dict:
@@ -147,10 +168,6 @@ def _v2_conditions(v: dict, out: dict, refer: list) -> None:
         out["missing"].append("v2 경계: " + "; ".join(fin.get("reasons") or ["두 추출의 결론이 다름"])[:160])
     else:
         refer.append("v2 해당 없음" + (f" — {'; '.join(fin.get('reasons') or [])[:120]}" if fin.get("reasons") else ""))
-
-
-def _is_suui(v: dict) -> bool:
-    return bool(v.get("suui")) or "수의" in str((v.get("meta") or {}).get("cntrctCnclsMthdNm") or "")
 
 
 def llm_agrees_high(llm: dict | None) -> bool:
@@ -250,4 +267,9 @@ def card(r: dict, cfg=None) -> dict:
             "deadline": p["deadline"], "deadline_kind": p["deadline_kind"], "time_left": fmt_hours(p["hours_left"]),
             "quote": q, "llm": llm_txt, "draft": draft, "cmd": cmd, "kind": c.get("kind") or "공문",
             "confidence": v.get("confidence"), "counter": v.get("counter_signals") or [], "auto_addr": auto_addr,
-            "status": c["status"]}
+            "status": c["status"], "policy": policy_lines(p)}
+
+
+def policy_lines(p: dict) -> list[str]:
+    """카드·보고에 붙일 '적용된 판정 기준' 줄: '기준 N(검토) …'."""
+    return [f"기준 {a['no']}({a['effect']}) {a['why']}" for a in ((p or {}).get("policy") or {}).get("applied") or []]

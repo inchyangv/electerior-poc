@@ -7,12 +7,17 @@
   python -m g2b eval scan --ids holdout --name holdout_v1   # 라벨과 무관하게 공고 묶음을 판정해
                                                  #   data/eval/findings_<name>.json 에 쓴다(공용 보고서는 안 건드림)
   python -m g2b eval --llm                       # 라벨 공고에 LLM 2차 판정을 돌려 LLM 의 정밀도·재현율(키 필요)
+  python -m g2b eval --policy                    # 판정 기준 지표(앞으로의 기준): 일일 실행 결과(data/findings_g2b.json)의
+                                                 #   우선순위를 라벨의 policy_expect(추천|검토|참고)와 비교 — 새 LLM 호출 없음
 
 지표(모두 라벨이 붙은 공고 안에서만 센다)
   - 공문 대상(A·T): 라벨 expect 가 A/T 이면 양성. 예측이 A/T 이면 양성 예측.
   - 자동 발송(A·T + confidence high): 예측 쪽만 더 좁힌 것. send.py 가 쓸 수 있는 기준.
   - M, P: 같은 방식의 등급별 정밀도·재현율.  등급 일치: 예측이 accept 목록 안에 있는 비율.
   - 기관 판정: institution 라벨이 있는 건에서 classify()["public"] 일치율.
+  - 판정 기준(--policy, docs/판정기준.md): 라벨 policy_expect(없으면 참고)와 우선순위(마감은 먼 미래로 둠)를 비교.
+      추천 정밀도 = 추천된 것 중 policy_expect 가 추천인 비율, 추천 재현율 = 추천이어야 할 것 중 추천된 비율,
+      추천·검토 재현율 = policy_expect 가 추천·검토인 것 중 추천 또는 검토로 사람 눈에 보인 비율.
 """
 from __future__ import annotations
 
@@ -406,6 +411,129 @@ def _cmd_scan(a) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- 판정 기준 지표(--policy)
+
+
+POLICY_LEVELS = ("추천", "검토", "참고")
+
+
+def policy_expect(lab: dict) -> str:
+    return lab.get("policy_expect") or "참고"
+
+
+def policy_pred(labels: list[dict], findings: dict, docs_fn=None) -> dict[str, dict]:
+    """라벨 공고마다 일일 실행 결과(findings)로 우선순위를 낸다. 마감은 먼 미래로 둔다(마감과 무관한 판정 수준).
+    판정 기준 신호가 없거나 근거가 바뀐 후보는 원문(docs_fn)으로 다시 뽑는다."""
+    from . import policy, priority
+
+    out = {}
+    for lab in labels:
+        v = findings.get(lab["id"])
+        if v is None:
+            out[lab["id"]] = {"level": "참고", "why": ["일일 실행 결과에 없음"], "nos": []}
+            continue
+        v = dict(v)
+        s0 = v.get("policy_signals") or {}
+        if policy.is_candidate(v) and not (policy._fresh(s0, v, policy.load()) and s0.get("docs")):
+            if docs_fn is None:
+                from .cli import _docs_from_cache as docs_fn  # noqa: N813
+            v["policy_signals"] = policy.signals(v, docs_fn(lab["id"], (v.get("meta") or {}).get("bidNtceNm") or ""))
+        p = priority.compute({"deadline": FAR}, v)
+        out[lab["id"]] = {"level": p["level"], "why": p["why"][:4], "nos": (p.get("policy") or {}).get("nos") or [],
+                          "grade": v.get("grade"), "llm": (v.get("llm") or {}).get("verdict")}
+    return out
+
+
+def policy_pred_rerun(labels: list[dict], workers: int = 4, progress: bool = True) -> dict[str, dict]:
+    """라벨 공고를 v1 흐름(규칙 → 사전 필터·선별 → 2회 판정 → 우선순위)으로 다시 돌린다. LLM 은 캐시만(새 호출 없음).
+    일일 실행의 하루 선별 상한·마감순 정렬 때문에 선별을 못 받은 공고도 판정된다."""
+    import concurrent.futures as cf
+
+    from . import llm_judge
+
+    os.environ.setdefault("G2B_SCREEN_USAGE_TAG", "eval_policy")  # 운영 선별 상한과 따로 센다
+    blocked = []
+
+    def _block(*a, **k):
+        blocked.append(1)
+        return None, {"error": "캐시 전용 — 호출하지 않음"}
+
+    saved = {fn: getattr(llm_judge, fn) for fn in ("_call_cli", "_call_api") if hasattr(llm_judge, fn)}
+    for fn in saved:
+        setattr(llm_judge, fn, _block)
+    notices = _notices()
+
+    def one(lab):
+        nid = lab["id"]
+        row = judge_notice(nid, notices)
+        if row.get("error"):
+            return nid, {"level": "참고", "why": [row["error"]], "nos": []}
+        docs = _docs_for(nid, (row.get("meta") or {}).get("bidNtceNm") or "")
+        try:
+            r = run_v1(nid, row, docs)
+        except Exception as e:  # noqa: BLE001
+            return nid, {"level": "참고", "why": [f"{type(e).__name__}: {e}"], "nos": []}
+        return nid, {"level": r["level"], "why": r["why"], "nos": r.get("policy_nos") or [], "grade": r.get("grade"),
+                     "llm": (r.get("llm") or {}).get("verdict"), "stage": r.get("stage")}
+
+    out = {}
+    try:
+        with cf.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+            for i, (nid, o) in enumerate(ex.map(one, labels), 1):
+                out[nid] = o
+                if progress:
+                    print(f"\r  {i}/{len(labels)} {nid} {o['level']}   ", end="", file=sys.stderr)
+    finally:
+        for fn, f0 in saved.items():
+            setattr(llm_judge, fn, f0)
+    if progress:
+        print(f"\n  캐시에 없어 건너뛴 LLM 호출 {len(blocked)}회", file=sys.stderr)
+    return out
+
+
+def score_policy(labels: list[dict], pred: dict[str, dict]) -> dict:
+    lv = {i: (x or {}).get("level") for i, x in pred.items()}
+    tp = fp = fn = 0
+    vtp = vfn = 0
+    conf: dict[str, dict[str, int]] = {e: {p: 0 for p in POLICY_LEVELS} for e in POLICY_LEVELS}
+    miss = []
+    for lab in labels:
+        e, p = policy_expect(lab), lv.get(lab["id"], "참고")
+        conf[e][p if p in POLICY_LEVELS else "참고"] += 1
+        tp += e == "추천" and p == "추천"
+        fp += e != "추천" and p == "추천"
+        fn += e == "추천" and p != "추천"
+        if e in ("추천", "검토"):
+            vtp += p in ("추천", "검토")
+            vfn += p not in ("추천", "검토")
+        if e != p and (e != "참고" or p == "추천"):
+            miss.append({"id": lab["id"], "split": lab["split"], "기대": e, "예측": p, "기준": lab.get("policy_rule", ""),
+                         "사유": lab.get("policy_why", "")[:80], "예측 사유": " / ".join((pred.get(lab["id"]) or {}).get("why") or [])[:160]})
+    return {"n": len(labels), "추천": _prf(tp, fp, fn), "추천·검토 재현율": _prf(vtp, 0, vfn), "혼동": conf, "불일치": miss,
+            "기대": {e: sum(1 for lab in labels if policy_expect(lab) == e) for e in POLICY_LEVELS}}
+
+
+def score_policy_splits(labels: list[dict], pred: dict[str, dict], splits=None) -> dict:
+    present = {lab["split"] for lab in labels}
+    names = splits or ["all"] + [s for s in SPLITS if s in present]
+    return {sp: score_policy([lab for lab in labels if in_split(lab, sp)], pred) for sp in names
+            if any(in_split(lab, sp) for lab in labels)}
+
+
+def print_policy(res: dict, show_misses: bool = True):
+    print(f"{'split':<10} {'라벨':>4} {'기대 추천/검토':>12}  {'추천 정밀도':>10} {'추천 재현율':>10} {'추천·검토 재현율':>14}")
+    for sp, s in res.items():
+        r, v = s["추천"], s["추천·검토 재현율"]
+        print(f"{sp:<10} {s['n']:>4} {s['기대']['추천']:>6}/{s['기대']['검토']:<6}  "
+              f"{_fmt(r['precision']):>10} {_fmt(r['recall']):>10} {_fmt(v['recall']):>14}"
+              f"   (추천 TP {r['tp']} FP {r['fp']} FN {r['fn']}, 보임 {v['tp']}/{v['tp'] + v['fn']})")
+    s = res.get("all")
+    if s and show_misses:
+        print("혼동(행=기대, 열=예측 추천/검토/참고): " + "; ".join(f"{e} {c['추천']}/{c['검토']}/{c['참고']}" for e, c in s["혼동"].items()))
+        for m in s["불일치"]:
+            print(f"  ✗ [{m['split']}] {m['id']} 기대 {m['기대']}(기준 {m['기준']}) 예측 {m['예측']} — {m['예측 사유'][:120]}")
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "scan":
@@ -423,7 +551,30 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--llm-refresh", action="store_true", help="LLM 캐시를 무시하고 다시 호출")
     ap.add_argument("--llm-limit", type=int, help="LLM 판정 대상 상한(시험용)")
     ap.add_argument("--quiet", action="store_true", help="불일치 목록 생략")
+    ap.add_argument("--policy", action="store_true",
+                    help="판정 기준 지표(추천 정밀도·재현율, 추천·검토 재현율) — --findings(기본 data/findings_g2b.json)의 우선순위")
+    ap.add_argument("--rerun", action="store_true",
+                    help="--policy 와 함께: 일일 실행 결과 대신 라벨 공고를 v1 흐름으로 다시 돌린다(LLM 캐시만, 새 호출 없음)")
+    ap.add_argument("--workers", type=int, default=4, help="--rerun 병렬 수")
     a = ap.parse_args(argv)
+    if a.policy:
+        doc = load_labels(Path(a.labels))
+        labels = [lab for lab in doc["labels"] if in_split(lab, a.split)]
+        fp = Path(a.findings) if a.findings else DATA / "findings_g2b.json"
+        if a.rerun:
+            fp = Path("v1 다시 돌림(LLM 캐시만)")
+            pred = policy_pred_rerun(labels, workers=a.workers)
+        else:
+            pred = policy_pred(labels, json.loads(fp.read_text()))
+        res = score_policy_splits(labels, pred, [a.split] if a.split else None)
+        print(f"== 판정 기준 지표 — {fp} (라벨 {len(labels)}건, policy_expect 없는 라벨은 참고로 봄)")
+        print_policy(res, show_misses=not a.quiet)
+        OUT.mkdir(parents=True, exist_ok=True)
+        op = OUT / f"policy-{datetime.now():%Y%m%d-%H%M%S}.json"
+        op.write_text(json.dumps({"at": datetime.now().isoformat(timespec="seconds"), "findings": str(fp), "score": res,
+                                  "pred": pred}, ensure_ascii=False, indent=1, default=str))
+        print(f"→ {op}")
+        return 0
 
     doc = load_labels(Path(a.labels))
     labels = [lab for lab in doc["labels"] if in_split(lab, a.split)]
@@ -595,10 +746,12 @@ def _docs_for(nid: str, title: str) -> list[tuple[str, str]]:
     return docs
 
 
-def _priority(finding: dict, model: str) -> dict:
-    """마감·첨부와 무관한 모델 판정 수준(추천/검토/참고). 마감은 먼 미래로 둔다."""
-    from . import priority
+def _priority(finding: dict, model: str, docs=None) -> dict:
+    """마감·첨부와 무관한 모델 판정 수준(추천/검토/참고). 마감은 먼 미래로 둔다. docs 가 있으면 판정 기준 신호를 원문으로 뽑는다."""
+    from . import policy, priority
 
+    if docs is not None:
+        finding["policy_signals"] = policy.signals(finding, docs)
     return priority.compute({"deadline": FAR}, finding, model=model)
 
 
@@ -621,9 +774,10 @@ def run_v1(nid: str, row: dict, docs, include_private: bool = False) -> dict:
         if r["prefilter"] and r.get("screen") is None:
             info["stage"] = "선별 실패"
         f = screen.promote(f, r)
-    p = _priority(f, "v1")
+    p = _priority(f, "v1", docs)
     cand = f.get("grade") in ("A", "T", "S", "M") or bool(f.get("screened"))
     return {"model": "v1", "level": p["level"], "why": p["why"][:4], "candidate": cand, "grade": f.get("grade"),
+            "policy_nos": (p.get("policy") or {}).get("nos") or [],
             "llm": {k: (f.get("llm") or {}).get(k) for k in ("verdict", "agree", "legit_reasons", "ok")}, **info}
 
 
@@ -641,7 +795,7 @@ def run_v2(nid: str, row: dict, docs, exclude_splits: set[str] | None = None, in
         r["evidence_hash"] = None
         f = v2.apply_to_finding(f, r)
         calls += r.get("calls", 0)
-    p = _priority(f, "v2")
+    p = _priority(f, "v2", docs)
     fin = r.get("final") or {}
     cand = f.get("grade") in ("A", "T", "S", "M") or fin.get("level") in ("위반", "경계")
     return {"model": "v2", "level": p["level"], "why": p["why"][:4], "candidate": cand, "grade": f.get("grade"),
