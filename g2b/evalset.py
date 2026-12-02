@@ -1,7 +1,7 @@
 """평가셋: tests/eval/labels.json 의 확정 판정과 탐지 결과를 비교해 정밀도·재현율을 낸다.
 
   python -m g2b eval                             # 라벨 공고를 현재 규칙으로 재판정해 split 별로 채점
-  python -m g2b eval --split holdout             # 특정 split 만(dev / holdout / holdout_a / holdout_b)
+  python -m g2b eval --split holdout             # 특정 split 만(dev / holdout / holdout_a / holdout_b / recall / recall_a / recall_b)
   python -m g2b eval --findings data/eval/findings_x.json   # 이미 만든 findings 파일을 채점
   python -m g2b eval --detector data/eval/rules_v0/detect.py  # 다른 판 규칙(예: 고치기 전)으로 채점
   python -m g2b eval scan --ids holdout --name holdout_v1   # 라벨과 무관하게 공고 묶음을 판정해
@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 LABELS = ROOT / "tests" / "eval" / "labels.json"
 OUT = DATA / "eval"
 PRE_IDS = OUT / "pre_holdout_ids.txt"  # holdout 수집 전에 있던 공고(= 개발에 쓴 공고)
-SPLITS = ("dev", "holdout", "holdout_a", "holdout_b", "holdout2", "day1", "week")
+SPLITS = ("dev", "holdout", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "recall_a", "recall_b")
 POSITIVE = ("A", "T")
 
 
@@ -54,6 +54,8 @@ def in_split(lab: dict, split: str | None) -> bool:
         return True
     if split == "holdout":
         return lab["split"] in ("holdout_a", "holdout_b")
+    if split in ("recall_a", "recall_b"):  # 재현율 표본(선별 탈락분 무작위 추출)을 공고번호 해시로 반씩(recall_half)
+        return lab["split"] == "recall" and lab.get("half") == split[-1]
     return lab["split"] == split
 
 
@@ -272,7 +274,7 @@ def score(labels: list[dict], pred: dict[str, str | None], positive=POSITIVE,
 def score_splits(labels: list[dict], pred, inst_pred=None, conf=None, splits=None) -> dict:
     present = {lab["split"] for lab in labels}
     names = splits or ["all"] + [s for s in SPLITS if s == "holdout" and any(p.startswith("holdout") for p in present)
-                                 or s in present]
+                                 or s in present or s.startswith("recall_") and "recall" in present]
     out = {}
     for sp in names:
         sel = [lab for lab in labels if in_split(lab, sp)]
@@ -470,6 +472,11 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 grade_notice = judge_notice  # 예전 이름
+
+
+def recall_half(nid: str) -> str:
+    """recall 표본을 공고번호 해시로 반씩(holdout_half 와 같은 해시): a 만 보고 고치고 b 로 재확인."""
+    return holdout_half(nid)[-1]
 
 
 def holdout_half(nid: str) -> str:

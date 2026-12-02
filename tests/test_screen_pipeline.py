@@ -140,3 +140,20 @@ def test_screen_passes_when_quote_paraphrased_but_model_in_docs(monkeypatch):
     assert r["pass"] and r["model_seen"] and not r["quote_verified"]
     r = screen.screen("N", f, [("규격서.pdf", "고유량 가습 산소 공급장치 5세트")])
     assert not r["pass"]
+
+
+def test_screen_passes_model_only_spec_with_empty_brand(monkeypatch):
+    """recall 표본 a(충주시 냉난방기): 인용은 검증됐지만 brand 가 빈칸(모델 번호만 기재)이라 탈락하던 것."""
+    raw = json.dumps({"designated": True, "item": "히트펌프용실내기", "brand": "", "model": "AM110BN4DBH1",
+                      "file": "내역서.xlsx", "quote": "냉방11.0/난방12.8kw\tAM110BN4DBH1\t대\t7"})
+    monkeypatch.setattr(llm_judge, "available", lambda: True)
+    monkeypatch.setattr(llm_judge, "call_structured", lambda *a, **k: (raw, {"seconds": 1}))
+    monkeypatch.setattr(screen, "_peek_or_charge", lambda *a, **k: True)
+    f = {"grade": "-", "meta": {"bidNtceNm": "냉난방기 구매"}}
+    r = screen.screen("N", f, [("내역서.xlsx", "히트펌프용실내기\t냉방11.0/난방12.8kw\tAM110BN4DBH1\t대\t7")])
+    assert r["pass"] and r["quote_verified"] and r["model_seen"]
+    # 모델 번호 같은 토큰이 없고 상표도 비면 여전히 탈락
+    raw2 = json.dumps({"designated": True, "item": "냉난방기", "brand": "", "model": "벽걸이형",
+                       "file": "내역서.xlsx", "quote": "벽걸이형 냉난방기"})
+    monkeypatch.setattr(llm_judge, "call_structured", lambda *a, **k: (raw2, {"seconds": 1}))
+    assert not screen.screen("N", f, [("내역서.xlsx", "벽걸이형 냉난방기 5대")])["pass"]

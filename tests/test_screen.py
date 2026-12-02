@@ -51,3 +51,4 @@ def test_prefilter_skips_negotiated_and_mas():
     assert not screen.prefilter(F(), docs)[0]
     f = F(); f["meta"] = {"bidNtceNm": "우수조달물품(2022208) 제3자단가계약"}
     assert not screen.prefilter(f, [("규격서.pdf", "모니터 LG전자 27UP850N")])[0]
+

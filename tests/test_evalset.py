@@ -78,4 +78,13 @@ def test_llm_eval_metrics(tmp_path, monkeypatch):
 
 
 def test_every_label_has_split():
-    assert {lab["split"] for lab in LABELS} <= {"dev", "holdout_a", "holdout_b", "holdout2", "day1", "week"}
+    assert {lab["split"] for lab in LABELS} <= {"dev", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall"}
+
+
+def test_recall_labels_have_half_and_stratum():
+    rec = [lab for lab in LABELS if lab["split"] == "recall"]
+    assert rec and all(lab["half"] == evalset.recall_half(lab["id"]) and lab["stratum"] in ("A", "B", "C") for lab in rec)
+    assert len({lab["id"] for lab in LABELS}) == len(LABELS)  # 다른 split 과 겹치지 않음
+    a = [lab for lab in rec if evalset.in_split(lab, "recall_a")]
+    b = [lab for lab in rec if evalset.in_split(lab, "recall_b")]
+    assert len(a) + len(b) == len(rec) and a and b

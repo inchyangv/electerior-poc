@@ -64,6 +64,8 @@ def prefilter(finding: dict, docs: list[tuple[str, str]], include_private: bool 
     head = " ".join(t[:400] for n, t in docs if n.startswith("00_공고상세"))
     method = (finding.get("meta") or {}).get("cntrctCnclsMthdNm") or ""
     if re.search(r"수의", method + " " + head) or detect.SKIP_TITLE.search(title):
+        # 소액수의견적(2인 이상 전자견적)까지 빼는 것은 재현율 손실이 있다(recall 표본: 완도군 집기비품 모델 지정).
+        # 통과시켜 보았으나 holdout2 라벨 '-' 공고(소프트웨어 지정)가 2회 판정 '높음'으로 등록돼 넣지 않았다(2026-11-30).
         return False, ["수의계약·우수조달·단가계약 — 계약 구조상 특정 제품을 정해 사는 공고(규칙 A·T·S 가 별도로 봄)"]
     il = detect.item_list_purchase(title)
     if il:
@@ -172,7 +174,10 @@ def screen(nid: str, finding: dict, docs: list[tuple[str, str]], cands: list[str
         ok_quote = bool(good) and not bad
     # 인용을 조금 바꿔 옮겨 검증에 실패해도, 모델 번호가 원문에 그대로 있으면 통과(2회 판정이 인용을 다시 검증한다).
     # week 표본 재실행에서 실제 위반(충남대병원 Airvo3)이 인용 표기 차이로 빠졌다.
-    model_seen = _model_in_docs(d.get("model") or "", docs) if d.get("designated") and not ok_quote else False
+    # 상표 이름 없이 모델 번호만 적은 규격(예: 내역서 '모델명' 열의 AM110BN4DBH1)도 지정이다 — 인용이 검증됐어도
+    # brand 가 비면 모델 번호가 원문에 있는지로 본다(recall 표본 a: 충주시 냉난방기가 brand 빈칸으로 탈락).
+    model_seen = (_model_in_docs(d.get("model") or "", docs)
+                  if d.get("designated") and (not ok_quote or not (d.get("brand") or "").strip()) else False)
     brand_ok = bool((d.get("brand") or "").strip()) or model_seen
     return {**d, "pass": bool(d.get("designated") and (ok_quote or model_seen) and brand_ok), "quote_verified": ok_quote,
             "model_seen": model_seen,
