@@ -65,17 +65,19 @@ class SendCfg:
 
 @dataclass
 class RunCfg:
-    max_new: int = 300                 # 한 번 실행에서 새로 받을 공고 상한(넘으면 다음 실행이 이어받음)
-    time_budget_min: float = 120       # 수집 시간 예산(분). 넘으면 멈추고 다음 실행이 이어받음
+    max_new: int = 800                 # 한 번 실행에서 새로 받을 공고 상한(넘으면 다음 실행이 이어받음)
+    time_budget_min: float = 150       # 수집 시간 예산(분). 넘으면 멈추고 다음 실행이 이어받음
     max_backlog_days: int = 7          # 밀린 수집을 이어받을 때 검색 기간을 최대 며칠까지 넓힐지
     log_keep_days: int = 30            # data/logs/run-*.log 보존 기간
     alert_fail_rate: float = 0.3       # 상세·첨부 수집 실패율이 이 이상이면 '수집 이상'
     raw_warn_gb: float = 20            # data/raw 가 이보다 크면 doctor 경고
-    prespec_max: int = 150             # 사전규격 공개 새로 받을 상한(시간 예산은 본 공고와 공유)
+    prespec_max: int = 0               # 사전규격 공개 새로 받을 상한(0 = 받지 않음. 켜려면 150 정도)
     llm_max: int = 40                  # 하루 LLM 판정 상한 — 판정(공고) 건수 기준. 판정 1건 = 독립 호출 G2B_LLM_VOTES(기본 2)회
     screen_max: int = 300              # 하루 LLM 선별(작은 모델) 호출 상한 — 규칙이 등급을 내지 않은 공고 중 사전 필터 통과분
     llm_budget_min: float = 60         # LLM 단계 시간 예산(분) — 선별과 판정이 나눠 쓴다. 넘으면 남은 것은 다음 실행으로
     open_report: bool = False          # 실행이 끝나면 일일 HTML 보고를 연다(run_daily.sh)
+    send: bool = False                 # 발송 단계를 돌릴지(기본 끔: 지금 범위는 탐지와 공문 작성까지)
+    verify: bool = False               # 송부한 사건의 수정 확인 단계를 돌릴지(기본 끔)
 
 
 @dataclass

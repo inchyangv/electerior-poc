@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 936" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig4-title fig4-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 936" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14.5" role="img" aria-labelledby="fig4-title fig4-desc"><rect data-bg="1" width="100%" height="100%" fill="#ffffff"/>
   <title id="fig4-title">자동 발송 조건과 보류 사유 판정</title>
   <desc id="fig4-desc">검토대기 사건은 자동 발송 설정, A 또는 T 등급, 보류 사유 유무, 수신 이메일, 시험 수신 전환 순으로 판단한다. 자동 발송이 꺼져 있으면 점검만 한다. 등급이 맞지 않거나 보류 사유가 있으면 검토대기를 유지한다. 수신 이메일이 없으면 승인 상태를 유지하고 수동 송부한다. 시험 모드는 본인 주소로만 보내며 제목에 [시험]을 붙이고 상태를 바꾸지 않는다. 실제 발송은 수요기관 담당자에게 보내고 송부 기록을 남긴다. 보류 사유 여덟 가지를 별도 상자에 표시한다.</desc>
   <defs>
