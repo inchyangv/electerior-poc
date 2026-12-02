@@ -1,7 +1,8 @@
-"""첨부 파싱 + 탐지 → 보고서.
+"""첨부 파싱 + 탐지 → 보고서, 첨부 다시 받기.
 
-  python -m g2b scan [--llm]      # data/raw/<공고번호-차수>/ 전체 검사(--llm: A/T/M/B 후보에 LLM 2차 판정)
+  python -m g2b scan [--llm]      # data/raw/<공고번호-차수>/ 전체 검사(--llm: A/T/M/P/B 후보에 LLM 2차 판정)
   python -m g2b scan-dir <폴더>   # 직접 받은 파일 폴더 검사
+  python -m g2b refetch --list | --missing-state | --nid ID ... [--limit N]   # 첨부를 새 방식으로 다시 받기(나라장터 접속)
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from . import detect, extract
+from . import detect, extract, institution
 from . import grades as G
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,7 +22,7 @@ DATA = ROOT / "data"
 NOTICES = DATA / "notices.jsonl"
 RAW = DATA / "raw"
 TEXT = DATA / "text"
-META_FIELDS = ["bidNtceNm", "ntceInsttNm", "dminsttNm", "bidNtceDt", "cntrctCnclsMthdNm", "presmptPrce", "bidNtceDtlUrl"]
+META_FIELDS = ["bidNtceNm", "ntceInsttNm", "dminsttNm", "bidNtceDt", "cntrctCnclsMthdNm", "presmptPrce", "bidNtceDtlUrl", "stage"]
 
 
 def notice_id(item: dict) -> str:
@@ -70,7 +71,7 @@ def _scan_folder(folder: Path, text_dir: Path):
 
 def _parse_folder(folder: Path, text_dir: Path):
     """폴더 하나(=공고 하나)의 모든 파일을 파싱. (docs, 파싱 통계) 반환."""
-    docs, stats = [], {"files": 0, "ok": 0, "errors": [], "skipped": [], "ocr": []}
+    docs, stats = [], {"files": 0, "ok": 0, "errors": [], "skipped": [], "ocr": [], "partial": []}
     for p in sorted(folder.iterdir()):
         if not p.is_file() or p.name.endswith(("_ERROR.txt", ".part")) or p.name.startswith("."):
             continue
@@ -78,11 +79,14 @@ def _parse_folder(folder: Path, text_dir: Path):
         # 사전규격·발주계획 첨부(공고 밖)는 출처 앞에 단계 이름을 붙여 공고 본문과 구분한다
         outside = re.match(r"^(사전규격|발주계획)", p.name)
         for node in res.flat():
-            if node.kind == "zip" and not node.error:
-                continue
             name = node.name
             if outside and not name.startswith(outside.group(1)):
                 name = f"{outside.group(1)}/{name}"
+            # 일부만 읽음(OCR 쪽수 상한, 예산 초과로 건너뛴 멤버 등) — ZIP 은 자기 사유가 있을 때만(자식 때문이면 자식이 따로 남음)
+            if getattr(node, "partial", False) and not node.error and (node.kind != "zip" or getattr(node, "note", "")):
+                stats["partial"].append(f"{name}: {getattr(node, 'note', '') or '일부만 읽음'}")
+            if node.kind == "zip" and not node.error:
+                continue
             if getattr(node, "skipped", False):  # 도면·이미지 전용 등 '대상 아님'(파싱 실패가 아님)
                 stats["skipped"].append(f"{name}: {getattr(node, 'note', '') or '대상 아님'}")
                 continue
@@ -96,6 +100,11 @@ def _parse_folder(folder: Path, text_dir: Path):
                 docs.append((name, node.text))
         text_dir.mkdir(parents=True, exist_ok=True)
         (text_dir / (p.name + ".txt")).write_text(res.all_text())
+    if text_dir.is_dir():  # 원본에서 사라진 파일의 텍스트 캐시는 지운다(옛 근거가 판정에 섞이지 않게)
+        current = {p.name + ".txt" for p in folder.iterdir() if p.is_file()}
+        for t in text_dir.glob("*.txt"):
+            if t.name not in current:
+                t.unlink()
     return docs, stats
 
 
@@ -124,7 +133,6 @@ def _write_report(rows: list[dict], findings: dict, out_csv: Path, out_json: Pat
 
 
 _COMP = None
-EXEMPT = re.compile(r"우수제품|우수조달|성능인증|신제품\s*인증|\bNEP\b|\bNET\b|혁신제품|기술개발제품|조합\s*추천")
 
 
 def competition_items(nid: str) -> tuple[list[str], float]:
@@ -146,9 +154,6 @@ def competition_items(nid: str) -> tuple[list[str], float]:
     return sorted(set(names)), float(price or 0)
 
 
-GRADE_DESC = G.DESC  # 등급 목록은 g2b/grades.py 한 곳에서 관리
-
-
 def _summary_md(rows, by, pall, perr, pskip=0, pocr=0, att=None, und=0) -> str:
     L = [f"# 탐지 요약 ({datetime.now():%Y-%m-%d %H:%M})", "",
          f"공고 {len(rows)}건, 파일 {pall}개(파싱 실패 {perr}개, OCR로 읽음 {pocr}개), 대상 아님(도면 등) {pskip}개 별도", "",
@@ -157,12 +162,16 @@ def _summary_md(rows, by, pall, perr, pskip=0, pocr=0, att=None, und=0) -> str:
         L += ["첨부: " + " / ".join(f"{k} {v}" for k, v in att.items()) + f" — 판단 불가(탐지 제외) {und}건", ""]
     for g in [k for k in by if k != "-"]:
         sel = [r for r in rows if r["등급"] == g]
-        if not sel and g not in GRADE_DESC:
+        if not sel and g not in G.DESC:
             continue
         L += [f"## {g} — {G.desc(g)}: {len(sel)}건", ""]
         for r in sel:
             L += [f"- **{r['공고번호']}** {r['공고명']} / {r['수요기관']}",
                   f"  - 브랜드: {r['브랜드'] or '-'} / 모델: {r['모델'] or '-'} / 경쟁제품: {r['경쟁제품'] or '-'}"]
+            if r.get("신뢰도"):
+                L.append(f"  - 신뢰도: {r['신뢰도']}" + (f" / 근거 신호: {r['근거신호'][:200]}" if r.get("근거신호") else ""))
+            if r.get("반대신호"):
+                L.append(f"  - 반대 신호: {r['반대신호'][:260]}")
             if r["근거1"]:
                 L.append(f"  - 근거: {r['근거1'][:260]}")
             if r.get("M사유"):
@@ -177,7 +186,8 @@ def _summary_md(rows, by, pall, perr, pskip=0, pocr=0, att=None, und=0) -> str:
 
 
 def _row(nid: str, meta: dict, f: detect.Finding, stats: dict) -> dict:
-    top = [h for h in f.hits if h.models][:3] or f.hits[:3]
+    req = [h for h in f.hits if getattr(h, "role", "requirement") == "requirement"] or f.hits  # 요구 규격 근거 우선
+    top = [h for h in req if h.models][:3] or req[:3]
     return {
         "등급": f.grade,
         "공고번호": nid,
@@ -197,8 +207,12 @@ def _row(nid: str, meta: dict, f: detect.Finding, stats: dict) -> dict:
         "파일수": stats["files"],
         "파싱실패": len(stats["errors"]),
         "대상아님": len(stats.get("skipped", [])),
+        "일부만읽음": len(stats.get("partial", [])),
         "OCR": len(stats.get("ocr", [])),
         "M사유": getattr(f, "m_reason", "") if f.grade == "M" or getattr(f, "m_reason", "") else "",
+        "신뢰도": f"{getattr(f, 'confidence', '')} {getattr(f, 'confidence_score', 0):.2f}".strip(),
+        "근거신호": " / ".join(getattr(f, "reasons", []) or []),
+        "반대신호": " / ".join(getattr(f, "counter_signals", []) or []),
         "URL": meta.get("bidNtceDtlUrl", ""),
     }
 
@@ -211,17 +225,10 @@ def load_detail(nid: str) -> dict:
         return {}
 
 
-def classify_institution(meta: dict, detail: dict) -> dict | None:
-    """g2b.institution.classify 가 있으면 그 결과, 없으면 None(미적용)."""
+def classify_institution(meta: dict, detail: dict) -> dict:
+    """기관 유형 판정(g2b.institution). 오류가 나도 M 판정을 막지 않게 '미상'으로."""
     try:
-        from . import institution
-    except ImportError:
-        return None
-    fn = getattr(institution, "classify", None)
-    if fn is None:
-        return None
-    try:
-        return fn(meta, detail)
+        return institution.classify(meta, detail)
     except Exception as e:  # noqa: BLE001 — 판정 모듈 오류는 M 판정을 막지 않는다
         return {"public": None, "regime": None, "kind": "오류", "reason": f"{type(e).__name__}: {e}"}
 
@@ -234,28 +241,54 @@ def attach_status(meta: dict, detail: dict) -> tuple[str, str, str]:
     fetch = meta.get("fetch") or {}
     kind = fetch.get("kind") or ""
     if kind.endswith(".do"):  # 예전 행: 엔드포인트 이름
-        try:
-            from .browser import kind_name
+        from .browser import kind_name
 
-            kind = kind_name(kind)
-        except ImportError:
-            pass
+        kind = kind_name(kind)
     if not kind and detail.get("dmItemMap"):
         kind = "표준"
     if fetch.get("attach_state"):
         return fetch["attach_state"], fetch.get("attach_note", ""), kind
     if not meta:
         return "", "", kind
-    try:
-        from .browser import classify_attach
-    except ImportError:
-        return "", "browser.classify_attach 없음", kind
+    from .browser import classify_attach
+
     try:
         st, note = classify_attach(kind, int(fetch.get("files") or 0), fetch.get("downloads") or [],
                                    fetch.get("error") or "", detail)
     except Exception as e:  # noqa: BLE001
         return "", f"분류 오류 {e}", kind
     return st, note, kind
+
+
+def attach_incomplete(meta: dict) -> str:
+    """일부 첨부만 받은 공고(수집 쪽 fetch.attach_complete=False, 예전 행은 attach_note '일부만 받음…')."""
+    f = meta.get("fetch") or {}
+    if f.get("attach_complete") is False:
+        return f.get("attach_note") or "첨부 일부만 받음"
+    note = str(f.get("attach_note") or "")
+    return note if note.startswith("일부만 받음") else ""
+
+
+def evidence_hash(docs: list, title: str, agency: str) -> str:
+    """판정 근거(문서 텍스트·공고명·기관) 해시 — LLM 판정을 이 값에 묶는다."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for name, text in docs:
+        h.update(str(name).encode())
+        h.update(b"\0")
+        h.update(str(text).encode())
+        h.update(b"\1")
+    h.update(f"{title}\0{agency}".encode())
+    return h.hexdigest()[:32]
+
+
+def carry_llm(prev: dict, grade: str, n_hits: int, ehash: str) -> dict | None:
+    """이전 LLM 판정은 근거 해시가 같을 때만 이어 쓴다(원문이 바뀌면 다시 판정)."""
+    llm = (prev or {}).get("llm")
+    if not llm or llm.get("evidence_hash") != ehash or (prev or {}).get("evidence_hash") != ehash:
+        return None
+    return llm
 
 
 def undecidable(state: str, kind: str, note: str) -> str:
@@ -265,20 +298,6 @@ def undecidable(state: str, kind: str, note: str) -> str:
     if state == "받지 못함":
         return f"첨부를 받지 못함 — {note}"
     return ""
-
-
-def m_rule(f, comp, price, body, title, inst) -> tuple[bool, str]:
-    """M 등급 판정: detect.m_candidate(파싱·탐지 묶음)가 있으면 그것을, 없으면 예전 규칙 + 기관 판정."""
-    fn = getattr(detect, "m_candidate", None)
-    if fn is not None:
-        return fn(f, comp, price, body, title, inst)
-    if (f.grade == "-" and comp and not f.direct_prod and not f.mfg_only and price >= 10_000_000
-            and len(body) >= 5000 and not EXEMPT.search(body)
-            and not re.search(r"재공고|재입찰", title) and not detect.SKIP_TITLE.search(title)):
-        if inst and inst.get("public") is False:
-            return False, f"판로지원법 적용 대상 아님: {inst.get('kind')} — {inst.get('reason')}"
-        return True, f"경쟁제품 {', '.join(comp)}"
-    return False, ""
 
 
 def _scan(folders: list[Path], notices: dict, tag: str):
@@ -294,26 +313,28 @@ def _scan(folders: list[Path], notices: dict, tag: str):
         docs, stats = _scan_folder(folder, TEXT / tag / nid)
         if meta.get("bidNtceNm"):
             docs.append(("공고명", meta["bidNtceNm"]))
-        f = detect.analyze(docs, title=meta.get("bidNtceNm", ""))
+        f = detect.analyze(docs, title=meta.get("bidNtceNm", ""), agency=meta.get("dminsttNm", "") or "")
         detail = load_detail(nid)
         a_state, a_note, a_kind = attach_status(meta, detail)
         undec = undecidable(a_state, a_kind, a_note)
         raw_grade = f.grade
         if undec:
             f.grade = "-"  # 근거 문서가 빠졌으니 등급을 매기지 않는다('판단 불가'로 따로 셈)
+            f.confidence, f.confidence_score = "low", 0.0
+            f.counter_signals = list(getattr(f, "counter_signals", []) or []) + [f"판단 불가: {undec}"]
         comp, price = competition_items(nid)
-        # M: 경쟁제품인데 중소기업자간 경쟁·직접생산·제조 제한이 어디에도 없음(추정가격 1천만원 이상)
-        # 첨부가 거의 없으면 판단 불가, 우선구매 대상(우수제품 등)은 시행령 제7조제1항제1호 예외
+        # M: 경쟁제품인데 중소기업자간 경쟁·직접생산 요구가 없음(규칙은 detect.m_candidate)
         body = " ".join(t for _, t in docs)
         title = meta.get("bidNtceNm", "") or ""
         inst = classify_institution(meta, detail)
-        is_m, m_reason = (False, "") if undec else m_rule(f, comp, price, body, title, inst)
+        is_m, m_reason = (False, "") if undec else detect.m_candidate(f, comp, price, body, title, inst)
         if is_m:
             f.grade = "M"
         f.m_reason = m_reason
         f.comp, f.price = comp, price
         row = _row(nid, meta, f, stats)
         row["첨부상태"], row["판단불가"] = a_state, undec
+        row["첨부불완전"] = attach_incomplete(meta)
         rows.append(row)
         findings[nid] = {
             "meta": {k: meta.get(k) for k in META_FIELDS},
@@ -324,10 +345,18 @@ def _scan(folders: list[Path], notices: dict, tag: str):
             "price": price,
             "hits": [asdict(h) for h in f.hits],
             "parse_errors": stats["errors"],
+            # 탐지 신뢰도(detect): 자동 발송은 confidence == "high" 일 때만
+            "confidence": getattr(f, "confidence", "low"),
+            "confidence_score": getattr(f, "confidence_score", 0.0),
+            "reasons": list(getattr(f, "reasons", []) or []),
+            "counter_signals": list(getattr(f, "counter_signals", []) or []),
+            "doc_types": dict(getattr(f, "doc_types", {}) or {}),
         }
         if stats.get("skipped"):
             findings[nid]["parse_skipped"] = stats["skipped"]
-        if inst is not None:
+        if stats.get("partial"):
+            findings[nid]["parse_partial"] = stats["partial"]
+        if inst:
             findings[nid]["institution"] = inst
         if m_reason:
             findings[nid]["m_reason"] = m_reason
@@ -341,9 +370,14 @@ def _scan(folders: list[Path], notices: dict, tag: str):
             findings[nid]["undecidable"] = undec
             if raw_grade != "-":
                 findings[nid]["grade_raw"] = raw_grade
-        prev = old.get(nid) or {}
-        if prev.get("llm") and prev.get("grade") == f.grade and len(prev.get("hits") or []) == len(f.hits):
-            findings[nid]["llm"] = prev["llm"]  # 근거가 같으면 이전 LLM 판정을 유지(재호출 비용 절약)
+        ehash = evidence_hash(docs, title, meta.get("dminsttNm", "") or "")
+        findings[nid]["evidence_hash"] = ehash
+        inc = attach_incomplete(meta)
+        if inc:
+            findings[nid]["attach_incomplete"] = inc
+        kept = carry_llm(old.get(nid) or {}, f.grade, len(f.hits), ehash)
+        if kept:
+            findings[nid]["llm"] = kept  # 근거가 그대로일 때만 이전 LLM 판정을 유지(재호출 비용 절약)
     if not rows:
         print("검사할 폴더가 없습니다.")
         return
@@ -357,52 +391,166 @@ def cmd_scan(a):
         print(apply_llm())
 
 
-def _docs_from_cache(nid: str, tag: str = "g2b") -> list[tuple[str, str]]:
-    d = TEXT / tag / nid
-    return [(p.name[:-4], p.read_text(errors="replace")) for p in sorted(d.glob("*.txt"))] if d.is_dir() else []
+def _docs_from_cache(nid: str, tag: str = "g2b", title: str = "") -> list[tuple[str, str]]:
+    """LLM 에 줄 문서: 탐지와 똑같은 문서 목록(_scan_folder — 파싱 캐시를 쓰고, 없으면 파싱) + 공고명.
+    ZIP 안 문서 이름이 그대로 남아 인용 검증·발췌가 탐지 근거와 맞는다(감사 22)."""
+    folder = RAW / nid
+    docs = list(_scan_folder(folder, TEXT / tag / nid)[0]) if folder.is_dir() else []
+    if title:
+        docs.append(("공고명", title))
+    return docs
 
 
-def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | None = None, limit: int = 50) -> dict:
-    """A/T/M/B 후보에 LLM 2차 판정을 붙인다(선택 기능). 모듈·키가 없으면 건너뛴다.
+def _llm_order(nid: str, v: dict) -> tuple:
+    """추천이 될 가능성이 높은 순: A·T·S > M > P·B, 공식 공공 확인 > 그 밖, 마감 전 > 마감 지남·미상."""
+    from datetime import datetime
 
-    반환: {"status": "적용"|"미적용", "reason", "judged", "failed"}
-    """
+    from .cases import local_deadline, parse_dt
+
+    g = v.get("grade")
+    gk = 0 if g in ("A", "T", "S") else 1 if g == "M" else 2
+    inst = v.get("institution") or {}
+    ik = 0 if inst.get("public") is True and inst.get("basis") in ("list", "nara") else 1 if inst.get("public") is True else 2
+    dl = parse_dt(local_deadline(nid))
+    dk = 0 if dl and dl > datetime.now() else 1
+    return (dk, gk, ik, nid)
+
+
+def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | None = None, limit: int = 40,
+              cached_only: bool = False) -> dict:
+    """후보에 LLM 2차 판정을 붙인다(등급은 바꾸지 않음). 판정은 근거 해시(evidence_hash)에 묶는다.
+
+    - 하루 상한 limit 건(새 호출·캐시 모두 셈), 추천 가능성이 높은 순(_llm_order).
+    - 근거 해시가 같은 기존 판정은 그대로 두고, 다르면 다시 판정(llm_judge 캐시가 있으면 호출 없이 재검증).
+    - cached_only: 캐시에 있는 것만(새 호출 없음) — 시험·개발용.
+    - 건당 실패는 건너뛰고 센다.
+    반환: {"status", "reason", "judged", "cached", "called", "failed", "skipped_cap", "skipped_uncached"}"""
+    from . import llm_judge
+
     try:
-        from . import llm_judge
-    except ImportError:
-        return {"status": "미적용", "reason": "g2b.llm_judge 모듈 없음", "judged": 0, "failed": 0}
-    if not hasattr(llm_judge, "judge"):
-        return {"status": "미적용", "reason": "llm_judge.judge 없음", "judged": 0, "failed": 0}
-    try:
-        if hasattr(llm_judge, "available") and not llm_judge.available():
-            return {"status": "미적용", "reason": "LLM 사용 불가(API 키 없음 등)", "judged": 0, "failed": 0}
+        if not llm_judge.available():
+            return {"status": "미적용", "reason": "LLM 사용 불가(백엔드 없음)", "judged": 0, "failed": 0}
     except Exception as e:  # noqa: BLE001
         return {"status": "미적용", "reason": f"available() 오류 {e}", "judged": 0, "failed": 0}
     fp = findings_path or (DATA / "findings_g2b.json")
     findings = json.loads(fp.read_text())
-    judged = failed = 0
-    for nid, v in findings.items():
-        if v.get("grade") not in grades or v.get("llm") or (only is not None and nid not in only):
-            continue
-        if judged + failed >= limit:
-            break
-        try:
-            r = llm_judge.judge(nid, v, _docs_from_cache(nid))
-        except Exception as e:  # noqa: BLE001
-            failed += 1
-            print(f"  LLM 판정 실패 {nid}: {type(e).__name__}: {e}")
-            continue
-        if r:
+    todo = [(nid, v) for nid, v in findings.items()
+            if v.get("grade") in grades and (only is None or nid in only) and not v.get("undecidable")
+            and not ((v.get("llm") or {}).get("evidence_hash") and v["llm"]["evidence_hash"] == v.get("evidence_hash"))]
+    todo.sort(key=lambda x: _llm_order(*x))
+    st = {"judged": 0, "cached": 0, "called": 0, "failed": 0, "skipped_cap": 0, "skipped_uncached": 0}
+    blocked = []
+    saved = {}
+    if cached_only:  # 판정마다 캐시 키가 다르다(2회 판정의 둘째 판정 등) — 실제 호출 함수를 막아 어떤 호출도 나가지 않게
+        def _block(*a, **k):
+            blocked.append(1)
+            return None, {"error": "캐시 전용 모드 — 호출하지 않음"}
+
+        for fn in ("_call_cli", "_call_api"):
+            if hasattr(llm_judge, fn):
+                saved[fn] = getattr(llm_judge, fn)
+                setattr(llm_judge, fn, _block)
+    try:
+        for nid, v in todo:
+            if st["judged"] + st["failed"] >= limit:
+                st["skipped_cap"] += 1
+                continue
+            docs = _docs_from_cache(nid, title=(v.get("meta") or {}).get("bidNtceNm") or "")
+            n_blocked = len(blocked)
+            try:
+                r = llm_judge.judge(nid, v, docs)
+            except Exception as e:  # noqa: BLE001
+                st["failed"] += 1
+                print(f"  LLM 판정 실패 {nid}: {type(e).__name__}: {e}")
+                continue
+            if not r:
+                if cached_only and len(blocked) > n_blocked:
+                    st["skipped_uncached"] += 1  # 캐시에 없는 판정이 있어 건너뜀(실패 아님)
+                else:
+                    st["failed"] += 1
+                continue
+            r["evidence_hash"] = v.get("evidence_hash")
             v["llm"] = r
-            judged += 1
+            st["judged"] += 1
+            st["cached" if r.get("cached") else "called"] += 1
+    finally:
+        for fn, f0 in saved.items():
+            setattr(llm_judge, fn, f0)
     fp.write_text(json.dumps(findings, ensure_ascii=False, indent=1))
-    return {"status": "적용", "reason": "", "judged": judged, "failed": failed}
+    return {"status": "적용", "reason": "", **st}
 
 
 def cmd_scan_dir(a):
     base = Path(a.path).resolve()
     subs = sorted(p for p in base.iterdir() if p.is_dir())
     _scan(subs or [base], {}, "local")
+
+
+# ---------------------------------------------------------------- 첨부 다시 받기(예전 scripts/backfill_attachments.py)
+
+
+def refetch_targets(notices: dict[str, dict], nids: list[str] | None = None, missing_state: bool = False) -> list[dict]:
+    """다시 받을 공고(notices.jsonl 의 마지막 줄 기준). missing_state: 예전 방식으로 받아 attach_state 가 없는 행.
+    연계기관 공고는 첨부가 나라장터에 없으므로 뺀다."""
+    if nids:
+        return [notices[n] for n in nids if n in notices]
+    if not missing_state:
+        return []
+    out = []
+    for j in notices.values():
+        f = j.get("fetch") or {}
+        if "attach_state" in f:
+            continue
+        if "LinkInst" in str(f.get("kind")) or str(f.get("kind") or "").startswith("연계기관"):
+            continue
+        out.append(j)
+    return out
+
+
+def cmd_refetch(a):
+    import time
+
+    todo = refetch_targets(_load_notices(), a.nid, a.missing_state)[: a.limit]
+    print(f"대상 {len(todo)}건")
+    if a.list or not todo:
+        for j in todo:
+            print(f"  {notice_id(j)} {(j.get('bidNtceNm') or '')[:40]} kind={(j.get('fetch') or {}).get('kind')}")
+        return
+    from .browser import G2B
+
+    g, ok, fail = G2B(), 0, 0
+    try:
+        for i, meta in enumerate(todo, 1):
+            nid = notice_id(meta)
+            try:
+                r = g.fetch_notice(meta["bidNtceNo"], meta["bidNtceOrd"])
+                avail = sorted(str(x) for x in (r.get("available_orders") or []))
+                if r.get("error") and avail and avail[-1] > str(meta["bidNtceOrd"]):
+                    # 요청한 차수가 목록에 없고 차수가 올라갔다 — 최신 차수를 새 행으로 받는다
+                    print(f"  {nid}: 차수 {meta['bidNtceOrd']} 없음 → 최신 {avail[-1]} 받음", flush=True)
+                    meta = {**meta, "bidNtceOrd": avail[-1]}
+                    nid = notice_id(meta)
+                    time.sleep(1.2)
+                    r = g.fetch_notice(meta["bidNtceNo"], meta["bidNtceOrd"])
+            except Exception as ex:  # noqa: BLE001 — 한 건 실패가 나머지를 막지 않게
+                r = {"error": f"{type(ex).__name__}: {str(ex)[:120]}"}
+            if r.get("error"):
+                fail += 1
+                print(f"  {i}/{len(todo)} {nid} 실패: {r['error'][:100]}", flush=True)
+                continue
+            ok += 1
+            new = dict(meta)
+            new["fetch"] = {k: v for k, v in r.items() if k not in ("org", "contact")}
+            for k in ("org", "contact"):
+                if r.get(k):
+                    new[k] = r[k]
+            with NOTICES.open("a") as fh:  # 같은 공고의 새 줄로 덧붙인다(마지막 줄이 유효)
+                fh.write(json.dumps(new, ensure_ascii=False) + "\n")
+            print(f"  {i}/{len(todo)} {nid} {r.get('attach_state')} 파일 {r.get('files')}개", flush=True)
+            time.sleep(1.2)
+    finally:
+        g.close()
+    print(f"성공 {ok}, 실패 {fail} — 다음: python -m g2b scan")
 
 
 def add_parsers(sub):
@@ -412,3 +560,10 @@ def add_parsers(sub):
     d = sub.add_parser("scan-dir", help="직접 받은 파일 폴더를 파싱·탐지")
     d.add_argument("path")
     d.set_defaults(fn=cmd_scan_dir)
+    r = sub.add_parser("refetch", help="첨부를 새 방식으로 다시 받기(나라장터 접속)")
+    g = r.add_mutually_exclusive_group(required=True)
+    g.add_argument("--missing-state", action="store_true", help="attach_state 가 없는 예전 수집분")
+    g.add_argument("--nid", nargs="+")
+    r.add_argument("--list", action="store_true", help="대상만 보여 주고 접속하지 않음")
+    r.add_argument("--limit", type=int, default=1000)
+    r.set_defaults(fn=cmd_refetch)

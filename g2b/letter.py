@@ -18,7 +18,7 @@ import io
 import json
 import re
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import config as _config
@@ -58,6 +58,7 @@ LAW = {
 TYPE_BY_GRADE = {
     "A": ("직접생산(제조) 제한 공고의 특정 상표·모델 지정", ["brand", "direct"]),
     "T": ("특정 상표·모델 지정", ["brand"]),
+    "S": ("특정 상표·모델 단일 지정", ["brand"]),
     "B": ("특정 상표·모델 기재(동등 이상 허용 문구 있음)", ["brand", "direct"]),
     "M": ("중소기업자간 경쟁제품에 대한 경쟁입찰·직접생산 확인 미적용", ["compete", "direct"]),
 }
@@ -245,16 +246,177 @@ def cited_sources(v: dict) -> list[str]:
     return [s for i, s in enumerate(out) if s and s not in out[:i] and s not in ("공고명", "공고문")]
 
 
-# ---------------------------------------------------------------- 공문 본문
+# ---------------------------------------------------------------- 공문 서식(기안문·시행문)
+#
+# 「행정업무의 운영 및 혁신에 관한 규정 시행규칙」 별지 제1호서식(기안문, 시행문 겸용 — 규칙 제9조제1항)을 따른다.
+# 요소별 근거와 이 도구의 처리는 docs/공문서식.md, 원문은 data/law/행정업무규정*.
+#
+#   두문  행정기관명(가운데) / 수신  수신자명(처리할 보조기관) / (경유)             규칙 제4조제2항
+#   본문  제목 / 내용(항목 1. 가. 1) 가) (1) (가) ① ㉮) / 붙임 / "끝."           규칙 제2조제1항, 제4조제3항~제5항
+#   결문  발신명의(+직인생략 등) / 기안자·검토자·결재권자 / 협조자 /                규칙 제4조제6항
+#         시행 문서번호(시행일)  접수 / 우 우편번호 주소 / 홈페이지 /
+#         전화번호 팩스번호 / 전자우편 / 공개 구분
+#
+# 텍스트(letter_*.md, 이메일 본문)는 아래 구분선으로 두문·본문·결문을 나누고, write_docx 가 그 구조를 읽어 DOCX 로 옮긴다.
 
-_ITEM = "가나다라마바사아자차"
+_ITEM = "가나다라마바사아자차카타파하"
+RULE = "─" * 40          # 두문과 본문, 결문 끝의 가는 선(별지 제1호서식)
+RULE_THICK = "━" * 40    # 발신명의 아래, 결문 위의 굵은 선(별지 제1호서식)
+_COLSEP = "    "         # 결문 한 줄에 여러 칸(기안자·검토자·결재권자, 시행·접수)을 둘 때의 구분
+
+# config.toml 의 [sender]/[letter] 에 새로 둔 서식 항목. g2b/config.py 의 dataclass 에 아직 없는 항목은
+# config 파일(cfg.path)을 직접 읽어 가져온다(config.py 에 필드가 생기면 그 값을 우선한다).
+LETTER_DEFAULTS = {
+    "sender": {"postcode": "", "homepage": "", "position": ""},
+    "letter": {"seal_mark": "", "show_signers": True, "signers": [], "cooperators": [], "show_receipt": True,
+               "disclosure": "", "slogan": "", "font": "맑은 고딕", "recipient_dept": ""},
+}
+
+
+def letter_options(cfg: _config.Config | None) -> dict:
+    """서식 항목: {"sender": {...}, "letter": {...}} — dataclass 속성 → config 파일 원문 → 기본값 순."""
+    raw = {}
+    path = getattr(cfg, "path", "") if cfg else ""
+    if path:
+        try:
+            import tomllib
+
+            raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raw = {}
+    out = {}
+    for sec, defaults in LETTER_DEFAULTS.items():
+        obj = getattr(cfg, sec, None) if cfg else None
+        rs = raw.get(sec) if isinstance(raw.get(sec), dict) else {}
+        d = {}
+        for k, dv in defaults.items():
+            val = getattr(obj, k, None) if obj is not None and hasattr(obj, k) else rs.get(k, dv)
+            if isinstance(dv, bool):
+                val = val if isinstance(val, bool) else dv
+            elif isinstance(dv, list):
+                val = [str(x).strip() for x in val if str(x).strip()] if isinstance(val, list) else dv
+            else:
+                val = str(val or "").strip()
+            d[k] = val
+        out[sec] = d
+    return out
+
+
+def fmt_date(d: date) -> str:
+    """영 제7조제5항: 연·월·일 글자 생략, 온점 — 예) 2026. 11. 30."""
+    return f"{d.year}. {d.month}. {d.day}."
+
+
+def fmt_dt(s) -> str:
+    """'20261127184142' / '2026-11-27 18:41:42' → '2026. 11. 27. 18:41'(영 제7조제5항, 24시각제). 못 읽으면 원문."""
+    s = clean_html(s)
+    m = re.match(r"^(\d{4})\D?(\d{1,2})\D?(\d{1,2})(?:\D*(\d{1,2})\D?(\d{2}))?", s)
+    if not m:
+        return s
+    y, mo, d, hh, mm = m.groups()
+    out = f"{int(y)}. {int(mo)}. {int(d)}."
+    return out + (f" {int(hh):02d}:{mm}" if hh is not None else "")
+
+
+def fmt_tel(s: str) -> str:
+    """편람 작성방법 10: '전화번호(지역번호)' — 02-000-0000 → (02)000-0000."""
+    s = (s or "").strip()
+    m = re.match(r"^\(?(0\d{1,2})\)?[-\s]?(\d{3,4}-?\d{4})$", s)
+    return f"({m.group(1)}){m.group(2)}" if m else s
+
+
+_HEAD_RULES = [  # 수신자명: 기관명 → 기관의 장 직위(편람 '수신자의 표시' 나) — 맞지 않으면 review 에서 고친다
+    (r"교육지원청$", lambda a: a + " 교육장"),
+    (r"교육청$", lambda a: a[:-3] + "교육감"),
+    (r"(특별시|광역시|특별자치시)$", lambda a: a + "장"),
+    (r"(특별자치도|도)$", lambda a: a + "지사"),
+    (r"시$", lambda a: a + "장"),
+    (r"군$", lambda a: a + "수"),
+    (r"구$", lambda a: a + "청장"),
+    (r"위원회$", lambda a: a + "위원장"),
+    (r"부$", lambda a: a + "장관"),
+    (r"(처|청)$", lambda a: a + "장"),
+    (r"공사$", lambda a: a + " 사장"),
+    (r"공단$", lambda a: a + " 이사장"),
+    (r"대학교$", lambda a: a + " 총장"),
+    (r"(학교|원|관|센터|연구소|사업소|소|단|회)$", lambda a: a + "장"),
+]
+
+
+def agency_head(agency: str) -> str:
+    """수신란의 수신자명(기관의 장). 규칙으로 정하지 못하면 '○○의 장'."""
+    a = (agency or "").strip()
+    if not a:
+        return "(수신 기관의 장)"
+    for pat, f in _HEAD_RULES:
+        if re.search(pat, a):
+            return f(a)
+    return f"{a}의 장"
+
+
+def dept_head(dept: str) -> str:
+    """수신란 괄호 안의 처리 보조기관: 담당 부서장. 분명하지 않으면 '○○업무담당과장'(규칙 제4조제2항제2호나목)."""
+    d = (dept or "").strip()
+    if re.search(r"(과|팀|실|국|부|센터|단|소|본부)$", d):
+        return d + "장"
+    return "계약업무담당과장"
+
+
+def _recipient(to: str, agency: str, ci: dict, opts: dict) -> str:
+    if to == "sme":
+        return "관할 지방중소벤처기업청장(공공구매업무담당과장)"
+    dept = opts["letter"]["recipient_dept"]
+    if not dept:
+        same = not ci.get("inst") or ci.get("inst") == agency
+        dept = dept_head(ci.get("dept", "") if same else "")
+    return f"{agency_head(agency)}({dept})"
+
+
+def _contact_item(label: str, d: dict) -> str:
+    who = " ".join(x for x in (d.get("inst"), d.get("dept"), d.get("name")) if x)
+    extra = ", ".join(x for x in (f"전화 {d['tel']}" if d.get("tel") else "", d.get("email") or "") if x)
+    return f"{label}: {who}" + (f"({extra})" if extra and who else "")
+
+
+def _contact_items(ci: dict) -> list[str]:
+    """대상 공고 항목에 넣을 수요기관·공고 담당(옛 '참조' 줄)."""
+    out = []
+    if any(ci.get(k) for k in ("dept", "name", "tel", "email")):
+        out.append(_contact_item("수요기관 담당", ci))
+    pb = ci.get("pbanc") or {}
+    if any(pb.get(k) for k in ("dept", "name", "tel")) and (pb.get("inst") != ci.get("inst") or not out):
+        out.append(_contact_item("공고 담당", pb))
+    return out
+
+
+def _items(level: int, texts: list[str]) -> list[str]:
+    """같은 수준의 항목 목록. 하나뿐이면 기호 없이(편람 '항목의 구분' 라), 들여쓰기는 수준마다 2타."""
+    sym = {0: lambda i: f"{i + 1}.", 1: lambda i: f"{_ITEM[i]}.", 2: lambda i: f"{i + 1})", 3: lambda i: f"{_ITEM[i]})"}[level]
+    pad = "  " * level
+    if len(texts) == 1:
+        return [pad + texts[0]]
+    return [f"{pad}{sym(i)} {t}" for i, t in enumerate(texts)]
+
+
+def _attach_name(src: str) -> str:
+    return (src or "").replace("/", "_")
 
 
 def build(nid: str, v: dict, to: str = "agency", cfg: _config.Config | None = None, *,
           contact_info: dict | None = None, docno: str = "", local: bool | None = None,
           today: date | None = None, n_attach: int | None = None) -> str:
-    """공문 본문(검토 메모 없음)."""
+    """공문 텍스트(검토 메모 없음). 붙임은 인용한 파일(cited_sources) 중 앞의 n_attach 건."""
+    names = [_attach_name(s) for s in cited_sources(v)]
+    if n_attach is not None:
+        names = names[:max(n_attach, 0)]
+    return _compose(nid, v, to, cfg, contact_info=contact_info, docno=docno, local=local, today=today, attach=names)
+
+
+def _compose(nid: str, v: dict, to: str, cfg: _config.Config | None, *, contact_info: dict | None, docno: str,
+             local: bool | None, today: date | None, attach: list[str]) -> str:
     cfg = cfg or _config.Config()
+    opts = letter_options(cfg)
+    so, lo = opts["sender"], opts["letter"]
     m = v["meta"]
     grade = v["grade"]
     if grade not in TYPE_BY_GRADE:
@@ -271,76 +433,109 @@ def build(nid: str, v: dict, to: str = "agency", cfg: _config.Config | None = No
     s = cfg.sender
     ci = contact_info or {}
 
-    L = [f"문서번호  {docno or '(문서번호)'}", f"시행일자  {t.strftime('%Y. %m. %d.')}"]
+    # ---- 두문: 행정기관명(발신 단체명) · 수신 · (경유), 이어서 본문의 제목
+    L = []
+    if lo["slogan"]:
+        L.append(lo["slogan"])
+    L.append(s.org or "(발신 기관명)")
+    L.append("")
+    L.append(f"수신  {_recipient(to, agency, ci, opts)}")
+    L.append("(경유)")
     if to == "sme":
-        L += ["수신  관할 지방중소벤처기업청장", "(경유)",
-              f"제목  공공기관 입찰공고의 중소기업제품 구매 관련 법령 위반 의심 사항 신고 ({agency})", ""]
-        intro = (
-            f"아래 입찰공고에서 관계 법령에 맞지 않는 것으로 보이는 사항을 확인하여 신고하오니, "
-            f"「중소기업제품 구매촉진 및 판로지원에 관한 법률」 제21조에 따라 해당 공공기관에 대한 개선 권고 등 필요한 조치를 검토하여 주시기 바랍니다."
-        )
+        L.append(f"제목  공공기관 입찰공고의 중소기업제품 구매 관련 법령 위반 의심 사항 신고({agency})")
     else:
-        L += [f"수신  {agency} 계약담당 부서장"]
-        L += contact_lines(ci, agency)
-        L += ["(경유)", f"제목  입찰공고 규격 관련 시정 요청 ({m.get('bidNtceNm', '')})", ""]
-        intro = "귀 기관의 아래 입찰공고에서 관계 법령에 맞지 않는 것으로 보이는 사항을 확인하여 시정을 요청드립니다."
-    L += [f"1. {intro}", "", "2. 대상 공고"]
+        L.append(f"제목  입찰공고 규격 관련 시정 요청({m.get('bidNtceNm', '')})")
+    L.append(RULE)
+
+    # ---- 본문: 1. 취지 2. 대상 공고 3. 확인된 사항 4. 관계 법령 5. 요청 사항
+    if to == "sme":
+        intro = ("아래 입찰공고에서 관계 법령에 맞지 않는 것으로 보이는 사항을 확인하여 신고하오니, "
+                 "「중소기업제품 구매촉진 및 판로지원에 관한 법률」 제21조에 따라 해당 공공기관에 대한 "
+                 "개선 권고 등 필요한 조치를 하여 주시기 바랍니다.")
+    else:
+        intro = "귀 기관의 아래 입찰공고에서 관계 법령에 맞지 않는 것으로 보이는 사항을 확인하여 시정을 요청합니다."
+    L.append(f"1. {intro}")
+
     no, order = nid.rsplit("-", 1)
-    L += [
-        f"  가. 공고번호: {no} (차수 {order})",
-        f"  나. 공고명: {m.get('bidNtceNm', '')}",
-        f"  다. 수요기관: {agency}",
-        f"  라. 게시일시: {m.get('bidNtceDt', '')}",
-    ]
+    target = [f"공고번호: {no}(차수 {order})", f"공고명: {m.get('bidNtceNm', '')}", f"수요기관: {agency}"]
+    if m.get("bidNtceDt"):
+        target.append(f"게시일시: {fmt_dt(m.get('bidNtceDt'))}")
     if comp:
-        L.append(f"  마. 중소기업자간 경쟁제품 해당 품목: {', '.join(comp)}")
-    L += ["", "3. 확인된 사항"]
-    k = 0
+        target.append(f"중소기업자간 경쟁제품 해당 품목: {', '.join(comp)}")
+    target += _contact_items(ci)
+    L.append("2. 대상 공고")
+    L += _items(1, target)
+
+    found: list[tuple[str, list[str]]] = []  # (항목 문장, 하위 인용)
     dq = _direct_quote(v)
     if grade in ("A", "B") and dq:
-        k += 1
-        L.append(f"  {_ITEM[k-1]}. 본 공고는 입찰 참가자격으로 직접생산 확인을 요구하고 있습니다.")
-        L.append(f"     - [{dq[0]}] \"…{dq[1][:200]}…\"{source_note(dq[0])}")
+        found.append(("이 공고는 입찰 참가자격으로 직접생산 확인을 요구하고 있습니다.",
+                      [f"[{dq[0]}] \"…{dq[1][:200]}…\"{source_note(dq[0])}"]))
     elif grade == "A" and v.get("mfg_only"):
-        k += 1
-        L.append(f"  {_ITEM[k-1]}. 본 공고는 입찰 참가자격을 제조물품 등록 업체로 제한하고 있습니다.")
+        found.append(("이 공고는 입찰 참가자격을 제조물품 등록 업체로 제한하고 있습니다.", []))
     if grade == "M":
-        k += 1
-        L.append(
-            f"  {_ITEM[k-1]}. 구매 품목이 중소기업자간 경쟁제품으로 지정되어 있으나, 공고문과 첨부 문서에서 "
-            "중소기업자간 경쟁입찰 적용이나 직접생산 확인 요구를 확인할 수 없습니다."
-        )
+        found.append(("구매 품목이 중소기업자간 경쟁제품으로 지정되어 있으나, 공고문과 첨부 문서에서 "
+                      "중소기업자간 경쟁입찰 적용이나 직접생산 확인 요구를 확인할 수 없습니다.", []))
     if quotes and grade != "M":
-        k += 1
-        lead = "그런데 첨부" if k > 1 else "본 공고의 첨부"
-        L.append(f"  {_ITEM[k-1]}. {lead} 문서에 특정 제조사의 상표·모델이 다음과 같이 기재되어 있습니다.")
-        for h in quotes:
-            L.append(f"     - [{h['source']}] ({hit_tag(h)}) \"…{h['snippet'][:230]}…\"{source_note(h['source'])}")
-    L += ["", "4. 관계 법령"]
-    for i, key in enumerate(law_keys):
-        name, text = LAW[key]
-        L.append(f"  {_ITEM[i]}. {name}: {text}")
-    L += ["", "5. 요청 사항"]
+        lead = "그런데 첨부" if found else "이 공고의 첨부"
+        found.append((f"{lead} 문서에 특정 제조사의 상표·모델이 다음과 같이 적혀 있습니다.",
+                      [f"[{h['source']}] ({hit_tag(h)}) \"…{h['snippet'][:230]}…\"{source_note(h['source'])}"
+                       for h in quotes]))
+    L.append("3. 확인된 사항")
+    one = len(found) == 1
+    for i, (head, subs) in enumerate(found):
+        L.append(f"  {head}" if one else f"  {_ITEM[i]}. {head}")
+        lv = 2  # 인용은 그 항목의 하위 항목 1) 2) (하나뿐이면 기호 없이)
+        L += _items(lv, subs) if subs else []
+
+    L.append("4. 관계 법령")
+    L += _items(1, [f"{LAW[k][0]}: {LAW[k][1]}" for k in law_keys])
+
+    L.append("5. 요청 사항")
     if to == "sme":
-        L.append("  가. 해당 공공기관에 대한 사실 확인 및 개선 권고")
-        L.append("  나. 처리 결과 회신")
+        req = ["해당 공공기관에 대한 사실 확인 및 개선 권고", "처리 결과 회신"]
     elif grade == "M":
-        L.append("  가. 중소기업자간 경쟁입찰 및 직접생산 확인을 적용하여 정정공고하거나, 예외 사유에 해당하는 경우 그 근거를 회신하여 주시기 바랍니다.")
+        req = ["중소기업자간 경쟁입찰 및 직접생산 확인을 적용하여 정정공고하거나, 예외 사유에 해당하는 경우 그 근거를 회신하여 주시기 바랍니다."]
     else:
-        L.append("  가. 특정 상표·모델 지정을 삭제하고 성능·규격 기준으로 정정공고하여 주시기 바랍니다.")
-        L.append("  나. 특정 제품이 반드시 필요한 사유가 있는 경우 그 근거를 회신하여 주시기 바랍니다.")
+        req = ["특정 상표·모델 지정을 삭제하고 성능·규격 기준으로 정정공고하여 주시기 바랍니다.",
+               "특정 제품이 반드시 필요한 사유가 있는 경우 그 근거를 회신하여 주시기 바랍니다."]
     if to != "sme":
-        dl = cfg.reply_deadline(t) or "(    년   월   일)"
-        L.append(f"  {'나다'[grade != 'M']}. 회신 기한: {dl}")
-    n = n_attach if n_attach is not None else 1
-    L += ["", f"붙임  해당 공고 첨부 문서의 관련 부분 사본 {max(n, 1)}부.  끝.", ""]
-    L += [f"발신  {s.name or '(발신 명의)'}"]
-    who = " ".join(x for x in (s.org if s.org and s.org not in s.name else "", s.dept, s.person) if x)
-    tel = " / ".join(x for x in (f"전화 {s.phone}" if s.phone else "", f"팩스 {s.fax}" if s.fax else "",
-                                 s.email) if x)
-    L.append(f"담당  {who or '(성명)'} / {tel or '(연락처)'}")
-    if s.address:
-        L.append(f"주소  {s.address}")
+        dl = fmt_date(t + timedelta(days=int(cfg.letter.reply_days))) if cfg.letter.reply_days else "(    .   .   .)"
+        req.append(f"회신 기한: {dl}")
+    L += _items(1, req)
+
+    # 붙임(규칙 제4조제4항) — 둘 이상이면 항목 구분, 마지막 줄 뒤 한 글자(2타) 띄우고 "끝."(규칙 제4조제5항)
+    if attach:
+        if len(attach) == 1:
+            L.append(f"붙임  {attach[0]} 사본 1부.")
+        else:
+            L.append(f"붙임  1. {attach[0]} 사본 1부.")
+            L += [f"      {i}. {a} 사본 1부." for i, a in enumerate(attach[1:], start=2)]
+    L[-1] += "  끝."
+    L.append("")
+
+    # ---- 결문
+    sign = s.name or "(발신 명의)"
+    L.append(" " * 16 + sign + (f"  [{lo['seal_mark']}]" if lo["seal_mark"] else ""))
+    L.append(RULE_THICK)
+    if lo["show_signers"]:
+        signers = lo["signers"] or [" ".join(x for x in (so["position"] or s.dept, s.person) if x) or "(직위) (성명)"]
+        L.append(_COLSEP.join(signers))
+    if lo["cooperators"]:
+        L.append("협조자  " + _COLSEP.join(lo["cooperators"]))
+    L.append(f"시행  {docno or '(문서번호)'}({fmt_date(t)})" + (f"{_COLSEP}접수" if lo["show_receipt"] else ""))
+    addr = " ".join(x for x in (so["postcode"], s.address) if x) or "(우편번호) (주소)"
+    L.append(f"우 {addr}" + (f" / {so['homepage']}" if so["homepage"] else ""))
+    def lab(name, num):  # 전화번호(02)000-0000 — 별지 제1호서식 '전화번호(   )'
+        n = fmt_tel(num)
+        return f"{name}{n}" if n.startswith("(") else f"{name} {n}"
+
+    tel = " ".join(x for x in (lab("전화번호", s.phone) if s.phone else "", lab("팩스번호", s.fax) if s.fax else "") if x)
+    tail = [x for x in (tel, s.email, lo["disclosure"]) if x]
+    if not (s.phone or s.email):
+        tail.insert(0, "(연락처)")
+    L.append(" / ".join(tail))
+    L.append(RULE)
     return "\n".join(L)
 
 
@@ -348,7 +543,7 @@ def build(nid: str, v: dict, to: str = "agency", cfg: _config.Config | None = No
 
 
 def review_memo(nid: str, v: dict, *, local: bool, basis: str, contact_info: dict, cfg: _config.Config,
-                attachments: list[dict], letters: list[str], deadline: str = "") -> str:
+                attachments: list[dict], letters: list[str], deadline: str = "", recipient: dict | None = None) -> str:
     grade = v["grade"]
     vtype = TYPE_BY_GRADE.get(grade, ("", []))[0]
     quotes = _quotes(v)
@@ -377,19 +572,38 @@ def review_memo(nid: str, v: dict, *, local: bool, basis: str, contact_info: dic
         f"- [ ] 적용 법령: {'지방계약' if local else '국가계약'} 으로 보고 근거 예규를 골랐다(근거: {basis}). 실제 적용 법령을 확인한다."
         + (" 지방 집행기준 인용문은 2026. 7. 1. 시행본 기준이며, 현행본(2026. 11. 6. 시행)의 항목 번호를 확인해야 한다." if local else ""),
     ]
-    blanks = [n for n, val in (("발신 명의", cfg.sender.name), ("담당자", cfg.sender.person),
-                               ("연락처", cfg.sender.phone or cfg.sender.email), ("회신 기한", cfg.letter.reply_days),
+    opts = letter_options(cfg)
+    blanks = [n for n, val in (("발신 기관명(sender.org)", cfg.sender.org), ("발신 명의", cfg.sender.name),
+                               ("담당자", cfg.sender.person), ("연락처", cfg.sender.phone or cfg.sender.email),
+                               ("우편번호·주소", opts["sender"]["postcode"] and cfg.sender.address),
+                               ("공개 구분", opts["letter"]["disclosure"]), ("회신 기한", cfg.letter.reply_days),
                                ("문서번호 규칙", cfg.letter.docno_format)) if not val]
     if blanks:
         L.append(f"- [ ] config.toml 에 없어 빈칸으로 둔 항목: {', '.join(blanks)}")
+    agency = m.get("dminsttNm") or m.get("ntceInsttNm") or ""
+    L.append(f"- [ ] 수신란 '{_recipient('agency', agency, contact_info, opts)}' — 기관장 직위와 처리 부서를 기관 누리집에서 확인한다"
+             " (기관명에서 규칙으로 만든 것. 고정하려면 [letter] recipient_dept).")
     refs = [x.split("  ", 1)[1] for x in contact_lines(contact_info)]
     L.append(f"- [ ] 수신처 담당: {' / '.join(refs) or '(상세 응답에 없음 — 기관 누리집에서 확인)'}")
+    if recipient is not None:
+        if recipient.get("email"):
+            L.append(f"- [ ] 수신 이메일: {recipient['email']} — {recipient.get('why', '')}"
+                     + (" (자동 발송 가능 주소)" if recipient.get("auto_ok") else " (자동 발송 불가 — 사람이 확인 후 send --nid)"))
+        else:
+            L.append(f"- [ ] 수신 이메일 없음 — {recipient.get('why', '')}. 문서24 등으로 수동 송부 후 cases sent --via")
+        for c in (recipient.get("candidates") or [])[:5]:
+            if c.get("email") != recipient.get("email"):
+                L.append(f"  - 후보: {c['email']} ({c['role']}, {c['domain_why']}) — {c['context'][:90]}")
     if any(OUTSIDE.match(s or "") for s in cited_sources(v)):
         L.append("- [ ] 사전규격·발주계획 단계 첨부를 인용했다. 확정 공고 첨부에도 같은 문구가 있는지 확인한다.")
     if v.get("attach_state") and v["attach_state"] != "받음":
         L.append(f"- [ ] 첨부 상태: {v['attach_state']} — 근거가 빠졌을 수 있다.")
     if v.get("parse_errors"):
         L.append(f"- [ ] 읽지 못한 첨부 {len(v['parse_errors'])}건: " + "; ".join(e[:60] for e in v["parse_errors"][:5]))
+    if v.get("confidence"):
+        L += ["", "## 탐지 신뢰도", "", f"- {v['confidence']} ({float(v.get('confidence_score') or 0):.2f}) — 실제 자동 발송은 high 일 때만"]
+        L += [f"- 근거 신호: {x}" for x in (v.get("reasons") or [])]
+        L += [f"- 반대 신호: {x}" for x in (v.get("counter_signals") or [])]
     inst = v.get("institution")
     if inst:
         L += ["", "## 기관 판정", "", f"- 공공기관: {inst.get('public')} / 구분: {inst.get('regime')} / 유형: {inst.get('kind')}", f"- 사유: {inst.get('reason')}"]
@@ -426,8 +640,36 @@ def _zip_name(info: zipfile.ZipInfo) -> str:
         return info.filename
 
 
-def _walk_raw(folder: Path):
-    """(표시 이름, 원본 위치 설명, bytes 공급자) — ZIP 안(중첩 포함)의 파일까지."""
+def _limits():
+    """해제 상한 — 탐지(extract)와 같은 수치를 쓴다."""
+    from . import extract
+
+    return (getattr(extract, "MAX_ZIP_MEMBER", 200 * 1024 * 1024), getattr(extract, "MAX_TOTAL_UNZIP", 1024 * 1024 * 1024),
+            getattr(extract, "MAX_MEMBERS", 5000), getattr(extract, "MAX_DEPTH", 3))
+
+
+def _wanted(name: str, want: set[str] | None) -> bool:
+    return want is None or name in want or Path(name).name in want or Path(name).name in {Path(w).name for w in want}
+
+
+def _walk_raw(folder: Path, want: set[str] | None = None, skipped: dict | None = None):
+    """(표시 이름, 원본 위치 설명, bytes) — ZIP 안(중첩 포함)의 파일까지. 감사 17:
+    필요한 파일(want)과 중첩 ZIP 만 읽고, 멤버 크기·해제 총량·멤버 수·중첩 깊이 상한을 지킨다.
+    상한 때문에 읽지 않은 파일은 skipped[이름] 에 사유를 남긴다(조용히 생략하지 않음)."""
+    max_member, max_total, max_members, max_depth = _limits()
+    budget = {"bytes": 0, "members": 0}
+    skipped = skipped if skipped is not None else {}
+
+    def take(name: str, size: int) -> bool:
+        if size > max_member:
+            skipped[name] = f"크기 상한({max_member:,}B) 초과로 읽지 않음"
+            return False
+        if budget["bytes"] + size > max_total:
+            skipped[name] = f"해제 총량 상한({max_total:,}B) 초과로 읽지 않음"
+            return False
+        budget["bytes"] += size
+        return True
+
     def from_zip(data: bytes, where: str, depth: int):
         try:
             z = zipfile.ZipFile(io.BytesIO(data))
@@ -437,10 +679,23 @@ def _walk_raw(folder: Path):
             for info in z.infolist():
                 if info.is_dir():
                     continue
+                budget["members"] += 1
                 name = _zip_name(info)
+                if budget["members"] > max_members:
+                    skipped.setdefault(name, f"멤버 수 상한({max_members}) 초과로 읽지 않음")
+                    return
+                nested = name.lower().endswith(".zip")
+                if not (_wanted(name, want) or nested):
+                    continue  # 필요 없는 멤버는 풀지 않는다
+                if nested and depth >= max_depth and not _wanted(name, want):
+                    skipped.setdefault(name, f"중첩 깊이 상한({max_depth}) 초과로 읽지 않음")
+                    continue
+                if not take(name, info.file_size):
+                    continue
                 b = z.read(info)
-                yield name, f"{where} 안의 {name}", b
-                if depth < 3 and name.lower().endswith(".zip"):
+                if _wanted(name, want):
+                    yield name, f"{where} 안의 {name}", b
+                if nested and depth < max_depth:
                     yield from from_zip(b, f"{where} 안의 {name}", depth + 1)
 
     if not folder.exists():
@@ -448,17 +703,36 @@ def _walk_raw(folder: Path):
     for p in sorted(folder.iterdir()):
         if not p.is_file() or p.name.startswith("."):
             continue
+        is_zip = zipfile.is_zipfile(p)
+        if not (_wanted(p.name, want) or is_zip):
+            continue
         b = p.read_bytes()
-        yield p.name, p.name, b
-        if zipfile.is_zipfile(p):
+        if _wanted(p.name, want):
+            yield p.name, p.name, b
+        if is_zip:
             yield from from_zip(b, p.name, 1)
+
+
+def _drop_stale_duplicates(att_dir: Path, atts: list[dict]) -> None:
+    """이름만 다른 예전 사본(이번에 모은 파일과 내용이 같은 것)을 지운다. 다른 내용의 파일은 건드리지 않는다."""
+    import hashlib
+
+    if not att_dir.exists():
+        return
+    keep = {Path(a["saved"]).name for a in atts if a.get("saved")}
+    digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()  # noqa: E731
+    fresh = {digest(att_dir / n) for n in keep if (att_dir / n).is_file()}
+    for p in att_dir.iterdir():
+        if p.is_file() and p.name not in keep and digest(p) in fresh:
+            p.unlink()
 
 
 def collect_attachments(nid: str, sources: list[str], dest: Path, raw_dir: Path | None = None) -> list[dict]:
     """인용한 파일을 data/raw/<nid>/ 에서 찾아 dest 로 복사(ZIP 안이면 꺼낸다)."""
     raw_dir = raw_dir or (RAW / nid)
     want = {s: None for s in sources}
-    for name, origin, data in _walk_raw(raw_dir):
+    skipped: dict[str, str] = {}
+    for name, origin, data in _walk_raw(raw_dir, set(sources), skipped):
         for s in want:
             if want[s] is None and (name == s or Path(name).name == s or Path(name).name == Path(s).name):
                 want[s] = (origin, data)
@@ -467,7 +741,8 @@ def collect_attachments(nid: str, sources: list[str], dest: Path, raw_dir: Path 
         dest.mkdir(parents=True, exist_ok=True)
     for s, hit in want.items():
         if not hit:
-            out.append({"source": s, "saved": "", "origin": ""})
+            why = skipped.get(s) or skipped.get(Path(s).name) or next((w for n, w in skipped.items() if Path(n).name == Path(s).name), "")
+            out.append({"source": s, "saved": "", "origin": "", "note": why})
             continue
         origin, data = hit
         fn = s.replace("/", "_") or "file"
@@ -480,31 +755,207 @@ def collect_attachments(nid: str, sources: list[str], dest: Path, raw_dir: Path 
 
 # ---------------------------------------------------------------- DOCX
 
+PAGE_MM = (210, 297)                                          # 영 제7조제6항
+MARGIN_MM = {"top": 20, "left": 20, "right": 20, "bottom": 10}  # 규칙 별표 4 제2호(서식 용지 여백)
+BODY_PT = 11
+_SYM = re.compile(r"^(\d+\.|[가-힣]\.|\d+\)|[가-힣]\)|\(\d+\)|\([가-힣]\)|[①-⑳]|[㉮-㉻]|[-□○ㆍ])\s")
+
+
+def parse_letter(text: str) -> dict:
+    """build 가 만든 텍스트를 {head, body, sign, foot} 로 나눈다(DOCX 변환·시험용).
+
+    head: 두문 줄(행정기관명 앞은 홍보문구), body: 본문 줄(제목 아래 가는 선 ~ 발신명의 전),
+    sign: 발신명의 줄, foot: 결문 줄(굵은 선 아래 ~ 마지막 가는 선 전).
+    """
+    lines = text.split("\n")
+    try:
+        i1 = lines.index(RULE)
+        i2 = lines.index(RULE_THICK)
+    except ValueError:
+        return {"head": [], "body": lines, "sign": "", "foot": []}
+    pre = [x for x in lines[i1 + 1:i2]]
+    k = max(j for j, x in enumerate(pre) if x.strip()) if any(x.strip() for x in pre) else -1
+    foot = lines[i2 + 1:]
+    while foot and (not foot[-1].strip() or foot[-1] == RULE):
+        foot.pop()
+    return {"head": lines[:i1], "body": [x for x in pre[:k] if x.strip()] if k >= 0 else [],
+            "sign": pre[k].strip() if k >= 0 else "", "foot": foot}
+
+
+def _w(s: str) -> int:
+    """타수(한글·전각 2, 그 밖 1) — 2타 = 한글 한 글자."""
+    import unicodedata
+
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in s)
+
 
 def write_docx(text: str, path: Path) -> bool:
-    """공문 본문을 DOCX로. python-docx 가 없으면 False."""
+    """공문 텍스트를 별지 제1호서식 모양의 DOCX로. python-docx 가 없으면 False."""
+    return _write_docx(text, path)
+
+
+def _write_docx(text: str, path: Path, font: str = "맑은 고딕") -> bool:
     try:
         from docx import Document
+        from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+        from docx.oxml import OxmlElement
         from docx.oxml.ns import qn
-        from docx.shared import Pt
+        from docx.shared import Mm, Pt, RGBColor
     except ImportError:
         return False
+
+    P_AFTER = ("w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap", "w:overflowPunct",
+               "w:topLinePunct", "w:autoSpaceDE", "w:autoSpaceDN", "w:bidi", "w:adjustRightInd", "w:snapToGrid",
+               "w:spacing", "w:ind", "w:contextualSpacing", "w:mirrorIndents", "w:suppressOverlap", "w:jc",
+               "w:textDirection", "w:textAlignment", "w:textboxTightWrap", "w:outlineLvl", "w:divId",
+               "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange")
+    R_AFTER = ("w:shd", "w:fitText", "w:vertAlign", "w:rtl", "w:cs", "w:em", "w:lang", "w:eastAsianLayout",
+               "w:specVanish", "w:oMath")
+
+    def border(p, side: str, sz: int, color: str = "000000"):
+        pPr = p._p.get_or_add_pPr()
+        b = pPr.find(qn("w:pBdr"))
+        if b is None:
+            b = OxmlElement("w:pBdr")
+            pPr.insert_element_before(b, *P_AFTER)
+        e = OxmlElement(f"w:{side}")
+        for k, val in (("val", "single"), ("sz", str(sz)), ("space", "4"), ("color", color)):
+            e.set(qn(f"w:{k}"), val)
+        b.append(e)
+
     doc = Document()
+    sec = doc.sections[0]
+    sec.page_width, sec.page_height = Mm(PAGE_MM[0]), Mm(PAGE_MM[1])
+    sec.top_margin, sec.left_margin = Mm(MARGIN_MM["top"]), Mm(MARGIN_MM["left"])
+    sec.right_margin, sec.bottom_margin = Mm(MARGIN_MM["right"]), Mm(MARGIN_MM["bottom"])
+    sec.header_distance, sec.footer_distance = Mm(8), Mm(4)
+    width = Mm(PAGE_MM[0] - MARGIN_MM["left"] - MARGIN_MM["right"])
+
     st = doc.styles["Normal"]
-    st.font.name = "바탕"
-    st.font.size = Pt(11)
+    st.font.name = font
+    st.font.size = Pt(BODY_PT)
     rpr = st.element.get_or_add_rPr()
-    rpr.get_or_add_rFonts().set(qn("w:eastAsia"), "바탕")
-    for line in text.split("\n"):
-        stripped = line.lstrip(" ")
-        para = doc.add_paragraph()
-        para.paragraph_format.space_after = Pt(2)
-        if len(line) > len(stripped):
-            para.paragraph_format.left_indent = Pt(5.5 * (len(line) - len(stripped)))
-        run = para.add_run(stripped)
-        if stripped.startswith("제목"):
-            run.bold = True
-            run.font.size = Pt(13)
+    rf = rpr.get_or_add_rFonts()
+    for k in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
+        rf.set(qn(k), font)
+    lang = OxmlElement("w:lang")
+    lang.set(qn("w:val"), "ko-KR")
+    lang.set(qn("w:eastAsia"), "ko-KR")
+    rpr.append(lang)
+    pf = st.paragraph_format
+    pf.space_before, pf.space_after, pf.line_spacing = Pt(0), Pt(0), 1.3
+    unit = Pt(BODY_PT).emu / 2  # 1타
+
+    def para(txt="", *, align=None, bold=False, size=None, left=0.0, first=0.0, before=0, after=0, keep=False):
+        p = doc.add_paragraph()
+        f = p.paragraph_format
+        if align is not None:
+            p.alignment = align
+        f.space_before, f.space_after = Pt(before), Pt(after)
+        if left or first:
+            f.left_indent, f.first_line_indent = int(left), int(first)
+        if keep:
+            f.keep_with_next = True
+        if txt:
+            r = p.add_run(txt)
+            r.bold = bold or None
+            if size:
+                r.font.size = Pt(size)
+        return p
+
+    def cols(p, n: int):
+        for i in range(1, n):
+            p.paragraph_format.tab_stops.add_tab_stop(int(width * i / n), WD_TAB_ALIGNMENT.LEFT)
+
+    parts = parse_letter(text)
+    if not parts["head"]:  # 구분선이 없는 옛 형식: 줄 그대로
+        for line in text.split("\n"):
+            para(line.strip(), left=unit * (len(line) - len(line.lstrip(" "))))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        doc.save(str(path))
+        return True
+
+    # 두문: (홍보문구) 행정기관명 — 가운데·굵게, 그 아래 수신·(경유)·제목, 제목 밑 가는 선
+    head = parts["head"]
+    ri = next((i for i, x in enumerate(head) if x.startswith("수신")), len(head))
+    org_i = max((i for i, x in enumerate(head[:ri]) if x.strip()), default=-1)
+    for i, x in enumerate(head):
+        if i < org_i and x.strip():
+            para(x.strip(), align=WD_ALIGN_PARAGRAPH.CENTER, size=9)
+        elif i == org_i:
+            para(x.strip(), align=WD_ALIGN_PARAGRAPH.CENTER, bold=True, size=18, after=14)
+        elif x.strip():
+            m = re.match(r"^(수신|제목)(\s+)(.*)$", x)
+            if m:
+                lab = m.group(1) + "  "
+                p = para(after=2 if m.group(1) != "제목" else 6, left=unit * _w(lab), first=-unit * _w(lab))
+                p.add_run(lab)
+                p.add_run(m.group(3)).bold = True if m.group(1) == "제목" else None
+                if m.group(1) == "제목":
+                    border(p, "bottom", 6)
+            else:
+                para(x.strip(), after=2)
+
+    # 본문: 항목 기호에 맞춘 내어쓰기(수준마다 2타), "붙임"은 붙임 다음 첫 글자 위치에 맞춤
+    for k, line in enumerate(parts["body"]):
+        n = len(line) - len(line.lstrip(" "))
+        s = line.strip()
+        before = 6 if k == 0 else (4 if n == 0 and not s.startswith("붙임") else 0)
+        if s.startswith("붙임"):
+            rest = s[2:].lstrip()
+            mm = _SYM.match(rest)
+            lead = _w("붙임  ") + (_w(mm.group(0)) if mm else 0)
+            para("붙임  " + rest, left=unit * lead, first=-unit * lead, before=6)
+            continue
+        mm = _SYM.match(s)
+        sym = _w(mm.group(0)) if mm else 0
+        para(s, left=unit * (n + sym), first=-unit * sym, before=before)
+
+    # 결문: 발신명의(가운데·굵게, 직인생략 등은 오른쪽 상자), 굵은 회색 선, 결재·시행·주소·연락처, 끝 가는 선
+    sign = parts["sign"]
+    seal = ""
+    ms = re.match(r"^(.*?)\s+\[(.+)\]$", sign)
+    if ms:
+        sign, seal = ms.group(1), ms.group(2)
+    p = para(align=WD_ALIGN_PARAGRAPH.CENTER, before=30, after=18, keep=True)
+    r = p.add_run(sign)
+    r.bold, r.font.size = True, Pt(16)
+    if seal:
+        p.add_run("   ")
+        r2 = p.add_run(seal)
+        r2.font.size = Pt(9)
+        b = OxmlElement("w:bdr")
+        for kk, val in (("val", "single"), ("sz", "6"), ("space", "2"), ("color", "000000")):
+            b.set(qn(f"w:{kk}"), val)
+        r2._r.get_or_add_rPr().insert_element_before(b, *R_AFTER)
+    bar = para(keep=True)  # 굵은 회색 선(빈 문단의 아래 테두리 — 위 테두리는 일부 뷰어가 그리지 않는다)
+    bar.paragraph_format.line_spacing = Pt(4)
+    border(bar, "bottom", 24, "A6A6A6")
+    foot = parts["foot"]
+    for k, line in enumerate(foot):
+        cells = re.split(r"\s{4,}", line.strip())
+        p = para("\t".join(cells), after=2, before=4 if k == 0 else 0, keep=k < len(foot) - 1)
+        for run in p.runs:
+            run.font.size = Pt(BODY_PT - 1)
+        if len(cells) > 1:
+            cols(p, len(cells))
+        if k == len(foot) - 1:
+            border(p, "bottom", 6)
+
+    # 쪽 번호: 문서 중앙 하단(규칙 제18조제1호)
+    fp = sec.footer.paragraphs[0]
+    fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    fld = OxmlElement("w:fldSimple")
+    fld.set(qn("w:instr"), "PAGE")
+    rr = OxmlElement("w:r")
+    tt = OxmlElement("w:t")
+    tt.text = "1"
+    rr.append(tt)
+    fld.append(rr)
+    fp._p.append(fld)
+    for run in fp.runs:
+        run.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
+
     path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(path))
     return True
@@ -519,28 +970,71 @@ def write_letters(nid: str, v: dict, targets=("agency",), cfg: _config.Config | 
     cfg = cfg if cfg is not None else _config.load()
     if v.get("grade") not in TYPE_BY_GRADE:
         raise ValueError(f"{nid}: 등급 '{v.get('grade')}' 은 공문 대상이 아닙니다.")
+    import hashlib
+    import os
+    import shutil
+
     folder = (out_root or OUT) / nid
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    # 새 초안은 임시 폴더에 다 만든 뒤 한꺼번에 바꿔 넣는다 — 도중에 실패하면 이전 초안이 그대로 남고(감사 15),
+    # 이번에 인용하지 않은 옛 첨부 사본은 사라진다(감사 23). manifest.json 이 현재 첨부 목록과 초안 해시를 적는다.
+    tmp = folder.parent / f".{nid}.tmp-{os.getpid()}"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    try:
+        detail = load_detail(nid)
+        notice = load_notice(nid)
+        meta = {**notice, **{k: val for k, val in (v.get("meta") or {}).items() if val}}
+        local, basis = regime(meta, detail)
+        ci = contact(nid, notice, detail)
+        atts = collect_attachments(nid, cited_sources(v), tmp / "attachments")
+        for a in atts:  # 기록용 경로는 최종 위치로
+            if a.get("saved"):
+                fin = folder / "attachments" / Path(a["saved"]).name
+                a["saved"] = str(fin.relative_to(ROOT) if fin.is_relative_to(ROOT) else fin)
+        paths = {"dir": str(folder), "letters": [], "docx": [], "attachments": atts}
+        names = [_attach_name(a["source"]) for a in atts if a["saved"]]
+        font = letter_options(cfg)["letter"]["font"] or "맑은 고딕"
+        produced = []
+        for to in targets:
+            body = _compose(nid, v, to, cfg, contact_info=ci, docno=docno, local=local, today=today, attach=names)
+            (tmp / f"letter_{to}.md").write_text(body + "\n")
+            produced.append(f"letter_{to}.md")
+            paths["letters"].append(str(folder / f"letter_{to}.md"))
+            if _write_docx(body, tmp / f"letter_{to}.docx", font=font):
+                produced.append(f"letter_{to}.docx")
+                paths["docx"].append(str(folder / f"letter_{to}.docx"))
+        deadline = clean_html((detail.get("dmItemMap") or {}).get("slprRcptDdlnDt"))
+        try:
+            from . import recipients
+
+            rinfo = recipients.resolve(nid, v, cfg, contact=ci, notice=notice)
+        except Exception as e:  # noqa: BLE001 — 주소 결정 오류가 초안 생성을 막지 않게
+            rinfo = {"email": "", "why": f"주소 결정 오류: {e}", "candidates": []}
+        paths["recipient"] = rinfo
+        memo = review_memo(nid, v, local=local, basis=basis, contact_info=ci, cfg=cfg, attachments=atts,
+                           letters=[Path(p).name for p in paths["letters"] + paths["docx"]], deadline=deadline,
+                           recipient=rinfo)
+        (tmp / "review.md").write_text(memo)
+        produced.append("review.md")
+        att_tmp = tmp / "attachments"
+        manifest = {"nid": nid, "grade": v.get("grade"), "letters": [x for x in produced if x.startswith("letter_")],
+                    "attachments": sorted(p.name for p in att_tmp.iterdir() if p.is_file()) if att_tmp.is_dir() else [],
+                    "letter_sha": {x: hashlib.sha256((tmp / x).read_bytes()).hexdigest() for x in produced if x.endswith(".md")}}
+        (tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
+        produced.append("manifest.json")
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    # 바꿔 넣기
     folder.mkdir(parents=True, exist_ok=True)
-    detail = load_detail(nid)
-    notice = load_notice(nid)
-    meta = {**notice, **{k: val for k, val in (v.get("meta") or {}).items() if val}}
-    local, basis = regime(meta, detail)
-    ci = contact(nid, notice, detail)
-    atts = collect_attachments(nid, cited_sources(v), folder / "attachments")
-    n_att = sum(1 for a in atts if a["saved"]) or 1
-    paths = {"dir": str(folder), "letters": [], "docx": [], "attachments": atts}
-    for to in targets:
-        body = build(nid, v, to, cfg, contact_info=ci, docno=docno, local=local, today=today, n_attach=n_att)
-        md = folder / f"letter_{to}.md"
-        md.write_text(body + "\n")
-        paths["letters"].append(str(md))
-        dx = folder / f"letter_{to}.docx"
-        if write_docx(body, dx):
-            paths["docx"].append(str(dx))
-    deadline = clean_html((detail.get("dmItemMap") or {}).get("slprRcptDdlnDt"))
-    memo = review_memo(nid, v, local=local, basis=basis, contact_info=ci, cfg=cfg, attachments=atts,
-                       letters=[Path(p).name for p in paths["letters"] + paths["docx"]], deadline=deadline)
-    (folder / "review.md").write_text(memo)
+    for name in produced:
+        os.replace(tmp / name, folder / name)
+    if (folder / "attachments").exists():
+        shutil.rmtree(folder / "attachments")
+    if (tmp / "attachments").exists():
+        os.replace(tmp / "attachments", folder / "attachments")
+    shutil.rmtree(tmp, ignore_errors=True)
     paths["review"] = str(folder / "review.md")
     return paths
 

@@ -96,21 +96,83 @@ def run_step(name: str, fn, *args, **kw) -> Step:
     return st
 
 
-def step_collect(since_days: int | None):
+def _notice_lines() -> int:
+    p = DATA / "notices.jsonl"
     try:
-        from . import browser
-    except ImportError as e:
-        return {"_status": "미적용", "_message": f"browser 모듈을 불러오지 못함({e})"}
-    fn = getattr(browser, "collect", None)
-    if fn is None:
-        return {"_status": "미적용", "_message": "browser.collect() 없음(수집 묶음 C-1 미반영)"}
-    r = fn(since_days=since_days)
+        return sum(1 for line in p.read_text().splitlines() if line.strip()) if p.exists() else 0
+    except OSError:
+        return 0
+
+
+def step_collect(since_days: int | None, run_cfg=None, collect_fn=None, history=None):
+    """증분 수집(본 공고 → 사전규격). 상한(max_new·prespec_max)과 시간 예산(time_budget_min, 두 단계 공유)을 넘으면
+    멈추고, 밀린 기간은 다음 실행이 넓혀 이어받는다. 시간 예산은 collect(max_seconds=) 로 넘긴다."""
+    from . import config as _config
+    from . import ops
+
+    rc = run_cfg or _config.load().run
+    if collect_fn is None:
+        try:
+            from . import browser
+        except ImportError as e:
+            return {"_status": "미적용", "_message": f"browser 모듈을 불러오지 못함({e})"}
+        collect_fn = getattr(browser, "collect", None)
+        if collect_fn is None:
+            return {"_status": "미적용", "_message": "browser.collect() 없음"}
+    state = ops.load_state()
+    window = ops.collect_window(state, since_days, int(rc.max_backlog_days))
+    deadline = time.time() + float(rc.time_budget_min) * 60
+    before = _notice_lines()
+
+    import inspect
+
+    try:
+        params = inspect.signature(collect_fn).parameters
+        has_var = any(p.kind == p.VAR_KEYWORD for p in params.values())
+    except (TypeError, ValueError):
+        params, has_var = {}, True
+
+    def call(**kw):
+        args = {"since_days": window, "log": ops.budget_log(deadline), "max_seconds": max(1, int(deadline - time.time())), **kw}
+        args = {k: v for k, v in args.items() if has_var or k in params}  # 예전 collect 는 없는 인자를 빼고 부른다
+        if "stage" in kw and "stage" not in args:
+            return {"note": "collect 가 stage 를 받지 않음 — 사전규격 수집 미적용"}
+        return collect_fn(**args)
+
+    try:
+        r = call(limit=int(rc.max_new))
+    except ops.BudgetExceeded as e:
+        r = {"new": max(0, _notice_lines() - before), "failed": 0, "pending": None, "searched": None,
+             "budget_hit": True, "note": str(e)}
     if not isinstance(r, dict):
-        return {"result": str(r)}
-    msg = ", ".join(f"{k} {r[k]}" for k in ("new", "failed", "skipped", "pending") if k in r)
-    st = "부분 실패" if r.get("failed") else "성공"
+        r = {"result": str(r)}
+    r["budget_hit"] = bool(r.get("budget_hit"))
+    pre = {}
+    if not r["budget_hit"] and int(rc.prespec_max) > 0 and time.time() < deadline:
+        try:
+            pre = call(limit=int(rc.prespec_max), stage="prespec") or {}
+        except ops.BudgetExceeded as e:
+            pre = {"budget_hit": True, "note": str(e)}
+        except Exception as e:  # noqa: BLE001 — 사전규격 실패가 본 공고 수집 결과를 버리지 않게
+            pre = {"error": f"{type(e).__name__}: {e}"}
+    complete = not r["budget_hit"] and not r.get("pending") and not pre.get("budget_hit") and not pre.get("pending")
+    ops.save_state(ops.update_backlog(state, window_days=window, complete=complete))
     keep = {k: r[k] for k in ("new", "failed", "skipped", "skipped_cancel", "pending", "searched", "candidates",
-                              "attach_state", "failed_ids", "period", "elapsed_sec") if k in r}
+                              "attach_state", "kinds", "failed_ids", "period", "elapsed_sec", "budget_hit", "note") if k in r}
+    keep["window_days"] = window
+    keep["prespec"] = {k: pre[k] for k in ("new", "failed", "pending", "searched", "budget_hit", "note", "error") if k in pre}
+    keep["alerts"] = ops.assess_collect(r, history or [], status="성공", fail_rate=float(rc.alert_fail_rate))
+    if pre.get("error"):
+        keep["alerts"].append(f"사전규격 수집 실패: {pre['error'][:120]}")
+    msg = ", ".join(f"{k} {r[k]}" for k in ("new", "failed", "skipped", "pending") if r.get(k) is not None)
+    msg += f" (검색 {window}일" + (", 밀린 기간 이어받기" if since_days and window and window > since_days else "") + ")"
+    if pre:
+        msg += f" / 사전규격 새 {pre.get('new', 0)}건" + (f", 남은 {pre['pending']}" if pre.get("pending") else "")
+    if r["budget_hit"] or pre.get("budget_hit"):
+        msg += " — 시간 예산 도달, 다음 실행이 이어받음"
+    elif r.get("pending"):
+        msg += f" — 상한 {rc.max_new}건 도달, 남은 {r['pending']}건은 다음 실행이 이어받음"
+    st = "부분 실패" if r.get("failed") or keep["alerts"] else "성공"
     return {"_status": st, "_message": msg, **keep}
 
 
@@ -129,19 +191,33 @@ def step_scan():
     return {"_message": f"공고 {len(f)}건, 판단 불가 {und}건", "notices": len(f), "by_grade": by, "attach": att, "undecidable": und}
 
 
-def step_llm():
+def step_llm(limit: int = 40, cached_only: bool = False):
+    """LLM 2차 판정: 하루 limit 건, 추천 가능성 높은 순, 캐시 재사용, 건당 실패는 건너뜀."""
     from . import cli
 
-    r = cli.apply_llm()
+    r = cli.apply_llm(limit=limit, cached_only=cached_only)
     st = r.pop("status")
-    return {"_status": st, "_message": r.pop("reason", "") or f"판정 {r.get('judged')}건, 실패 {r.get('failed')}건", **r}
+    if st != "적용":
+        return {"_status": st, "_message": r.pop("reason", ""), **r}
+    msg = (f"판정 {r.get('judged', 0)}건(캐시 {r.get('cached', 0)}, 새 호출 {r.get('called', 0)}), 실패 {r.get('failed', 0)}건"
+           + (f", 상한({limit}) 때문에 미룬 {r['skipped_cap']}건" if r.get("skipped_cap") else "")
+           + (f", 캐시 없어 건너뜀 {r['skipped_uncached']}건(--llm-cached-only)" if r.get("skipped_uncached") else ""))
+    return {"_status": "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
 
 
 def select_candidates(findings: dict) -> tuple[list[str], list[dict]]:
     """(등록할 공고, 등록하지 않은 후보와 사유)."""
     reg, skipped = [], []
+    from . import prespec
+
     for nid, v in sorted(findings.items()):
         g = v.get("grade", "-")
+        if prespec.is_prespec(v.get("meta")) or v.get("stage") == prespec.STAGE:
+            if g in prespec.GRADES:
+                reg.append(nid)  # 사전규격 의견 사건
+            elif g not in ("-", "B", "C"):
+                skipped.append({"nid": nid, "grade": g, "reason": "사전규격 단계 — A·T·S 만 의견 사건으로 등록"})
+            continue
         if g in G.AUTO_CASE:
             reg.append(nid)
         elif g in G.CASE_IF_PUBLIC:
@@ -180,28 +256,162 @@ def step_send(store: C.Store, cfg=None, transport_factory=None):
     cfg = cfg if cfg is not None else _config.load()
     kw = {"transport_factory": transport_factory} if transport_factory else {}
     r = send.auto_policy(store, cfg, C._findings(), **kw)
-    msg = (f"발송 {len(r['sent'])}건, 보류 {len(r['held'])}건, 수동 송부 필요 {len(r['manual'])}건, 실패 {len(r['failed'])}건"
-           if r["enabled"] else f"자동 발송 꺼짐 — 점검만(보류 {len(r['held'])}건, 수동 송부 필요 {len(r['manual'])}건)")
+    if not r["enabled"]:
+        msg = f"자동 발송 꺼짐 — 점검만(보류 {len(r['held'])}건, 수동 송부 필요 {len(r['manual'])}건)"
+    elif r.get("redirect"):
+        msg = f"시험 전환 — 시험 주소로 {len(r['redirected'])}건, 보류 {len(r['held'])}건, 실패 {len(r['failed'])}건(상태 변화 없음)"
+    else:
+        msg = f"발송 {len(r['sent'])}건, 보류 {len(r['held'])}건, 수동 송부 필요 {len(r['manual'])}건, 실패 {len(r['failed'])}건"
     st = "부분 실패" if r["failed"] else ("성공" if r["enabled"] else "꺼짐")
     return {"_status": st, "_message": msg, **r}
 
 
+def digest_text(day: str, store: C.Store, steps: list, ops_info: dict, findings: dict) -> tuple[str, str]:
+    """(제목, 본문). 신규 후보마다 등급·신뢰도·기관·마감·핵심 인용 1개·보류 사유, 수집 이상, 사전규격 의견 마감."""
+    from . import letter
+
+    sd = {s.name: s for s in steps}
+    reg = sd.get("등록")
+    new = [r["nid"] for r in (reg.data.get("new") or [])] if reg else []
+    snd = (sd.get("발송").data if sd.get("발송") else {}) or {}
+    items = {x["nid"]: x for k in ("sent", "redirected", "held", "manual", "failed") for x in (snd.get(k) or [])}
+    redirected = {x["nid"] for x in snd.get("redirected") or []}
+    pend = len(store.list("검토대기"))
+    cards = ops_info.get("cards") or []
+    today_ = [c for c in cards if c["level"] == "추천"]
+    subject = f"[나라장터 점검] {day} 후보 {len(new)}건 · 검토대기 {pend}건 · 오늘 볼 것 {len(today_)}건"
+    L = [f"나라장터 공고 점검 {day}", ""]
+    al = ops_info.get("collect_alerts") or []
+    L.append("수집 이상: " + (" / ".join(al) if al else "없음"))
+    L += ["", f"오늘 볼 것 {len(today_)}건(추천: 규칙 후보 + 공공 확인 + LLM 위반 가능성 높음 + 마감 전)"]
+    for i, c in enumerate(today_, 1):
+        L += [f"  {i}. [{c['grade']}] {c['title']} — {c['agency']} · {c['time_left']}", f"     {' / '.join(c['ok'])}"]
+        if c["quote"]:
+            L.append(f"     인용: [{c['quote']['source']}] “{c['quote']['text'][:140]}”")
+        L.append(f"     승인: {c['cmd']}")
+    rv = [c for c in cards if c["level"] == "검토"]
+    if rv:
+        L += ["", f"검토 {len(rv)}건(조건 일부 빠짐)"] + [f"  - [{c['grade']}] {c['nid']} {c['title'][:36]} — {' / '.join(c['missing'])}" for c in rv[:15]]
+    up = ops_info.get("prespec_upcoming") or []
+    if up:
+        L += ["", "사전규격 의견 — 수동 등록 필요(마감 임박순)"]
+        L += [f"  - {x['nid']} {x['title']} / {x['agency']} — 마감 {x['deadline'] or '미상'}" for x in up[:10]]
+    L += ["", f"신규 후보 {len(new)}건"]
+    for i, nid in enumerate(new, 1):
+        c = store.get(nid) or {}
+        v = findings.get(nid) or {}
+        q = (letter._quotes(v) or [{}])[0] if v.get("hits") else {}
+        it = items.get(nid) or {}
+        L += ["", f"{i}. [{c.get('grade')}] {nid} {c.get('title') or ''}" + (f" ({c['kind']})" if c.get("kind") not in (None, "공문") else ""),
+              f"   기관: {c.get('agency') or '-'} / 입찰 마감: {c.get('deadline') or '-'} / 신뢰도: {v.get('confidence', '-')} {float(v.get('confidence_score') or 0):.2f}"]
+        if q:
+            L.append(f"   인용: [{q.get('source')}] {letter.hit_tag(q)} \"…{(q.get('snippet') or '')[:160]}…\"")
+        if v.get("counter_signals"):
+            L.append("   반대 신호: " + " / ".join(map(str, v["counter_signals"]))[:200])
+        real = it.get("real_holds")
+        L.append("   실제 자동 발송: " + ("조건 충족" if real == [] else "보류 — " + " / ".join(real or ["점검 안 됨"]))[:400])
+        L.append("   시험 공문: " + ("이 메일과 별도로 시험 주소로 보냄" if nid in redirected else "보내지 않음 — " + " / ".join(it.get("reasons") or ["-"]))[:300])
+    older = [x for x in (snd.get("redirected") or []) if x["nid"] not in new]
+    if older:
+        L += ["", f"오늘 시험 주소로 보낸 공문(신규 외) {len(older)}건"]
+        for x in older:
+            c = store.get(x["nid"]) or {}
+            L.append(f"  - [{c.get('grade')}] {x['nid']} {(c.get('title') or '')[:40]} — 실제 발송: "
+                     + ("조건 충족" if x.get("real_holds") == [] else "보류 " + " / ".join(x.get("real_holds") or [])[:160]))
+    L += ["", f"검토대기 {pend}건 — python -m g2b review", "일일 요약 파일: data/daily/" + day + ".md"]
+    return subject, "\n".join(L) + "\n"
+
+
+def step_digest(store: C.Store, day: str, steps: list, ops_info: dict, cfg=None, transport_factory=None):
+    """발송이 켜져 있고 시험 수신 전환 주소가 있으면 일일 요약 메일을 보낸다(G2B_DIGEST_TO, 없으면 전환 주소)."""
+    from . import config as _config
+    from . import send
+
+    cfg = cfg if cfg is not None else _config.load()
+    if cfg.send.enabled is not True or not cfg.send.redirect_to:
+        return {"_status": "건너뜀", "_message": "발송 꺼짐 또는 시험 수신 전환 주소 없음"}
+    subject, body = digest_text(day, store, steps, ops_info, C._findings())
+    transport = (transport_factory or send.make_transport)(cfg)
+    r = send.send_digest(store, cfg, transport, subject, body, day)
+    st = {"sent": "성공", "already": "성공", "off": "건너뜀"}.get(r["result"], "실패")
+    return {"_status": st, "_message": f"{r['detail']} — {subject}", "subject": subject, "result": r["result"]}
+
+
 def step_verify(store: C.Store, limit: int = 20):
-    active = store.list(C.ACTIVE)
+    from . import prespec
+
+    pre = prespec.verify(store)  # 사전규격 의견 ↔ 본 공고(로컬 데이터만)
+    active = [c for c in store.list(C.ACTIVE) if c.get("kind") != prespec.KIND]
     if not active:
-        return {"_message": "확인할 사건 없음", "results": []}
-    res = C.verify(store, limit=limit)
+        return {"_message": f"확인할 사건 없음(사전규격 의견 {len(pre)}건 점검)", "results": [], "prespec": pre}
+    res = C.verify(store, [c["nid"] for c in active], limit=limit)
     bad = [r for r in res if r.get("error")]
-    return {"_status": "부분 실패" if bad else "성공", "_message": f"{len(res)}건 확인, 오류 {len(bad)}건", "results": res}
+    return {"_status": "부분 실패" if bad else "성공", "_message": f"{len(res)}건 확인, 오류 {len(bad)}건", "results": res,
+            "prespec": pre}
 
 
 # ---------------------------------------------------------------- 요약
 
 
-def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args) -> str:
+def stale_pending(store: C.Store, findings: dict) -> list[dict]:
+    """검토대기인데 지금 탐지 결과로는 후보가 아닌 사건(규칙이 바뀌었거나 공고가 바뀜) — 사람이 기각할지 판단."""
+    reg, _ = select_candidates(findings)
+    reg = set(reg)
+    out = []
+    for c in store.list("검토대기"):
+        v = findings.get(c["nid"])
+        if c["nid"] not in reg:
+            out.append({"nid": c["nid"], "was": c["grade"], "now": (v or {}).get("grade", "없음"),
+                        "why": (v or {}).get("m_excluded") or (v or {}).get("undecidable") or ""})
+    return out
+
+
+def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args, ops_info: dict | None = None) -> str:
+    ops_info = ops_info or {}
     L = [f"# 일일 요약 {day}", "", f"- 실행: {started} ~ {datetime.now():%H:%M:%S}",
-         f"- 옵션: since={args.since or '-'} collect={'아니오' if args.no_collect else '예'} llm={'아니오' if args.no_llm else '선택'} verify={'아니오' if args.no_verify else '예'}",
-         "", "## 단계", "", "| 단계 | 결과 | 내용 | 초 |", "|---|---|---|---|"]
+         f"- 옵션: since={args.since or '-'} collect={'아니오' if args.no_collect else '예'} llm={'아니오' if args.no_llm else '선택'} verify={'아니오' if args.no_verify else '예'}"]
+    alerts = ops_info.get("collect_alerts") or []
+    if alerts:
+        L += ["", "## ⚠ 수집 이상", ""] + [f"- {a}" for a in alerts] + \
+             ["", "화면 구조·요청 형식이 바뀌면 조용히 0건이 될 수 있다. `data/logs/run-*.log` 와 `python -m g2b doctor` 를 확인한다."]
+    cards = ops_info.get("cards") or []
+    today = [c for c in cards if c["level"] == "추천"]
+    review_ = [c for c in cards if c["level"] == "검토"]
+    refer = [c for c in cards if c["level"] == "참고"]
+    L += ["", f"## 오늘 볼 것 {len(today)}건", ""]
+    if not today:
+        L.append("- 추천 건 없음(검토 목록은 아래)")
+    for i, c in enumerate(today, 1):
+        L += [f"### {i}. [{c['grade']}] {c['title']}" + (f" ({c['kind']})" if c["kind"] != "공문" else ""),
+              f"- {c['nid']} · {c['agency']} · {c['deadline_kind']} {c['deadline'] or '미상'}({c['time_left']})",
+              f"- 추천 사유: {' / '.join(c['ok'])}"]
+        if c["quote"]:
+            L.append(f"- 인용: [{c['quote']['source']}] ({c['quote']['tag']}) “{c['quote']['text']}”")
+        if c["llm"]:
+            L.append(f"- LLM: {c['llm']}")
+        if c["counter"]:
+            L.append(f"- 반대 신호: {' / '.join(map(str, c['counter']))[:200]}")
+        L += [f"- 초안: `{c['draft']}`", f"- 승인: `{c['cmd']}`", ""]
+    if review_:
+        L += ["", f"## 검토 {len(review_)}건(조건 일부 빠짐)", ""]
+        L += [f"- [{c['grade']}] {c['nid']} {c['title'][:40]} / {c['agency'][:20]} — {c['time_left']} — {' / '.join(c['missing'])}"
+              for c in review_]
+    if refer:
+        passed = [c for c in refer if c["hours"] is not None and c["hours"] < 0]
+        L += ["", f"## 참고 {len(refer)}건(마감 지남 {len(passed)}건 포함 — 접어 둠)", "", "<details><summary>펼치기</summary>", ""]
+        L += [f"- [{c['grade']}] {c['nid']} {c['title'][:40]} — {' / '.join(c['why'])[:120]}" for c in refer]
+        L += ["", "</details>"]
+    up = ops_info.get("prespec_upcoming") or []
+    if up:
+        L += ["", "## 사전규격 의견 — 수동 등록 필요(마감 임박순)", ""]
+        L += [f"- {x['nid']} {x['title']} / {x['agency']} — 마감 {x['deadline'] or '미상'}"
+              + (f" (D-{x['days']})" if x["days"] is not None and x["days"] >= 0 else " (마감 지남)" if x["days"] is not None else "")
+              + f" [{x['status']}] → data/letters/{x['nid']}/opinion.txt" for x in up]
+    if ops_info.get("consecutive_failures", 0) >= 2:
+        L += ["", f"**연속 {ops_info['consecutive_failures']}회 실패·이상** — 자동 실행 결과를 믿기 전에 원인을 확인해야 한다."]
+    if ops_info.get("llm_alert"):
+        L += ["", f"**{ops_info['llm_alert']}** — 그동안 새 후보는 '검토'(LLM 판정 없음)로만 올라온다."]
+    L += ["", "## 단계", "", "| 단계 | 결과 | 내용 | 초 |", "|---|---|---|---|"]
     for s in steps:
         L.append(f"| {s.name} | {s.status} | {s.message.replace('|', '/')[:200]} | {s.seconds:.0f} |")
     fails = [s for s in steps if s.status in ("실패", "부분 실패")]
@@ -228,12 +438,16 @@ def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args) 
             L.append("실패: " + ", ".join(col.data["failed_ids"][:20]))
     reg = sd.get("등록")
     if reg and reg.status != "실패":
+        from .review import confidence_lines
+
         L += ["", "## 신규 검토대기", ""]
+        fnd = C._findings()
         for r in reg.data.get("new", []):
             c = store.get(r["nid"])
             d = r.get("letter_dir") or ""
             d = str(Path(d).relative_to(ROOT)) if d and Path(d).is_relative_to(ROOT) else (d or "초안 없음")
             L.append(f"- [{c['grade']}] {r['nid']} {c['title']} / {c['agency']} → {d} {r.get('note') or ''}")
+            L += confidence_lines(fnd.get(r["nid"]) or {}, indent="  - ")
         if not reg.data.get("new"):
             L.append("- 없음")
         if reg.data.get("skipped"):
@@ -241,8 +455,12 @@ def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args) 
             L += [f"- [{x['grade']}] {x['nid']}: {x['reason']}" for x in reg.data["skipped"]]
     snd = sd.get("발송")
     if snd and snd.status not in ("실패", "건너뜀"):
-        L += ["", "## 발송", "", "자동 발송: " + ("켜짐" if snd.data.get("enabled") else "꺼짐(send.enabled=false) — 아래는 켜면 어떻게 될지 점검한 결과")]
-        for key, title in (("sent", "발송됨"), ("manual", "수동 송부 필요"), ("held", "보류"), ("failed", "실패")):
+        mode = ("꺼짐(send.enabled=false) — 아래는 켜면 어떻게 될지 점검한 결과" if not snd.data.get("enabled")
+                else "시험 수신 전환(G2B_SEND_REDIRECT_TO) — 원래 수신자에게는 보내지 않음, 사건 상태 그대로" if snd.data.get("redirect")
+                else "켜짐(실제 수신자)")
+        L += ["", "## 발송", "", "자동 발송: " + mode]
+        for key, title in (("sent", "발송됨"), ("redirected", "시험 주소로 보냄"), ("manual", "수동 송부 필요"),
+                           ("held", "보류"), ("failed", "실패")):
             items = snd.data.get(key) or []
             if items:
                 L += ["", f"### {title} {len(items)}건", ""]
@@ -257,7 +475,13 @@ def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args) 
     L += ["", "## 사건 현황", "", " / ".join(f"{k} {v}" for k, v in cnt.items()) or "사건 없음"]
     pend = store.list("검토대기")
     if pend:
-        L += ["", f"검토대기 {len(pend)}건 — `python -m g2b review` 로 검토하세요. (이 도구는 송부하지 않습니다.)"]
+        L += ["", f"검토대기 {len(pend)}건 — `python -m g2b review` 로 검토하세요."]
+    stale = ops_info.get("stale") or []
+    if stale:
+        L += ["", f"### 검토대기 중 지금은 후보가 아닌 사건 {len(stale)}건(기각 검토)", ""]
+        L += [f"- {x['nid']}: 등록 당시 {x['was']} → 현재 {x['now']} {x['why'][:120]}" for x in stale]
+    if ops_info.get("pruned_logs"):
+        L += ["", f"오래된 실행 로그 {len(ops_info['pruned_logs'])}개 정리(보존 {ops_info.get('log_keep_days')}일)."]
     missing = [s.name for s in steps if s.status == "미적용"]
     if missing:
         L += ["", "미적용 단계: " + ", ".join(f"{s.name}({s.message})" for s in steps if s.status == "미적용")]
@@ -269,11 +493,20 @@ def run(args) -> dict:
     started = datetime.now().strftime("%H:%M:%S")
     steps: list[Step] = []
     with run_lock(Path(args.lock) if getattr(args, "lock", None) else LOCK):
+        from . import config as _config
+        from . import ops
+
+        full_cfg = _config.load(getattr(args, "config", None))
+        run_cfg = full_cfg.run
+        if getattr(args, "config", None) and getattr(args, "send_cfg", None) is None:
+            args.send_cfg = full_cfg
+        hist = ops.load_history(Path(args.history)) if getattr(args, "history", None) else ops.load_history()
         if args.no_collect:
             steps.append(Step("수집"))
             steps[-1].message = "--no-collect"
         else:
-            steps.append(run_step("수집", step_collect, parse_since(args.since)))
+            steps.append(run_step("수집", step_collect, parse_since(args.since), run_cfg,
+                                  getattr(args, "collect_fn", None), [h.get("collect") or {} for h in hist]))
         if args.no_scan:
             steps.append(Step("탐지"))
             steps[-1].message = "--no-scan"
@@ -283,7 +516,7 @@ def run(args) -> dict:
             steps.append(Step("LLM 판정"))
             steps[-1].message = "--no-llm"
         else:
-            steps.append(run_step("LLM 판정", step_llm))
+            steps.append(run_step("LLM 판정", step_llm, int(run_cfg.llm_max), bool(getattr(args, "llm_cached_only", False))))
         store = C.open_store(args.db) if getattr(args, "db", None) else C.open_store()
         try:
             steps.append(run_step("등록", step_register, store))
@@ -300,9 +533,53 @@ def run(args) -> dict:
                 steps.append(run_step("수정 확인", step_verify, store))
             out_dir = Path(args.out) if getattr(args, "out", None) else DAILY
             out_dir.mkdir(parents=True, exist_ok=True)
-            md = summary_md(day, started, steps, store, args)
+            col = steps[0]
+            alerts = list(col.data.get("alerts") or []) if col.status not in ("건너뜀", "미적용") else []
+            if col.status == "실패":
+                alerts = ops.assess_collect(None, [], status="실패")
+            failed_now = [s.name for s in steps if s.status in ("실패", "부분 실패")]
+            consec = ops.consecutive_failures(hist + [{"failed": failed_now, "collect_alerts": alerts}])
+            llm_step = next((x for x in steps if x.name == "LLM 판정"), None)
+            llm_now = {k: (llm_step.data or {}).get(k) for k in ("judged", "failed")} if llm_step else {}
+            llm_streak = ops.llm_failure_streak(hist + [{"llm": llm_now}])
+            llm_alert = (f"LLM 판정 연속 실패 {llm_streak}회 — Claude 로그인 만료·API 키·네트워크 확인(doctor)"
+                         if llm_streak >= 2 else "")
+            pruned = []
+            if not getattr(args, "out", None):  # 시험(임시 출력)에서는 실제 로그를 건드리지 않는다
+                try:
+                    pruned = ops.prune_logs(int(run_cfg.log_keep_days))
+                except OSError:
+                    pruned = []
+            from . import prespec
+
+            from . import priority
+
+            ranked = priority.rank(store, C._findings())
+            priority.save(store, ranked)
+            send_cfg = getattr(args, "send_cfg", None) or full_cfg
+            ops_info = {"collect_alerts": alerts, "consecutive_failures": consec, "pruned_logs": pruned,
+                        "cards": [priority.card(r, send_cfg) for r in ranked], "llm_alert": llm_alert, "llm_now": llm_now,
+                        "prespec_upcoming": prespec.upcoming(store),
+                        "log_keep_days": run_cfg.log_keep_days, "stale": stale_pending(store, C._findings())}
+            if getattr(args, "no_send", False):
+                steps.append(Step("요약 메일"))
+                steps[-1].message = "--no-send"
+            else:
+                steps.append(run_step("요약 메일", step_digest, store, day, steps, ops_info, getattr(args, "send_cfg", None),
+                                      getattr(args, "transport_factory", None)))
+            md = summary_md(day, started, steps, store, args, ops_info)
             path = out_dir / f"{day}.md"
             path.write_text(md)
+            try:
+                from . import report_html
+
+                scan = next((x for x in steps if x.name == "탐지"), None)
+                stats = (scan.data.get("by_grade") if scan and scan.data else None) or {}
+                (out_dir / f"{day}.html").write_text(report_html.render(
+                    day, ops_info.get("cards") or [], steps=steps, alerts=ops_info.get("collect_alerts"),
+                    stats=stats, upcoming=ops_info.get("prespec_upcoming"), consecutive=ops_info.get("consecutive_failures", 0)))
+            except Exception as e:  # noqa: BLE001 — HTML 실패가 실행을 막지 않게
+                print(f"경고: HTML 보고 생성 실패 {type(e).__name__}: {e}")
             pending = len(store.list("검토대기"))
         finally:
             store.close()
@@ -311,8 +588,18 @@ def run(args) -> dict:
     sd_ = snd.data if snd else {}
     last = {"day": day, "finished": datetime.now().isoformat(timespec="seconds"), "summary": str(path),
             "pending": pending, "failed": failed, "send_enabled": bool(sd_.get("enabled")),
+            "send_redirect": bool(sd_.get("redirect")), "redirected": len(sd_.get("redirected") or []),
             "sent": len(sd_.get("sent") or []), "manual": len(sd_.get("manual") or []),
+            "collect_alerts": ops_info["collect_alerts"], "consecutive_failures": ops_info["consecutive_failures"],
+            "report_html": str(out_dir / f"{day}.html"), "open_report": bool(run_cfg.open_report),
+            "llm_alert": ops_info.get("llm_alert") or "",
+            "today_count": sum(1 for c in ops_info.get("cards") or [] if c["level"] == "추천"),
             "steps": [s.as_dict() for s in steps]}
+    hist_entry = {"day": day, "finished": last["finished"], "failed": failed, "collect_alerts": ops_info["collect_alerts"],
+                  "collect": ops.collect_summary(steps[0].data if steps[0].status not in ("건너뜀", "미적용") else None),
+                  "pending": pending, "llm": ops_info.get("llm_now") or {}}
+    ops.append_history(hist_entry, Path(args.history) if getattr(args, "history", None) else
+                       (out_dir / "run_history.jsonl" if getattr(args, "out", None) else ops.HISTORY))
     for s in last["steps"]:
         s["data"].pop("traceback", None)
     (out_dir / "last_run.json").write_text(json.dumps(last, ensure_ascii=False, indent=1, default=str))
@@ -324,12 +611,15 @@ def add_args(ap: argparse.ArgumentParser):
     ap.add_argument("--since", default="1d", help="증분 수집 기간(예: 1d, 3d)")
     ap.add_argument("--no-collect", action="store_true", help="수집 단계를 건너뜀(시험·개발용)")
     ap.add_argument("--no-scan", action="store_true", help="탐지를 다시 돌리지 않고 기존 findings 사용")
-    ap.add_argument("--no-llm", action="store_true")
+    ap.add_argument("--no-llm", action="store_true", help="LLM 판정 단계를 건너뜀")
+    ap.add_argument("--llm-cached-only", action="store_true", help="LLM 은 캐시에 있는 판정만 씀(새 호출 없음 — 시험·개발용)")
     ap.add_argument("--no-send", action="store_true", help="발송 단계를 건너뜀")
     ap.add_argument("--no-verify", action="store_true", help="나라장터 재확인을 건너뜀")
     ap.add_argument("--out", help=argparse.SUPPRESS)
     ap.add_argument("--db", help=argparse.SUPPRESS)
     ap.add_argument("--lock", help=argparse.SUPPRESS)
+    ap.add_argument("--history", help=argparse.SUPPRESS)
+    ap.add_argument("--config", help="config.toml 경로(기본: 저장소 루트)")
 
 
 def main(argv=None):

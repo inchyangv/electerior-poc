@@ -130,3 +130,82 @@ def test_unexpected_exception_in_handler_is_isolated(monkeypatch):
 def test_sniff_images():
     assert extract.sniff(b"\xff\xd8\xff\xe0rest", "x.bin") == "jpg"
     assert extract.sniff(b"II*\x00rest", "0001.tif") == "tif"
+
+
+# ---------------------------------------------------------------- 감사 14·17: 부분 추출 표시와 해제 예산
+
+
+def _zip(members: dict) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, d in members.items():
+            z.writestr(n, d)
+    return buf.getvalue()
+
+
+def test_oversized_zip_member_is_reported_not_silently_dropped(monkeypatch):
+    monkeypatch.setattr(extract, "MAX_ZIP_MEMBER", 1024)
+    r = extract.extract_bytes(_zip({"규격서.txt": "삼성 모니터", "큰문서.txt": "가" * 4096}), "첨부.zip")
+    names = {c.name: c for c in r.children}
+    assert "큰문서.txt" in names and names["큰문서.txt"].error and "크기" in names["큰문서.txt"].error
+    assert r.partial and r.incomplete()
+
+
+def test_total_unzip_budget_and_member_count(monkeypatch):
+    monkeypatch.setattr(extract, "MAX_TOTAL_UNZIP", 3000)
+    r = extract.extract_bytes(_zip({f"{i}.txt": "나" * 600 for i in range(5)}), "첨부.zip")  # 600자*3바이트=1800/개
+    errs = [c for c in r.children if c.error]
+    assert errs and all("예산" in c.error for c in errs) and r.partial
+    monkeypatch.setattr(extract, "MAX_TOTAL_UNZIP", 10 ** 9)
+    monkeypatch.setattr(extract, "MAX_MEMBERS", 3)
+    r = extract.extract_bytes(_zip({f"{i}.txt": "x" for i in range(6)}), "첨부.zip")
+    assert sum(1 for c in r.children if not c.error) == 3 and r.partial
+
+
+def test_nested_zip_depth_limit_is_reported():
+    inner = _zip({"a.txt": "안쪽"})
+    for _ in range(4):
+        inner = _zip({"in.zip": inner})
+    r = extract.extract_bytes(inner, "바깥.zip")
+    assert r.incomplete() and any("중첩" in n.error for n in r.flat())
+
+
+def test_office_internal_xml_is_size_limited(monkeypatch):
+    monkeypatch.setattr(extract, "MAX_ZIP_MEMBER", 1024)
+    xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'
+           + "가" * 4000 + "</w:t></w:r></w:p></w:body></w:document>")
+    r = extract.extract_bytes(_zip({"word/document.xml": xml}), "규격서.docx")
+    assert r.kind == "docx" and r.error and "크기" in r.error
+
+
+def test_hwp_inflate_is_size_limited(monkeypatch):
+    monkeypatch.setattr(extract, "MAX_ZIP_MEMBER", 16)
+    r = extract.extract_file(FX / "sample-5017.hwp")
+    assert r.error and "크기" in r.error
+
+
+def test_ocr_page_limit_marks_partial(fake_ocr, monkeypatch):
+    import shutil
+    if not shutil.which("pdftoppm"):
+        pytest.skip("pdftoppm 없음")
+    Image = pytest.importorskip("PIL.Image")
+    pages = [Image.new("L", (100, 100), 255) for _ in range(4)]
+    buf = io.BytesIO()
+    pages[0].save(buf, "PDF", save_all=True, append_images=pages[1:])
+    monkeypatch.setenv("G2B_OCR_MAX_PAGES", "2")
+    r = extract.extract_bytes(buf.getvalue(), "내역서.pdf")
+    assert r.partial and "2/4" in r.note
+
+
+def test_mixed_pdf_ocrs_pages_without_text(fake_ocr, monkeypatch):
+    import shutil
+    if not (shutil.which("pdftoppm") and shutil.which("pdftotext")):
+        pytest.skip("poppler 없음")
+    # 1쪽은 텍스트 레이어, 2쪽은 그림만
+    monkeypatch.setattr(extract, "_pdftotext_pages", lambda data: ["첫 쪽 본문 삼성전자 LS27A600", ""])
+    monkeypatch.setattr(extract.ocr, "pdf_pages_text", lambda data, pages: ({p: "OCR 본문" for p in pages}, "OCR(가짜)"))
+    r = extract.extract_bytes(b"%PDF-1.4 fake", "규격서.pdf")
+    assert "첫 쪽 본문" in r.text and "OCR 본문" in r.text and "OCR" in r.note
+    monkeypatch.setattr(extract.ocr, "status", lambda: (False, "kor 없음"))
+    r = extract.extract_bytes(b"%PDF-1.4 fake2", "규격서.pdf")
+    assert "첫 쪽 본문" in r.text and r.partial and "1쪽" in r.note

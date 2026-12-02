@@ -21,7 +21,8 @@ def test_hwp_distribution_document_is_decrypted():
 
 def test_hwp_password_reports_error():
     r = extract.extract_file(FX / "password-12345.hwp")
-    assert r.error and not r.text
+    # 아무 오류(예: olefile 미설치)가 아니라 '암호'로 인한 실패여야 한다(감사 28)
+    assert r.kind == "hwp" and "암호" in r.error and not r.text
 
 
 def test_hwpx():
@@ -63,10 +64,13 @@ def test_no_false_positive():
     f = g("제조물품으로 제한. GHP HP 30 x 4, 압축기 20HP(ZR310KCE)")
     assert f.grade == "P" and f.brands == [] and [h.matched for h in f.model_hits] == ["ZR310KCE"]
     assert g("직접생산확인증명서. [Dell] P2426H 1EA. 본 규격서의 동등규격 이상으로 납품해야 함.").grade == "B"
-    assert g("직접생산확인증명서 제출. HP ProDesk 400 G9 20대").grade in ("A", "C")
+    # HP 는 제품군 이름이 뒤따를 때만 브랜드. 모델 번호(2자리 이상 숫자)가 없어 C(브랜드 언급)다(감사 28: 넓은 허용 제거)
+    f = g("직접생산확인증명서 제출. HP ProDesk 400 G9 20대")
+    assert f.grade == "C" and f.brands == ["HP"]
     assert g("직접생산확인증명서 필요. 설치 장소: N24 LG이노베이션홀 1106호").grade == "-"  # 건물명
     assert g("직접생산확인증명서 필수. 삼성전자 등 대기업 계열사는 참여 제한. 삼성동 100, KS C 8305").grade == "-"
-    assert g("직접생산확인: 해당없음. 삼성전자 QN85QN90 TV 1대").grade == "-"
+    # 직접생산 "해당없음" 이면 A 가 아니다. 다만 완제품 하나를 상표+모델로만 적었으므로 S(단일 지정) 후보
+    assert g("직접생산확인: 해당없음. 삼성전자 QN85QN90 TV 1대").grade == "S"
     assert g("직접생산확인증명서. 삼성전자 LS22D402 모니터", title="우수조달물품(2022208) 제3자단가계약").grade == "-"
 
 

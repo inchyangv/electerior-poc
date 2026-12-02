@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import contextvars
 import io
 import re
 import struct
@@ -18,6 +19,8 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
+
+from . import ocr
 
 # ---------------------------------------------------------------- 결과 타입
 
@@ -31,11 +34,16 @@ class ExtractResult:
     children: list["ExtractResult"] = field(default_factory=list)
     skipped: bool = False  # 대상 아님(도면 등) — 실패로 세지 않는다
     note: str = ""  # 건너뛴 사유, OCR 여부 등
+    partial: bool = False  # 일부만 읽음(OCR 쪽수 상한, 크기·예산 초과로 건너뛴 ZIP 멤버, OCR 못 한 쪽) — note 에 사유
 
     def all_text(self) -> str:
         parts = [self.text] if self.text else []
         parts += [c.all_text() for c in self.children]
         return "\n".join(p for p in parts if p)
+
+    def incomplete(self) -> bool:
+        """이 파일(하위 포함)에 읽지 못한 부분이 있는가 — 탐지·발송 쪽이 '불완전'으로 다루라는 신호."""
+        return any(n.partial or n.error for n in self.flat())
 
     def flat(self):
         yield self
@@ -186,7 +194,12 @@ def _decrypt_viewtext(stream: bytes) -> bytes:
 
 def _inflate(buf: bytes) -> bytes:
     d = zlib.decompressobj(-15)
-    return d.decompress(buf) + d.flush()
+    out = d.decompress(buf, MAX_ZIP_MEMBER + 1)
+    if len(out) > MAX_ZIP_MEMBER or d.unconsumed_tail:
+        raise ValueError(f"HWP 압축 스트림 해제 크기 초과(>{MAX_ZIP_MEMBER:,}B)로 읽지 않음")
+    out += d.flush()
+    _charge(len(out), "HWP 압축 스트림")
+    return out
 
 
 def hwp_text(data: bytes) -> str:
@@ -260,7 +273,7 @@ def hwpx_text(data: bytes) -> str:
         )
         if not names:
             raise ValueError("HWPX 섹션 없음")
-        return "\n".join(_hwpx_section(z.read(n)) for n in names)
+        return "\n".join(_hwpx_section(_zread(z, n)) for n in names)
 
 
 def _hwpx_section(xml: bytes) -> str:
@@ -303,7 +316,7 @@ def docx_text(data: bytes) -> str:
         parts = ["word/document.xml"] + sorted(
             n for n in z.namelist() if re.fullmatch(r"word/(header|footer|footnotes|endnotes)\d*\.xml", n)
         )
-        return "\n".join(_xml_paragraph_text(z.read(p), "p", {"t"}, {"tab"}) for p in parts if p in z.namelist())
+        return "\n".join(_xml_paragraph_text(_zread(z, p), "p", {"t"}, {"tab"}) for p in parts if p in z.namelist())
 
 
 def pptx_text(data: bytes) -> str:
@@ -312,7 +325,7 @@ def pptx_text(data: bytes) -> str:
             (n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
             key=lambda n: int(re.search(r"\d+", n).group()),
         )
-        return "\n".join(_xml_paragraph_text(z.read(s), "p", {"t"}) for s in slides)
+        return "\n".join(_xml_paragraph_text(_zread(z, s), "p", {"t"}) for s in slides)
 
 
 # ---------------------------------------------------------------- 스프레드시트 / PDF / 기타
@@ -321,6 +334,9 @@ def pptx_text(data: bytes) -> str:
 def xlsx_text(data: bytes) -> str:
     import openpyxl
 
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            _charge(info.file_size, f"내부 문서 {info.filename}")
     wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     out = []
     for ws in wb.worksheets:
@@ -352,6 +368,53 @@ class Skip(Exception):
 
 class NoTextLayer(ValueError):
     pass
+
+
+def _pdftotext_pages(data: bytes) -> list[str] | None:
+    """pdftotext 로 쪽별 텍스트(폼피드로 구분). pdftotext 가 없거나 실패하면 None."""
+    try:
+        p = subprocess.run(["pdftotext", "-layout", "-enc", "UTF-8", "-", "-"], input=data, capture_output=True, timeout=120)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    if p.returncode != 0:
+        return None
+    pages = p.stdout.decode("utf-8", "replace").split("\f")
+    if pages and not pages[-1].strip():
+        pages = pages[:-1]  # 마지막 폼피드 뒤 빈 조각
+    return pages
+
+
+def _pdf_page_count(data: bytes) -> int | None:
+    try:
+        from pypdf import PdfReader
+
+        return len(PdfReader(io.BytesIO(data)).pages)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def pdf_text_pages(data: bytes, name: str) -> tuple[str, str, bool]:
+    """PDF 를 쪽 단위로 읽는다. (텍스트, 메모, 일부만 읽었는지).
+
+    - 모든 쪽에 텍스트 레이어가 없으면 NoTextLayer(스캔본 → OCR 경로)
+    - 일부 쪽만 비어 있으면(혼합 PDF) 그 쪽만 OCR. OCR 을 못 하거나 쪽수 상한을 넘으면 partial
+    """
+    pages = _pdftotext_pages(data)
+    if pages is None:
+        return pdf_text(data), "", False
+    empty = [i for i, t in enumerate(pages) if not t.strip()]
+    if len(empty) == len(pages):
+        raise NoTextLayer("텍스트 레이어 없는 PDF(스캔본) — OCR 필요")
+    if not empty:
+        return "\n".join(pages), "", False
+    ok, why = ocr.status()
+    if not ok:
+        return "\n".join(pages), f"텍스트 없는 {len(empty)}쪽 미판독({why})", True
+    got, note = ocr.pdf_pages_text(data, empty)
+    for i, t in got.items():
+        pages[i] = t
+    left = len(empty) - len(got)
+    return "\n".join(pages), note + (f", 상한으로 {left}쪽 미판독" if left else ""), bool(left)
 
 
 def pdf_text(data: bytes) -> str:
@@ -519,8 +582,29 @@ _HANDLERS = {
     "doc": doc_text, "docx": docx_text, "pptx": pptx_text, "xlsx": xlsx_text, "xls": xls_text,
     "txt": plain_text, "csv": plain_text, "html": html_text, "htm": html_text,
 }
-MAX_ZIP_MEMBER = 200 * 1024 * 1024
+MAX_ZIP_MEMBER = 200 * 1024 * 1024  # 멤버 하나(ZIP 멤버, Office 내부 XML, HWP 압축 스트림 해제 결과)의 상한
+MAX_TOTAL_UNZIP = 1024 * 1024 * 1024  # 한 첨부 파일(재귀 포함)에서 풀어 읽는 총량
+MAX_MEMBERS = 5000  # 한 첨부 파일(재귀 포함)에서 읽는 ZIP 멤버 수
 MAX_DEPTH = 3
+_BUDGET: contextvars.ContextVar = contextvars.ContextVar("g2b_unzip_budget", default=None)
+
+
+def _charge(nbytes: int, what: str) -> None:
+    """해제 예산 차감. 넘으면 ValueError(크기·예산 초과) — 조용히 생략하지 않는다."""
+    if nbytes > MAX_ZIP_MEMBER:
+        raise ValueError(f"{what} 크기 초과({nbytes:,}B > {MAX_ZIP_MEMBER:,}B)로 읽지 않음")
+    b = _BUDGET.get()
+    if b is not None:
+        if b["bytes"] + nbytes > MAX_TOTAL_UNZIP:
+            raise ValueError(f"{what}: 해제 예산 초과(총 {MAX_TOTAL_UNZIP:,}B)로 읽지 않음")
+        b["bytes"] += nbytes
+
+
+def _zread(z: zipfile.ZipFile, name: str) -> bytes:
+    """Office·HWPX 내부 문서 읽기(크기·예산 검사)."""
+    info = z.getinfo(name)
+    _charge(info.file_size, f"내부 문서 {name}")
+    return z.read(info)
 
 
 def _zip_name(info: zipfile.ZipInfo) -> str:
@@ -540,26 +624,56 @@ def _zip_name(info: zipfile.ZipInfo) -> str:
 
 
 def extract_bytes(data: bytes, name: str = "", depth: int = 0) -> ExtractResult:
+    if depth == 0 or _BUDGET.get() is None:
+        token = _BUDGET.set({"bytes": 0, "members": 0})
+        try:
+            return _extract_bytes(data, name, depth)
+        finally:
+            _BUDGET.reset(token)
+    return _extract_bytes(data, name, depth)
+
+
+def _extract_bytes(data: bytes, name: str = "", depth: int = 0) -> ExtractResult:
     res = ExtractResult(name=name)
     try:
         res.kind = sniff(data, name)
         if res.kind == "zip":
             if depth >= MAX_DEPTH:
                 raise ValueError("ZIP 중첩 한도 초과")
+            budget = _BUDGET.get()
             with zipfile.ZipFile(io.BytesIO(data)) as z:
                 for info in z.infolist():
-                    if info.is_dir() or info.file_size > MAX_ZIP_MEMBER:
+                    if info.is_dir():
                         continue
-                    res.children.append(extract_bytes(z.read(info), _zip_name(info), depth + 1))
+                    mname = _zip_name(info)
+                    budget["members"] += 1
+                    if budget["members"] > MAX_MEMBERS:
+                        res.partial = True
+                        res.children.append(ExtractResult(name=mname, error=f"멤버 수 상한({MAX_MEMBERS})을 넘어 읽지 않음"))
+                        continue
+                    try:
+                        _charge(info.file_size, f"ZIP 멤버 {mname}")
+                    except ValueError as e:
+                        res.partial = True
+                        res.children.append(ExtractResult(name=mname, error=str(e)))
+                        continue
+                    res.children.append(extract_bytes(z.read(info), mname, depth + 1))
+            if any(c.partial or c.error for c in res.children):
+                res.partial = True
+                res.note = (res.note + " " if res.note else "") + "일부 멤버를 읽지 못함"
         elif res.kind in DRAWING_EXT:
             raise Skip(f"도면 형식({res.kind}) — 대상 아님")
         elif res.kind in IMAGE_KINDS:
             res.text, res.note = image_text(data, name, res.kind)
         elif res.kind == "pdf":
             try:
-                res.text = pdf_text(data)
+                res.text, res.note, res.partial = pdf_text_pages(data, name)
             except NoTextLayer:
                 res.text, res.note = scanned_pdf_text(data, name)
+                total = _pdf_page_count(data)
+                if total and total > ocr.max_pages():
+                    res.partial = True
+                    res.note += f" {ocr.max_pages()}/{total}쪽(쪽수 상한)"
         elif res.kind in _HANDLERS:
             res.text = _HANDLERS[res.kind](data)
         else:

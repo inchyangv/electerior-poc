@@ -42,12 +42,21 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(letter, "DETAIL", tmp_path / "detail")
     monkeypatch.setattr(letter, "NOTICES", tmp_path / "notices.jsonl")
     monkeypatch.setattr(config, "DEFAULT_PATH", tmp_path / "config.toml")
+    from g2b import ops
+
+    monkeypatch.setattr(ops, "STATE", tmp_path / "run_state.json")
+    monkeypatch.setattr(ops, "HISTORY", tmp_path / "run_history.jsonl")
+    monkeypatch.setattr(ops, "LOGS", tmp_path / "logs")
+    from g2b import send
+
+    monkeypatch.setattr(send, "latest_version", lambda c, **k: {"ok": True, "latest": c.get("base_order") or "000", "kind": "등록공고"})
     return tmp_path
 
 
 def args(tmp, **kw):
     a = dict(since="1d", no_collect=True, no_scan=True, no_llm=True, no_verify=False,
-             out=str(tmp / "daily"), db=str(tmp / "cases.db"), lock=str(tmp / "run.lock"))
+             out=str(tmp / "daily"), db=str(tmp / "cases.db"), lock=str(tmp / "run.lock"),
+             history=str(tmp / "run_history.jsonl"))
     a.update(kw)
     return argparse.Namespace(**a)
 
@@ -92,7 +101,7 @@ def test_step_failure_is_isolated(env, monkeypatch):
         raise RuntimeError("탐지 고장")
 
     monkeypatch.setattr(pipeline, "step_scan", boom)
-    monkeypatch.setattr(pipeline, "step_collect", lambda since: {"_status": "미적용", "_message": "browser.collect() 없음"})
+    monkeypatch.setattr(pipeline, "step_collect", lambda *a: {"_status": "미적용", "_message": "browser.collect() 없음"})
     last = pipeline.run(args(env, no_scan=False, no_collect=False))
     st = {s["name"]: s["status"] for s in last["steps"]}
     assert st["탐지"] == "실패" and st["수집"] == "미적용" and st["등록"] == "성공"
@@ -146,3 +155,386 @@ def test_outside_attachment_source_is_labelled(tmp_path):
     assert ("사전규격/규격서.txt", "삼성 모니터") in docs
     assert letter.source_note("사전규격/규격서.txt").startswith(" ※ 사전규격")
     assert letter.source_note("시방서.hwp") == ""
+
+
+def test_scan_passes_agency_and_stores_confidence(tmp_path, monkeypatch):
+    from g2b import cli, detect
+
+    for name, sub in (("DATA", "data"), ("TEXT", "text"), ("PARSE_CACHE", "pc")):
+        monkeypatch.setattr(cli, name, tmp_path / sub)
+    (tmp_path / "data").mkdir()
+    folder = tmp_path / "raw" / "R26BK00000099-000"
+    folder.mkdir(parents=True)
+    (folder / "규격서.txt").write_text("직접생산확인증명서 소지 업체. 규격: 삼성전자 LH55QMCEBGCXKR 55인치 10대")
+    seen = {}
+    real = detect.analyze
+
+    def spy(docs, title="", agency=""):
+        seen["agency"] = agency
+        return real(docs, title=title, agency=agency)
+
+    monkeypatch.setattr(detect, "analyze", spy)
+    meta = {"bidNtceNm": "모니터 구매", "dminsttNm": "○○시청", "fetch": {"attach_state": "받음", "kind": "표준"}}
+    cli._scan([folder], {"R26BK00000099-000": meta}, "t")
+    f = json.loads((tmp_path / "data" / "findings_t.json").read_text())["R26BK00000099-000"]
+    assert seen["agency"] == "○○시청"
+    for k in ("confidence", "confidence_score", "reasons", "counter_signals", "doc_types"):
+        assert k in f
+    assert f["confidence"] in ("high", "medium", "low") and f["doc_types"]
+    assert "신뢰도" in (tmp_path / "data" / "report_t.md").read_text()
+
+
+def test_review_and_summary_show_confidence(env):
+    from g2b import review
+
+    v = {**F("A"), "confidence": "medium", "confidence_score": 0.55, "reasons": ["모델 지정"],
+         "counter_signals": ["여러 제조사 열거"]}
+    text = "\n".join(review.describe({"nid": "X-000", "grade": "A", "status": "검토대기", "title": "t", "agency": "a",
+                                      "outcome": None}, v))
+    assert "탐지 신뢰도: medium (0.55)" in text and "반대 신호: 여러 제조사 열거" in text
+    fp = env / "findings.json"
+    data = json.loads(fp.read_text())
+    data["R26BK00000001-000"].update(confidence="high", confidence_score=0.9, counter_signals=["예시 표기"])
+    fp.write_text(json.dumps(data, ensure_ascii=False))
+    last = pipeline.run(args(env, no_verify=True))
+    md = (env / "daily" / f"{last['day']}.md").read_text()
+    assert "탐지 신뢰도: high (0.90)" in md and "반대 신호: 예시 표기" in md
+
+
+# ---------------------------------------------------------------- 운영 감시(ops)
+
+from datetime import date  # noqa: E402
+
+from g2b import ops  # noqa: E402
+
+OK = {"searched": 120, "new": 20, "failed": 1, "pending": 0, "attach_state": {"받음": 15, "받지 못함": 5},
+      "kinds": {"표준": 18, "다수공급자": 2}}
+
+
+def test_assess_collect_signals():
+    hist = [{"searched": 100, "attach_miss_rate": 0.2}] * 5
+    assert ops.assess_collect(OK, hist, status="성공", weekday=1) == []
+    assert any("0건" in a for a in ops.assess_collect({**OK, "searched": 0}, hist, status="성공", weekday=1))
+    assert ops.assess_collect({**OK, "searched": 0, "candidates": 0}, hist, status="성공", weekday=6) == []  # 일요일 0건은 정상
+    assert any("급감" in a for a in ops.assess_collect({**OK, "searched": 10}, hist, status="성공", weekday=1))
+    assert any("실패율" in a for a in ops.assess_collect({**OK, "new": 5, "failed": 5}, hist, status="성공", weekday=1))
+    assert any("받지 못함" in a for a in ops.assess_collect({**OK, "attach_state": {"받음": 2, "받지 못함": 8}}, hist,
+                                                         status="성공", weekday=1))
+    assert any("형식 변화" in a for a in ops.assess_collect({**OK, "kinds": {"기타(newDtl.do)": 15, "표준": 5}}, hist,
+                                                         status="성공", weekday=1))
+    assert ops.assess_collect(None, hist, status="실패") == ["수집 단계 실패 — 로그 확인"]
+    assert ops.assess_collect(None, hist, status="건너뜀") == []
+    budget = {"new": 3, "failed": 0, "pending": None, "searched": None, "budget_hit": True}
+    assert ops.assess_collect(budget, hist, status="성공", weekday=1) == []  # 예산 중단은 이상 아님
+
+
+def test_backlog_window_and_resume():
+    st = {}
+    assert ops.collect_window(st, 1, 7, date(2026, 12, 2)) == 1
+    st = ops.update_backlog(st, window_days=1, complete=False, today=date(2026, 12, 2))
+    assert st["collect"]["backlog_since"] == "2026-12-02"
+    assert ops.collect_window(st, 1, 7, date(2026, 12, 4)) == 3  # 12/2 부터 다시
+    assert ops.collect_window(st, 1, 2, date(2026, 12, 9)) == 2  # 상한
+    st = ops.update_backlog(st, window_days=3, complete=True, today=date(2026, 12, 4))
+    assert "backlog_since" not in st["collect"] and ops.collect_window(st, 1, 7, date(2026, 12, 5)) == 1
+
+
+def test_step_collect_limit_budget_and_state(env):
+    from g2b import config as cfgmod
+
+    calls = []
+
+    def fake(since_days=None, limit=None, log=print):
+        calls.append((since_days, limit))
+        return {**OK, "pending": 7}
+
+    rc = cfgmod.RunCfg(max_new=20, time_budget_min=60)
+    r = pipeline.step_collect(1, rc, fake, [])
+    assert calls == [(1, 20)] and "다음 실행이 이어받음" in r["_message"]
+    assert ops.load_state()["collect"]["backlog_since"]
+
+    def slow(since_days=None, limit=None, log=print):
+        log("공고 하나 받음")
+        raise AssertionError("시간 예산을 넘었는데 계속 진행")
+
+    r = pipeline.step_collect(1, cfgmod.RunCfg(time_budget_min=-1), slow, [])
+    assert r["budget_hit"] and "시간 예산" in r["_message"]
+
+
+def test_prune_logs_only_old_run_logs(tmp_path):
+    import os
+    import time
+
+    d = tmp_path / "logs"
+    d.mkdir()
+    old, new, other = d / "run-2026-01-01.log", d / "run-2026-12-01.log", d / "launchd.out.log"
+    for p in (old, new, other):
+        p.write_text("x")
+    t = time.time() - 40 * 86400
+    os.utime(old, (t, t))
+    os.utime(other, (t, t))
+    assert ops.prune_logs(30, d) == ["run-2026-01-01.log"]
+    assert new.exists() and other.exists() and not old.exists()
+
+
+def test_consecutive_failures():
+    h = [{"failed": []}, {"failed": ["수집"]}, {"failed": [], "collect_alerts": ["0건"]}]
+    assert ops.consecutive_failures(h) == 2
+    assert ops.consecutive_failures(h + [{"failed": []}]) == 0
+
+
+def test_run_reports_collect_alert_and_stale_pending(env):
+    def zero(since_days=None, limit=None, log=print):
+        return {"searched": 0, "candidates": 0, "new": 0, "failed": 0, "pending": 0}
+
+    first = pipeline.run(args(env))  # 사건 등록
+    data = json.loads((env / "findings.json").read_text())
+    data["R26BK00000002-000"]["grade"] = "-"
+    (env / "findings.json").write_text(json.dumps(data, ensure_ascii=False))
+    a = args(env, no_collect=False, collect_fn=zero)
+    import g2b.ops as O
+
+    real_assess = O.assess_collect
+    O.assess_collect = lambda r, h, **kw: real_assess(r, h, **{**kw, "weekday": 1})
+    try:
+        last = pipeline.run(a)
+    finally:
+        O.assess_collect = real_assess
+    md = (env / "daily" / f"{last['day']}.md").read_text()
+    assert "수집 이상" in md and any("0건" in x for x in last["collect_alerts"])
+    assert "지금은 후보가 아닌 사건" in md and "R26BK00000002-000" in md
+    assert first["consecutive_failures"] == 0 and last["consecutive_failures"] >= 1
+
+
+def test_doctor_runs_without_network(env, monkeypatch, capsys):
+    from g2b import doctor
+
+    monkeypatch.setattr(doctor, "check_tools", lambda r: r.add(doctor.OK, "도구: 가짜", "생략"))
+    monkeypatch.setattr(doctor, "check_launchd", lambda r: r.add(doctor.WARN, "자동 실행: 등록", "생략"))
+    monkeypatch.setattr(doctor, "DATA", env)
+    code = doctor.main([])
+    out = capsys.readouterr().out
+    assert "[설정]" in out and "[디스크]" in out and code in (0, 1)
+
+
+def test_grade_s_is_registered_and_lettered(env):
+    from g2b import grades
+
+    assert grades.ORDER[:3] == ["A", "T", "S"] and "S" in grades.AUTO_CASE and "S" in grades.LETTER
+    assert "S" in letter.TYPE_BY_GRADE and letter.TYPE_BY_GRADE["S"][1] == ["brand"]
+    reg, _ = pipeline.select_candidates({"R26BK00000077-000": F("S")})
+    assert reg == ["R26BK00000077-000"]
+    t = letter.build("R26BK00000077-000", F("S"), cfg=config.Config(), local=True)
+    assert letter.LAW["brand_local"][0] in t and "특정 상표·모델" in t
+
+
+# ---------------------------------------------------------------- 요약 메일·stale 기각·사전규격
+
+
+def test_run_sends_digest_and_redirect_copies(env):
+    from g2b import send
+
+    sent = []
+
+    class T:
+        def send(self, msg):
+            sent.append(msg)
+
+    c = config.Config(send=config.SendCfg(enabled=True, redirect_to="me@example.net", mail_from="x@resend.dev"))
+    import os
+
+    os.environ["RESEND_API_KEY"] = "re_test_only"
+    try:
+        last = pipeline.run(args(env, no_verify=True, send_cfg=c, transport_factory=lambda cfg: T()))
+    finally:
+        os.environ.pop("RESEND_API_KEY", None)
+    kinds = [m.get("X-G2B-Kind") for m in sent]
+    assert kinds.count("digest") == 1 and all(m["To"] == "me@example.net" for m in sent)
+    dg = next(m for m in sent if m.get("X-G2B-Kind") == "digest")
+    assert dg["Subject"].startswith(f"[나라장터 점검] {last['day']} 후보 3건 · 검토대기 3건")
+    body = dg.get_body().get_content()
+    assert "R26BK00000001-000" in body and "실제 자동 발송: 보류" in body and "수집 이상: 없음" in body
+    letters = [m for m in sent if m.get("X-G2B-Case")]
+    assert {m["X-G2B-Case"] for m in letters} == {"R26BK00000001-000", "R26BK00000002-000"}  # A·T 만(M 제외)
+    assert all(m["Subject"].startswith("[시험] ") for m in letters)
+    assert {s["name"]: s["status"] for s in last["steps"]}["요약 메일"] == "성공"
+    assert send.digest_to(c) == "me@example.net"
+
+
+def test_reject_stale(env):
+    from g2b import review
+
+    pipeline.run(args(env, no_verify=True))
+    data = json.loads((env / "findings.json").read_text())
+    data["R26BK00000002-000"]["grade"] = "-"
+    s = C.Store(env / "cases.db")
+    n = review.reject_stale(s, reviewer="kim", yes=True, findings=data)
+    assert n == 1 and s.get("R26BK00000002-000")["status"] == "기각"
+    assert "더 이상 후보 아님" in s.history("R26BK00000002-000")[-1]["reason"]
+    assert review.reject_stale(s, reviewer="kim", yes=True, findings=data) == 0
+    s.close()
+
+
+def test_prespec_registration_opinion_and_reflection(env, monkeypatch):
+    from g2b import prespec
+
+    pre = {**F("T", name="○○센터 냉난방기 구매"), "stage": "사전규격"}
+    pre["meta"]["stage"] = "사전규격"
+    data = {"R26BD00000001-000": pre}
+    (env / "findings.json").write_text(json.dumps(data, ensure_ascii=False))
+    (env / "notices.jsonl").write_text(json.dumps({"bidNtceNo": "R26BD00000001", "bidNtceOrd": "000", "stage": "사전규격",
+                                                   "dminsttNm": "○○시", "bidNtceNm": "○○센터 냉난방기 구매",
+                                                   "opinion_deadline": "2026-12-05 18:00:00"}, ensure_ascii=False) + "\n")
+    last = pipeline.run(args(env, no_verify=True))
+    s = C.Store(env / "cases.db")
+    c = s.get("R26BD00000001-000")
+    assert c["kind"] == "사전규격 의견" and c["opinion_deadline"] == "2026-12-05 18:00:00" and "수동 등록 필요" in c["note"]
+    d = env / "letters" / "R26BD00000001-000"
+    assert (d / "opinion.txt").exists() and (d / "opinion_letter.md").exists() and not (d / "letter_agency.md").exists()
+    txt = (d / "opinion.txt").read_text()
+    assert "[사전규격 의견]" in txt and letter.LAW["brand_local"][1] in txt and len(txt) <= prespec.OPINION_MAX + 5  # ○○시 = 지방
+    md = (env / "daily" / f"{last['day']}.md").read_text()
+    assert md.index("사전규격 의견 — 수동 등록 필요") < md.index("## 단계")
+    # 본 공고가 올라와 연결 → 의견 반영 판정(로컬 데이터만)
+    review_ = __import__("g2b.review", fromlist=["approve"])
+    review_.approve(s, "R26BD00000001-000", reviewer="kim", cfg=config.Config(), findings=data)
+    s.mark_sent("R26BD00000001-000", actor="human:kim", via="나라장터 사전규격 의견")
+    notices = {"R26BD00000001-000": {"stage": "사전규격", "dminsttNm": "○○시", "bidNtceNm": "○○센터 냉난방기 구매"},
+               "R26BK00000500-000": {"dminsttNm": "○○시", "bidNtceNm": "○○센터 냉난방기 구매"}}
+    monkeypatch.setattr(prespec, "_detail", lambda nid: {"dmItemMap": {"bfSpecRegNo": "R26BD00000001"}} if nid.startswith("R26BK") else {})
+    fill = " 납품 장소는 수요기관이 지정하는 곳으로 하며 기타 사항은 공고서와 시방서에 따른다." * 2
+    texts = {"R26BD00000001-000": "반드시 LG ABC123 제품을 사용" + fill, "R26BK00000500-000": "동등 이상 제품을 사용" + fill}
+    monkeypatch.setattr(C, "local_text", lambda nid: texts.get(nid))
+    res = prespec.verify(s, notices=notices)
+    c = s.get("R26BD00000001-000")
+    # 연결·판정은 하되 자동 종결하지 않는다(사람 확인 후 cases close)
+    assert res[0]["linked"] == "R26BK00000500-000" and res[0]["verdict"].startswith("의견 반영 추정") and c["status"] == "확인중"
+    s.close()
+
+
+def test_prespec_link_rules():
+    from g2b import prespec
+
+    notices = {"R26BD1-000": {"stage": "사전규격", "dminsttNm": "○○시", "bidNtceNm": "○○센터 냉난방기 구매", "bidNtceDt": "20261101"},
+               "R26BK9-000": {"dminsttNm": "○○시", "bidNtceNm": "○○센터 냉난방기 구매 설치", "bidNtceDt": "20261120"},
+               "R26BK8-000": {"dminsttNm": "△△군", "bidNtceNm": "○○센터 냉난방기 구매", "bidNtceDt": "20261120"},
+               "R26BK7-000": {"dminsttNm": "○○시", "bidNtceNm": "○○센터 냉난방기 구매", "bidNtceDt": "20261020"}}
+    nid, how = prespec.link_bid("R26BD1-000", notices["R26BD1-000"], notices, lambda n: {})
+    assert nid == "R26BK9-000" and "유사도" in how  # 다른 기관·사전규격보다 이른 공고는 제외
+    nid, how = prespec.link_bid("R26BD1-000", notices["R26BD1-000"], notices,
+                                lambda n: {"dmItemMap": {"bfSpecRegNo": "R26BD1"}} if n == "R26BK8-000" else {})
+    assert nid == "R26BK8-000" and "사전규격 등록번호" in how
+    long_ = "반드시 LG 제품. " + "납품 장소는 수요기관이 지정하는 곳으로 하며 기타 사항은 공고서와 시방서에 따른다. " * 2
+    r = prespec.judge_reflection({"evidence": ["반드시LG"]}, long_, long_, bid_deadline="2020-01-01")
+    assert r["close"] is None and r["verdict"].startswith("미반영 추정")
+    assert prespec.opinion_deadline({}, {"dlBfSpecM": {"opnnRegClseDt": "2026-12-01"}}) == "2026-12-01"
+
+
+# ---------------------------------------------------------------- 추천 대기열·승인 한 번·LLM 상한·HTML
+
+
+def test_priority_levels():
+    from datetime import datetime, timedelta
+
+    from g2b import priority
+
+    now = datetime(2026, 12, 1, 9)
+    case = {"nid": "X-000", "grade": "A", "deadline": (now + timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")}
+    good = {"grade": "A", "institution": {"public": True, "basis": "list"}, "confidence": "high",
+            "llm": {"ok": True, "verdict": "위반 가능성 높음", "confidence": "high", "agree": True, "n_votes": 2, "legit_reasons": []}}
+    assert priority.compute(case, good, now)["level"] == "추천"
+    p = priority.compute(case, {**good, "llm": None}, now)
+    assert p["level"] == "검토" and "LLM 판정" in p["missing"]
+    p = priority.compute(case, {**good, "institution": {"public": True, "basis": "name"}}, now)
+    assert p["level"] == "검토" and any("추정" in m for m in p["missing"])
+    assert priority.compute({**case, "deadline": "2026-11-01"}, good, now)["level"] == "참고"
+    assert priority.compute(case, {**good, "institution": {"public": False, "kind": "민간기업"}}, now)["level"] == "참고"
+    assert priority.compute(case, {**good, "llm": {"ok": True, "verdict": "위반 가능성 낮음"}}, now)["level"] == "참고"
+    assert priority.compute(case, {**good, "grade": "M"}, now)["letter"] == "sme"
+    pre = {**case, "kind": "사전규격 의견", "opinion_deadline": (now + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")}
+    rows = [{"case": case, "finding": good, "p": priority.compute(case, good, now)},
+            {"case": pre, "finding": good, "p": priority.compute(pre, good, now)}]
+    rows.sort(key=lambda r: (r["case"].get("kind") != priority.PRESPEC_KIND or r["p"]["level"] != "추천",) + priority.sort_key(r["p"]))
+    assert rows[0]["case"].get("kind") == "사전규격 의견"  # 사전규격 추천이 맨 위
+
+
+def test_review_approve_and_send_redirect_and_manual(env, monkeypatch):
+    from g2b import review, send
+
+    pipeline.run(args(env, no_verify=True))
+    data = json.loads((env / "findings.json").read_text())
+    s = C.Store(env / "cases.db")
+    sent = []
+
+    class T:
+        def send(self, msg):
+            sent.append(msg)
+
+    monkeypatch.setenv("RESEND_API_KEY", "re_test_only")
+    c = config.Config(send=config.SendCfg(enabled=True, redirect_to="me@example.net", mail_from="x@resend.dev"))
+    lines = review.approve_and_maybe_send(s, "R26BK00000001-000", reviewer="kim", cfg=c, findings=data,
+                                          send_now=True, transport=T())
+    text = "\n".join(lines)
+    assert "시험 수신 전환 중" in text and "상태는 '승인' 그대로" in text and len(sent) == 1 and sent[0]["To"] == "me@example.net"
+    assert s.get("R26BK00000001-000")["status"] == "승인"
+    # 주소가 없고 발송이 꺼져 있으면 수동 접수 안내
+    lines = review.approve_and_maybe_send(s, "R26BK00000002-000", reviewer="kim", cfg=config.Config(), findings=data,
+                                          send_now=True, transport=T())
+    text = "\n".join(lines)
+    assert "바로 보낼 수 없습니다" in text and "cases sent R26BK00000002-000 --via 문서24" in text and len(sent) == 1
+    s.close()
+
+
+def test_apply_llm_cap_order_and_cached_only(tmp_path, monkeypatch):
+    from g2b import cli, llm_judge
+
+    f = {f"N{i}-000": {"grade": g, "evidence_hash": f"h{i}", "institution": inst, "meta": {"bidNtceNm": "t"}}
+         for i, (g, inst) in enumerate([("B", {}), ("A", {"public": True, "basis": "list"}), ("M", {}), ("T", {"public": True, "basis": "nara"}),
+                                        ("A", {"public": True, "basis": "list"})])}
+    f["N4-000"]["llm"] = {"ok": True, "evidence_hash": "h4"}  # 근거 그대로 → 다시 판정 안 함
+    fp = tmp_path / "f.json"
+    fp.write_text(json.dumps(f))
+    called = []
+    monkeypatch.setattr(llm_judge, "available", lambda: True)
+    monkeypatch.setattr(llm_judge, "judge", lambda nid, v, docs, **k: called.append(nid) or {"ok": True, "verdict": "위반 가능성 높음"})
+    monkeypatch.setattr(cli, "_docs_from_cache", lambda nid, **k: [("a", "b")])
+    monkeypatch.setattr("g2b.cases.local_deadline", lambda nid: "")
+    r = cli.apply_llm(fp, limit=2)
+    assert r["judged"] == 2 and r["skipped_cap"] == 2 and set(called) == {"N1-000", "N3-000"}  # A·T(공식 공공) 먼저
+    out = json.loads(fp.read_text())
+    assert out["N1-000"]["llm"]["evidence_hash"] == "h1" and "llm" not in out["N0-000"]
+    # 캐시 전용: 실제 호출 함수가 막혀 있어 judge 가 None 을 돌려주면 '캐시 없어 건너뜀'으로 센다
+    called.clear()
+
+    def fake_judge(nid, v, docs, **k):
+        return llm_judge._call_cli("p", "m", "e")[0]  # 막힌 호출 → None
+
+    monkeypatch.setattr(llm_judge, "judge", fake_judge)
+    r = cli.apply_llm(fp, limit=10, cached_only=True)
+    assert r["skipped_uncached"] == 2 and r["judged"] == 0
+
+
+def test_daily_html_report(env):
+    last = pipeline.run(args(env, no_verify=True))
+    html = (env / "daily" / f"{last['day']}.html").read_text()
+    assert html.startswith("<!doctype html>") and "prefers-color-scheme: dark" in html
+    assert "오늘 볼 것" in html and "<script" not in html and "http" not in html.split("<main>")[0]
+    from g2b import report_html
+
+    h = report_html.render("2026-12-01", [{"level": "추천", "grade": "A", "title": "<b>x</b>", "kind": "공문", "agency": "a", "nid": "N",
+                                          "deadline_kind": "입찰 마감", "deadline": "d", "time_left": "3일 남음", "ok": ["규칙 A"],
+                                          "quote": {"text": "q", "source": "s", "tag": "t"}, "llm": "", "counter": [],
+                                          "draft": "p", "cmd": "python -m g2b review --approve N --send"}])
+    assert "&lt;b&gt;x&lt;/b&gt;" in h and "review --approve N --send" in h
+
+
+def test_doctor_login_expiry():
+    from datetime import datetime
+
+    from g2b import doctor
+
+    now = datetime(2026, 12, 1)
+    assert doctor.login_expiry({}, now)[0] == doctor.OK
+    assert doctor.login_expiry({"login_expires": "2026-12-10"}, now)[0] == doctor.WARN
+    assert doctor.login_expiry({"login_expires": "2027-03-01"}, now)[0] == doctor.OK
+    assert doctor.login_expiry({"login_expires": "2026-11-01"}, now)[0] == doctor.BAD

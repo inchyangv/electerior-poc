@@ -1,0 +1,9239 @@
+{
+ "lists": {
+  "alio": {
+   "source": "https://www.alio.go.kr/guide/publicAgencyList.do",
+   "api": "https://www.alio.go.kr/organ/findOrganApbaList.json",
+   "as_of": "2026-11-30",
+   "as_of_note": "알리오 현재 지정 현황(조회일 기준)",
+   "count": 355,
+   "items": [
+    {
+     "name": "(사)남북교류협력지원협회",
+     "type": "기타공공기관",
+     "ministry": "통일부",
+     "parent": null,
+     "id": "C0847"
+    },
+    {
+     "name": "(재)예술경영지원센터",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0454"
+    },
+    {
+     "name": "(재)우체국금융개발원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0352"
+    },
+    {
+     "name": "(재)우체국물류지원단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0331"
+    },
+    {
+     "name": "(재)우체국시설관리단",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0368"
+    },
+    {
+     "name": "(재)일제강제동원피해자지원재단",
+     "type": "기타공공기관",
+     "ministry": "행정안전부",
+     "parent": null,
+     "id": "C0931"
+    },
+    {
+     "name": "(재)축산환경관리원",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C1030"
+    },
+    {
+     "name": "(재)한국보건의료정보원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1304"
+    },
+    {
+     "name": "(재)한국우편사업진흥원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0354"
+    },
+    {
+     "name": "(재)한국통계정보원",
+     "type": "기타공공기관",
+     "ministry": "국가데이터처",
+     "parent": null,
+     "id": "C1060"
+    },
+    {
+     "name": "(재)한국통계진흥원",
+     "type": "기타공공기관",
+     "ministry": "국가데이터처",
+     "parent": null,
+     "id": "C0887"
+    },
+    {
+     "name": "(주)강원랜드",
+     "type": "공기업(시장형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0005"
+    },
+    {
+     "name": "(주)공영홈쇼핑",
+     "type": "기타공공기관",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C1024"
+    },
+    {
+     "name": "(주)한국가스기술공사",
+     "type": "공기업(준시장형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0125"
+    },
+    {
+     "name": "88관광개발(주)",
+     "type": "기타공공기관",
+     "ministry": "국가보훈부",
+     "parent": null,
+     "id": "C0001"
+    },
+    {
+     "name": "가덕도신공항건설공단",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1399"
+    },
+    {
+     "name": "가축위생방역지원본부",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0002"
+    },
+    {
+     "name": "강원대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0004"
+    },
+    {
+     "name": "강원대학교치과병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0003"
+    },
+    {
+     "name": "건강보험심사평가원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0006"
+    },
+    {
+     "name": "건설근로자공제회",
+     "type": "기타공공기관",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0672"
+    },
+    {
+     "name": "건축공간연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0438"
+    },
+    {
+     "name": "게임물관리위원회",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0402"
+    },
+    {
+     "name": "경북대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0008"
+    },
+    {
+     "name": "경북대학교치과병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1031"
+    },
+    {
+     "name": "경상국립대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0009"
+    },
+    {
+     "name": "경제인문사회연구회",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0010"
+    },
+    {
+     "name": "육아정책연구소",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": "경제인문사회연구회",
+     "id": "C0440"
+    },
+    {
+     "name": "공간정보산업진흥원",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1028"
+    },
+    {
+     "name": "공간정보품질관리원",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1327"
+    },
+    {
+     "name": "공무원연금공단",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "인사혁신처",
+     "parent": null,
+     "id": "C0013"
+    },
+    {
+     "name": "과학기술사업화진흥원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C1038"
+    },
+    {
+     "name": "과학기술정책연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0017"
+    },
+    {
+     "name": "국가생명윤리정책원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1120"
+    },
+    {
+     "name": "국가아동권리보장원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1303"
+    },
+    {
+     "name": "국가유산진흥원",
+     "type": "기타공공기관",
+     "ministry": "국가유산청",
+     "parent": null,
+     "id": "C0191"
+    },
+    {
+     "name": "국가철도공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0270"
+    },
+    {
+     "name": "국가평생교육진흥원",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0410"
+    },
+    {
+     "name": "국립공원공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0021"
+    },
+    {
+     "name": "국립광주과학관",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0923"
+    },
+    {
+     "name": "국립낙동강생물자원관",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C1018"
+    },
+    {
+     "name": "국립농업박물관",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C1375"
+    },
+    {
+     "name": "국립대구과학관",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0924"
+    },
+    {
+     "name": "국립박물관문화재단",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0344"
+    },
+    {
+     "name": "국립부산과학관",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C1051"
+    },
+    {
+     "name": "국립생태원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0879"
+    },
+    {
+     "name": "국립아시아문화전당재단",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C1362"
+    },
+    {
+     "name": "국립암센터",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0023"
+    },
+    {
+     "name": "국립울진해양과학관",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C1333"
+    },
+    {
+     "name": "국립인천해양박물관",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C1395"
+    },
+    {
+     "name": "국립중앙의료원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0446"
+    },
+    {
+     "name": "국립항공박물관",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1324"
+    },
+    {
+     "name": "국립해양박물관",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C1016"
+    },
+    {
+     "name": "국립해양생물자원관",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C1021"
+    },
+    {
+     "name": "국립호남권생물자원관",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C1334"
+    },
+    {
+     "name": "국민건강보험공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0026"
+    },
+    {
+     "name": "국민건강보험공단 일산병원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "보건복지부",
+     "parent": "국민건강보험공단",
+     "id": "C0459"
+    },
+    {
+     "name": "서울요양원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "보건복지부",
+     "parent": "국민건강보험공단",
+     "id": "C0939"
+    },
+    {
+     "name": "국민연금공단",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0028"
+    },
+    {
+     "name": "국방과학연구소",
+     "type": "기타공공기관",
+     "ministry": "방위사업청",
+     "parent": null,
+     "id": "C0345"
+    },
+    {
+     "name": "국방기술품질원",
+     "type": "기타공공기관",
+     "ministry": "방위사업청",
+     "parent": null,
+     "id": "C0347"
+    },
+    {
+     "name": "국방기술진흥연구소",
+     "type": "기타공공기관",
+     "ministry": "방위사업청",
+     "parent": "국방기술품질원",
+     "id": "C1402"
+    },
+    {
+     "name": "국방전직교육원",
+     "type": "기타공공기관",
+     "ministry": "국방부",
+     "parent": null,
+     "id": "C1027"
+    },
+    {
+     "name": "국악방송",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0406"
+    },
+    {
+     "name": "국제방송교류재단",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0031"
+    },
+    {
+     "name": "국제식물검역인증원",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0866"
+    },
+    {
+     "name": "국토교통과학기술진흥원",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0318"
+    },
+    {
+     "name": "국토안전관리원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0225"
+    },
+    {
+     "name": "국토연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0032"
+    },
+    {
+     "name": "그랜드코리아레저(주)",
+     "type": "공기업(준시장형)",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0357"
+    },
+    {
+     "name": "근로복지공단",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0035"
+    },
+    {
+     "name": "기술보증기금",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0038"
+    },
+    {
+     "name": "기초과학연구원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0856"
+    },
+    {
+     "name": "국가수리과학연구소",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": "기초과학연구원",
+     "id": "C0441"
+    },
+    {
+     "name": "노사발전재단",
+     "type": "기타공공기관",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0173"
+    },
+    {
+     "name": "농림수산식품교육문화정보원",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0860"
+    },
+    {
+     "name": "농림식품기술기획평가원",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0404"
+    },
+    {
+     "name": "농업정책보험금융원",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0542"
+    },
+    {
+     "name": "대구경북첨단의료산업진흥재단",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0894"
+    },
+    {
+     "name": "대외경제정책연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0051"
+    },
+    {
+     "name": "대한무역투자진흥공사",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0054"
+    },
+    {
+     "name": "대한법률구조공단",
+     "type": "기타공공기관",
+     "ministry": "법무부",
+     "parent": null,
+     "id": "C0055"
+    },
+    {
+     "name": "대한석탄공사",
+     "type": "기타공공기관",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0057"
+    },
+    {
+     "name": "대한장애인체육회",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0315"
+    },
+    {
+     "name": "대한적십자사",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0059"
+    },
+    {
+     "name": "대한체육회",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0063"
+    },
+    {
+     "name": "독립기념관",
+     "type": "기타공공기관",
+     "ministry": "국가보훈부",
+     "parent": null,
+     "id": "C0065"
+    },
+    {
+     "name": "동북아역사재단",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0358"
+    },
+    {
+     "name": "무역안보관리원",
+     "type": "기타공공기관",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0367"
+    },
+    {
+     "name": "민주화운동기념사업회",
+     "type": "기타공공기관",
+     "ministry": "행정안전부",
+     "parent": null,
+     "id": "C0068"
+    },
+    {
+     "name": "부산대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0071"
+    },
+    {
+     "name": "부산대학교치과병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0853"
+    },
+    {
+     "name": "부산항만공사",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0072"
+    },
+    {
+     "name": "북한이탈주민지원재단",
+     "type": "기타공공기관",
+     "ministry": "통일부",
+     "parent": null,
+     "id": "C0449"
+    },
+    {
+     "name": "사립학교교직원연금공단",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0075"
+    },
+    {
+     "name": "산업연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0078"
+    },
+    {
+     "name": "새만금개발공사",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1130"
+    },
+    {
+     "name": "서민금융진흥원",
+     "type": "기타공공기관",
+     "ministry": "금융위원회",
+     "parent": null,
+     "id": "C1046"
+    },
+    {
+     "name": "서울대학교병원",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0083"
+    },
+    {
+     "name": "분당서울대학교병원",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": "서울대학교병원",
+     "id": "C0444"
+    },
+    {
+     "name": "서울대학교치과병원",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0084"
+    },
+    {
+     "name": "서울올림픽기념국민체육진흥공단",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0029"
+    },
+    {
+     "name": "세종학당재단",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0867"
+    },
+    {
+     "name": "소상공인시장진흥공단",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0903"
+    },
+    {
+     "name": "수도권매립지관리공사",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0089"
+    },
+    {
+     "name": "스포츠윤리센터",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C1331"
+    },
+    {
+     "name": "시청자미디어재단",
+     "type": "기타공공기관",
+     "ministry": "방송미디어통신위원회",
+     "parent": null,
+     "id": "C1033"
+    },
+    {
+     "name": "식품안전정보원",
+     "type": "기타공공기관",
+     "ministry": "식품의약품안전처",
+     "parent": null,
+     "id": "C0661"
+    },
+    {
+     "name": "신용보증기금",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "금융위원회",
+     "parent": null,
+     "id": "C0091"
+    },
+    {
+     "name": "신용보증재단중앙회",
+     "type": "기타공공기관",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0112"
+    },
+    {
+     "name": "아시아·태평양경제협력체 기후센터",
+     "type": "기타공공기관",
+     "ministry": "기상청",
+     "parent": null,
+     "id": "C0918"
+    },
+    {
+     "name": "양육비이행관리원",
+     "type": "기타공공기관",
+     "ministry": "성평등가족부",
+     "parent": null,
+     "id": "C1398"
+    },
+    {
+     "name": "에너지경제연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0096"
+    },
+    {
+     "name": "여수광양항만공사",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0281"
+    },
+    {
+     "name": "연구개발특구진흥재단",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0050"
+    },
+    {
+     "name": "영상물등급위원회",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0098"
+    },
+    {
+     "name": "영화진흥위원회",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0099"
+    },
+    {
+     "name": "예금보험공사",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "금융위원회",
+     "parent": null,
+     "id": "C0101"
+    },
+    {
+     "name": "예술의전당",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0102"
+    },
+    {
+     "name": "오송첨단의료산업진흥재단",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0896"
+    },
+    {
+     "name": "울산항만공사",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0365"
+    },
+    {
+     "name": "의료기관평가인증원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1064"
+    },
+    {
+     "name": "인천국제공항공사",
+     "type": "공기업(시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0105"
+    },
+    {
+     "name": "인천항만공사",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0107"
+    },
+    {
+     "name": "자동차손해배상진흥원",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1401"
+    },
+    {
+     "name": "재단법인 건설기술교육원",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1318"
+    },
+    {
+     "name": "재단법인 대한건설기계안전관리원",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1108"
+    },
+    {
+     "name": "재단법인 장애인기업종합지원센터",
+     "type": "기타공공기관",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C1017"
+    },
+    {
+     "name": "재단법인 한국공공조직은행",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1102"
+    },
+    {
+     "name": "재단법인 한국에너지재단",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C1109"
+    },
+    {
+     "name": "재단법인 한국자활복지개발원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0861"
+    },
+    {
+     "name": "재단법인 한국장기조직기증원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1103"
+    },
+    {
+     "name": "재외동포협력센터",
+     "type": "기타공공기관",
+     "ministry": "재외동포청",
+     "parent": null,
+     "id": "C1383"
+    },
+    {
+     "name": "전국재해구호협회",
+     "type": "기타공공기관",
+     "ministry": "행정안전부",
+     "parent": null,
+     "id": "C0553"
+    },
+    {
+     "name": "전남대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0113"
+    },
+    {
+     "name": "전북대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0114"
+    },
+    {
+     "name": "전쟁기념사업회",
+     "type": "기타공공기관",
+     "ministry": "국방부",
+     "parent": null,
+     "id": "C0115"
+    },
+    {
+     "name": "정보통신산업진흥원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0394"
+    },
+    {
+     "name": "소프트웨어정책연구소",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": "정보통신산업진흥원",
+     "id": "C0906"
+    },
+    {
+     "name": "정보통신정책연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0120"
+    },
+    {
+     "name": "정부법무공단",
+     "type": "기타공공기관",
+     "ministry": "법무부",
+     "parent": null,
+     "id": "C0376"
+    },
+    {
+     "name": "제주국제자유도시개발센터",
+     "type": "공기업(준시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0121"
+    },
+    {
+     "name": "제주대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0122"
+    },
+    {
+     "name": "주식회사 에스알",
+     "type": "공기업(준시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1044"
+    },
+    {
+     "name": "주택관리공단(주)",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0124"
+    },
+    {
+     "name": "주택도시보증공사",
+     "type": "공기업(준시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0061"
+    },
+    {
+     "name": "중소기업기술정보진흥원",
+     "type": "기타공공기관",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0129"
+    },
+    {
+     "name": "중소기업은행",
+     "type": "기타공공기관",
+     "ministry": "금융위원회",
+     "parent": null,
+     "id": "C0127"
+    },
+    {
+     "name": "중소벤처기업연구원",
+     "type": "기타공공기관",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0884"
+    },
+    {
+     "name": "중소벤처기업진흥공단",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0130"
+    },
+    {
+     "name": "중앙사회서비스원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1378"
+    },
+    {
+     "name": "창업진흥원",
+     "type": "기타공공기관",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0451"
+    },
+    {
+     "name": "축산물품질평가원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0134"
+    },
+    {
+     "name": "충남대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0135"
+    },
+    {
+     "name": "충북대학교병원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0136"
+    },
+    {
+     "name": "코레일관광개발(주)",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0314"
+    },
+    {
+     "name": "코레일네트웍스(주)",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0327"
+    },
+    {
+     "name": "코레일로지스(주)",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0140"
+    },
+    {
+     "name": "코레일유통(주)",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0272"
+    },
+    {
+     "name": "코레일테크(주)",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0387"
+    },
+    {
+     "name": "태권도진흥재단",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0409"
+    },
+    {
+     "name": "통일연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0141"
+    },
+    {
+     "name": "학교법인한국폴리텍",
+     "type": "기타공공기관",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0144"
+    },
+    {
+     "name": "한국가스공사",
+     "type": "공기업(시장형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0147"
+    },
+    {
+     "name": "한국가스안전공사",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0148"
+    },
+    {
+     "name": "한국개발연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0151"
+    },
+    {
+     "name": "KDI국제정책대학원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": "한국개발연구원",
+     "id": "C0437"
+    },
+    {
+     "name": "한국건강가정진흥원",
+     "type": "기타공공기관",
+     "ministry": "성평등가족부",
+     "parent": null,
+     "id": "C0845"
+    },
+    {
+     "name": "한국건강증진개발원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0854"
+    },
+    {
+     "name": "한국고용노동교육원",
+     "type": "기타공공기관",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C1319"
+    },
+    {
+     "name": "한국고용정보원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0321"
+    },
+    {
+     "name": "한국고전번역원",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0067"
+    },
+    {
+     "name": "한국공예디자인문화진흥원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0452"
+    },
+    {
+     "name": "한국공정거래조정원",
+     "type": "기타공공기관",
+     "ministry": "공정거래위원회",
+     "parent": null,
+     "id": "C0655"
+    },
+    {
+     "name": "한국공항공사",
+     "type": "공기업(시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0157"
+    },
+    {
+     "name": "한국과학기술기획평가원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0158"
+    },
+    {
+     "name": "국가과학기술인력개발원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": "한국과학기술기획평가원",
+     "id": "C0457"
+    },
+    {
+     "name": "한국과학창의재단",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0163"
+    },
+    {
+     "name": "한국관광공사",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0165"
+    },
+    {
+     "name": "한국관세정보원",
+     "type": "기타공공기관",
+     "ministry": "관세청",
+     "parent": null,
+     "id": "C1400"
+    },
+    {
+     "name": "한국광해광업공단",
+     "type": "공기업(준시장형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C1364"
+    },
+    {
+     "name": "한국교육개발원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0167"
+    },
+    {
+     "name": "한국교육과정평가원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0168"
+    },
+    {
+     "name": "한국교육학술정보원",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0145"
+    },
+    {
+     "name": "한국교통안전공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0019"
+    },
+    {
+     "name": "한국교통연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0170"
+    },
+    {
+     "name": "한국국방연구원",
+     "type": "기타공공기관",
+     "ministry": "국방부",
+     "parent": null,
+     "id": "C0171"
+    },
+    {
+     "name": "한국국제교류재단",
+     "type": "기타공공기관",
+     "ministry": "외교부",
+     "parent": null,
+     "id": "C0172"
+    },
+    {
+     "name": "한국국제보건의료재단",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0379"
+    },
+    {
+     "name": "한국국제협력단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "외교부",
+     "parent": null,
+     "id": "C0146"
+    },
+    {
+     "name": "한국국토정보공사",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0062"
+    },
+    {
+     "name": "한국기상산업기술원",
+     "type": "기타공공기관",
+     "ministry": "기상청",
+     "parent": null,
+     "id": "C0864"
+    },
+    {
+     "name": "한국기술교육대학교",
+     "type": "기타공공기관",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0175"
+    },
+    {
+     "name": "한국나노기술원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0631"
+    },
+    {
+     "name": "한국남동발전(주)",
+     "type": "공기업(시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0042"
+    },
+    {
+     "name": "한국남부발전(주)",
+     "type": "공기업(시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0043"
+    },
+    {
+     "name": "한국노동연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0179"
+    },
+    {
+     "name": "한국노인인력개발원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0378"
+    },
+    {
+     "name": "한국농수산식품유통공사",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0045"
+    },
+    {
+     "name": "한국농어촌공사",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0046"
+    },
+    {
+     "name": "한국농업기술진흥원",
+     "type": "기타공공기관",
+     "ministry": "농촌진흥청",
+     "parent": null,
+     "id": "C0422"
+    },
+    {
+     "name": "한국농촌경제연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0181"
+    },
+    {
+     "name": "한국데이터산업진흥원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0527"
+    },
+    {
+     "name": "한국도로공사",
+     "type": "공기업(시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0183"
+    },
+    {
+     "name": "한국도로공사서비스(주)",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1294"
+    },
+    {
+     "name": "한국도로교통공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "경찰청",
+     "parent": null,
+     "id": "C0064"
+    },
+    {
+     "name": "한국도박문제예방치유원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0922"
+    },
+    {
+     "name": "한국동서발전(주)",
+     "type": "공기업(시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0066"
+    },
+    {
+     "name": "한국등산·트레킹지원센터",
+     "type": "기타공공기관",
+     "ministry": "산림청",
+     "parent": null,
+     "id": "C0844"
+    },
+    {
+     "name": "한국디자인진흥원",
+     "type": "기타공공기관",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0184"
+    },
+    {
+     "name": "한국로봇산업진흥원",
+     "type": "기타공공기관",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0450"
+    },
+    {
+     "name": "한국마사회",
+     "type": "공기업(준시장형)",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0185"
+    },
+    {
+     "name": "한국마약퇴치운동본부",
+     "type": "기타공공기관",
+     "ministry": "식품의약품안전처",
+     "parent": null,
+     "id": "C0571"
+    },
+    {
+     "name": "한국무역보험공사",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0222"
+    },
+    {
+     "name": "한국문학번역원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0188"
+    },
+    {
+     "name": "한국문화관광연구원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0189"
+    },
+    {
+     "name": "한국문화예술교육진흥원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0320"
+    },
+    {
+     "name": "한국문화예술위원회",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0190"
+    },
+    {
+     "name": "한국문화정보원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0663"
+    },
+    {
+     "name": "한국문화진흥주식회사",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0192"
+    },
+    {
+     "name": "한국물기술인증원",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C1335"
+    },
+    {
+     "name": "한국발명진흥회",
+     "type": "기타공공기관",
+     "ministry": "지식재산처",
+     "parent": null,
+     "id": "C0348"
+    },
+    {
+     "name": "한국방송광고진흥공사",
+     "type": "기타공공기관",
+     "ministry": "방송미디어통신위원회",
+     "parent": null,
+     "id": "C0196"
+    },
+    {
+     "name": "한국방송통신전파진흥원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0187"
+    },
+    {
+     "name": "한국법무보호복지공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "법무부",
+     "parent": null,
+     "id": "C0152"
+    },
+    {
+     "name": "한국법제연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0198"
+    },
+    {
+     "name": "한국벤처투자",
+     "type": "기타공공기관",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0199"
+    },
+    {
+     "name": "한국보건복지인재원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0070"
+    },
+    {
+     "name": "한국보건사회연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0200"
+    },
+    {
+     "name": "한국보건산업진흥원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0201"
+    },
+    {
+     "name": "한국보건의료연구원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0662"
+    },
+    {
+     "name": "한국보건의료인국가시험원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0202"
+    },
+    {
+     "name": "한국보훈복지의료공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "국가보훈부",
+     "parent": null,
+     "id": "C0203"
+    },
+    {
+     "name": "한국부동산원",
+     "type": "공기업(준시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0150"
+    },
+    {
+     "name": "한국사학진흥재단",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0205"
+    },
+    {
+     "name": "한국사회보장정보원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0411"
+    },
+    {
+     "name": "한국사회복지협의회",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0377"
+    },
+    {
+     "name": "한국사회적기업진흥원",
+     "type": "기타공공기관",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0456"
+    },
+    {
+     "name": "한국산림복지진흥원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "산림청",
+     "parent": null,
+     "id": "C1055"
+    },
+    {
+     "name": "한국산업기술기획평가원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0397"
+    },
+    {
+     "name": "한국산업기술시험원",
+     "type": "기타공공기관",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0076"
+    },
+    {
+     "name": "한국산업기술진흥원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0393"
+    },
+    {
+     "name": "한국산업단지공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0208"
+    },
+    {
+     "name": "한국산업안전보건공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0209"
+    },
+    {
+     "name": "한국산업은행",
+     "type": "기타공공기관",
+     "ministry": "금융위원회",
+     "parent": null,
+     "id": "C0210"
+    },
+    {
+     "name": "한국산업인력공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0211"
+    },
+    {
+     "name": "한국상하수도협회",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0620"
+    },
+    {
+     "name": "한국생명존중희망재단",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1367"
+    },
+    {
+     "name": "한국서부발전(주)",
+     "type": "공기업(시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0082"
+    },
+    {
+     "name": "한국석유공사",
+     "type": "공기업(시장형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0214"
+    },
+    {
+     "name": "한국석유관리원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0215"
+    },
+    {
+     "name": "한국세라믹기술원",
+     "type": "기타공공기관",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C0103"
+    },
+    {
+     "name": "한국소방산업기술원",
+     "type": "기타공공기관",
+     "ministry": "소방청",
+     "parent": null,
+     "id": "C0217"
+    },
+    {
+     "name": "한국소비자원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "공정거래위원회",
+     "parent": null,
+     "id": "C0218"
+    },
+    {
+     "name": "한국수력원자력(주)",
+     "type": "공기업(시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0220"
+    },
+    {
+     "name": "한국수목원정원관리원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "산림청",
+     "parent": null,
+     "id": "C1107"
+    },
+    {
+     "name": "한국수산자원공단",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0455"
+    },
+    {
+     "name": "한국수자원공사",
+     "type": "공기업(준시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0221"
+    },
+    {
+     "name": "한국수자원조사기술원",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C1127"
+    },
+    {
+     "name": "한국수출입은행",
+     "type": "기타공공기관",
+     "ministry": "재정경제부",
+     "parent": null,
+     "id": "C0223"
+    },
+    {
+     "name": "한국수치모델개발원",
+     "type": "기타공공기관",
+     "ministry": "기상청",
+     "parent": null,
+     "id": "C1330"
+    },
+    {
+     "name": "한국스포츠레저(주)",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C1410"
+    },
+    {
+     "name": "한국승강기안전공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "행정안전부",
+     "parent": null,
+     "id": "C0224"
+    },
+    {
+     "name": "한국식품산업클러스터진흥원",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C1138"
+    },
+    {
+     "name": "한국식품안전관리인증원",
+     "type": "기타공공기관",
+     "ministry": "식품의약품안전처",
+     "parent": null,
+     "id": "C1100"
+    },
+    {
+     "name": "한국양성평등교육진흥원",
+     "type": "기타공공기관",
+     "ministry": "성평등가족부",
+     "parent": null,
+     "id": "C0594"
+    },
+    {
+     "name": "한국어촌어항공단",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0335"
+    },
+    {
+     "name": "한국언론진흥재단",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0412"
+    },
+    {
+     "name": "한국에너지공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0097"
+    },
+    {
+     "name": "한국에너지기술평가원",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0389"
+    },
+    {
+     "name": "한국에너지정보문화재단",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0233"
+    },
+    {
+     "name": "한국여성과학기술인육성재단",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0901"
+    },
+    {
+     "name": "한국여성인권진흥원",
+     "type": "기타공공기관",
+     "ministry": "성평등가족부",
+     "parent": null,
+     "id": "C0902"
+    },
+    {
+     "name": "한국여성정책연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0231"
+    },
+    {
+     "name": "한국연구재단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0388"
+    },
+    {
+     "name": "정보통신기획평가원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "과학기술정보통신부",
+     "parent": "한국연구재단",
+     "id": "C0908"
+    },
+    {
+     "name": "한국영상자료원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0232"
+    },
+    {
+     "name": "한국영유아보육·교육진흥원",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0849"
+    },
+    {
+     "name": "한국예술인복지재단",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0868"
+    },
+    {
+     "name": "한국원산지정보원",
+     "type": "기타공공기관",
+     "ministry": "관세청",
+     "parent": null,
+     "id": "C0916"
+    },
+    {
+     "name": "한국원자력안전기술원",
+     "type": "기타공공기관",
+     "ministry": "원자력안전위원회",
+     "parent": null,
+     "id": "C0234"
+    },
+    {
+     "name": "한국원자력안전재단",
+     "type": "기타공공기관",
+     "ministry": "원자력안전위원회",
+     "parent": null,
+     "id": "C0932"
+    },
+    {
+     "name": "한국원자력의학원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0104"
+    },
+    {
+     "name": "동남권원자력의학원",
+     "type": "기타공공기관",
+     "ministry": "과학기술정보통신부",
+     "parent": "한국원자력의학원",
+     "id": "C0448"
+    },
+    {
+     "name": "한국원자력통제기술원",
+     "type": "기타공공기관",
+     "ministry": "원자력안전위원회",
+     "parent": null,
+     "id": "C0020"
+    },
+    {
+     "name": "한국원자력환경공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0371"
+    },
+    {
+     "name": "한국의료기기안전정보원",
+     "type": "기타공공기관",
+     "ministry": "식품의약품안전처",
+     "parent": null,
+     "id": "C0865"
+    },
+    {
+     "name": "한국의료분쟁조정중재원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0870"
+    },
+    {
+     "name": "한국의약품안전관리원",
+     "type": "기타공공기관",
+     "ministry": "식품의약품안전처",
+     "parent": null,
+     "id": "C0862"
+    },
+    {
+     "name": "한국인터넷진흥원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0399"
+    },
+    {
+     "name": "한국임업진흥원",
+     "type": "기타공공기관",
+     "ministry": "산림청",
+     "parent": null,
+     "id": "C0857"
+    },
+    {
+     "name": "한국자산관리공사",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "금융위원회",
+     "parent": null,
+     "id": "C0240"
+    },
+    {
+     "name": "한국잡월드",
+     "type": "기타공공기관",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0859"
+    },
+    {
+     "name": "한국장애인개발원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C0243"
+    },
+    {
+     "name": "한국장애인고용공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "고용노동부",
+     "parent": null,
+     "id": "C0242"
+    },
+    {
+     "name": "한국장학재단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0415"
+    },
+    {
+     "name": "한국재정정보원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기획예산처",
+     "parent": null,
+     "id": "C1042"
+    },
+    {
+     "name": "한국저작권보호원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C1049"
+    },
+    {
+     "name": "한국저작권위원회",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0390"
+    },
+    {
+     "name": "한국전기안전공사",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0244"
+    },
+    {
+     "name": "한국전력거래소",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0246"
+    },
+    {
+     "name": "한국전력공사",
+     "type": "공기업(시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0247"
+    },
+    {
+     "name": "한국전력국제원자력대학원대학교",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C1070"
+    },
+    {
+     "name": "한국전력기술주식회사",
+     "type": "공기업(준시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0248"
+    },
+    {
+     "name": "한국제품안전관리원",
+     "type": "기타공공기관",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C1124"
+    },
+    {
+     "name": "한국조세재정연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0256"
+    },
+    {
+     "name": "한국조폐공사",
+     "type": "공기업(준시장형)",
+     "ministry": "재정경제부",
+     "parent": null,
+     "id": "C0257"
+    },
+    {
+     "name": "한국주택금융공사",
+     "type": "준정부기관(기금관리형)",
+     "ministry": "금융위원회",
+     "parent": null,
+     "id": "C0258"
+    },
+    {
+     "name": "한국중부발전(주)",
+     "type": "공기업(시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0259"
+    },
+    {
+     "name": "한국중소벤처기업유통원",
+     "type": "기타공공기관",
+     "ministry": "중소벤처기업부",
+     "parent": null,
+     "id": "C0126"
+    },
+    {
+     "name": "한국지능정보사회진흥원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "과학기술정보통신부",
+     "parent": null,
+     "id": "C0392"
+    },
+    {
+     "name": "한국지식재산보호원",
+     "type": "기타공공기관",
+     "ministry": "지식재산처",
+     "parent": null,
+     "id": "C0416"
+    },
+    {
+     "name": "한국지식재산연구원",
+     "type": "기타공공기관",
+     "ministry": "지식재산처",
+     "parent": null,
+     "id": "C0407"
+    },
+    {
+     "name": "한국지역난방공사",
+     "type": "공기업(시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0261"
+    },
+    {
+     "name": "한국직업능력연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0264"
+    },
+    {
+     "name": "한국철도공사",
+     "type": "공기업(준시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0268"
+    },
+    {
+     "name": "한국청소년상담복지개발원",
+     "type": "기타공공기관",
+     "ministry": "성평등가족부",
+     "parent": null,
+     "id": "C0278"
+    },
+    {
+     "name": "한국청소년정책연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0276"
+    },
+    {
+     "name": "한국청소년활동진흥원",
+     "type": "기타공공기관",
+     "ministry": "성평등가족부",
+     "parent": null,
+     "id": "C0447"
+    },
+    {
+     "name": "한국체육산업개발(주)",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0280"
+    },
+    {
+     "name": "한국출판문화산업진흥원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0149"
+    },
+    {
+     "name": "한국치산기술협회",
+     "type": "기타공공기관",
+     "ministry": "산림청",
+     "parent": null,
+     "id": "C1386"
+    },
+    {
+     "name": "한국콘텐츠진흥원",
+     "type": "기타공공기관",
+     "ministry": "문화체육관광부",
+     "parent": null,
+     "id": "C0395"
+    },
+    {
+     "name": "한국탄소산업진흥원",
+     "type": "기타공공기관",
+     "ministry": "산업통상부",
+     "parent": null,
+     "id": "C1368"
+    },
+    {
+     "name": "한국토지주택공사",
+     "type": "공기업(준시장형)",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0396"
+    },
+    {
+     "name": "한국투자공사",
+     "type": "기타공공기관",
+     "ministry": "재정경제부",
+     "parent": null,
+     "id": "C0284"
+    },
+    {
+     "name": "한국특허기술진흥원",
+     "type": "기타공공기관",
+     "ministry": "지식재산처",
+     "parent": null,
+     "id": "C0858"
+    },
+    {
+     "name": "한국특허전략개발원",
+     "type": "기타공공기관",
+     "ministry": "지식재산처",
+     "parent": null,
+     "id": "C0899"
+    },
+    {
+     "name": "한국특허정보원",
+     "type": "기타공공기관",
+     "ministry": "지식재산처",
+     "parent": null,
+     "id": "C0340"
+    },
+    {
+     "name": "한국학중앙연구원",
+     "type": "기타공공기관",
+     "ministry": "교육부",
+     "parent": null,
+     "id": "C0290"
+    },
+    {
+     "name": "한국한의약진흥원",
+     "type": "기타공공기관",
+     "ministry": "보건복지부",
+     "parent": null,
+     "id": "C1053"
+    },
+    {
+     "name": "한국항로표지기술원",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0373"
+    },
+    {
+     "name": "한국해양과학기술원",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0297"
+    },
+    {
+     "name": "극지연구소",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": "한국해양과학기술원",
+     "id": "C0383"
+    },
+    {
+     "name": "선박해양플랜트연구소",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": "한국해양과학기술원",
+     "id": "C0905"
+    },
+    {
+     "name": "한국해양교통안전공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0087"
+    },
+    {
+     "name": "한국해양수산개발원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0295"
+    },
+    {
+     "name": "한국해양수산연수원",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0296"
+    },
+    {
+     "name": "한국해양조사협회",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0654"
+    },
+    {
+     "name": "한국해양진흥공사",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C1119"
+    },
+    {
+     "name": "한국해외인프라도시개발지원공사",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C1131"
+    },
+    {
+     "name": "한국행정연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0298"
+    },
+    {
+     "name": "한국형사·법무정책연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0299"
+    },
+    {
+     "name": "한국환경공단",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0400"
+    },
+    {
+     "name": "한국환경보전원",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C1062"
+    },
+    {
+     "name": "한국환경산업기술원",
+     "type": "준정부기관(위탁집행형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0391"
+    },
+    {
+     "name": "한국환경연구원",
+     "type": "기타공공기관",
+     "ministry": "국무조정실",
+     "parent": null,
+     "id": "C0302"
+    },
+    {
+     "name": "한식진흥원",
+     "type": "기타공공기관",
+     "ministry": "농림축산식품부",
+     "parent": null,
+     "id": "C0920"
+    },
+    {
+     "name": "한전KDN",
+     "type": "공기업(준시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0306"
+    },
+    {
+     "name": "한전KPS(주)",
+     "type": "공기업(준시장형)",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0305"
+    },
+    {
+     "name": "한전MCS(주)",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C1352"
+    },
+    {
+     "name": "한전원자력연료주식회사",
+     "type": "기타공공기관",
+     "ministry": "기후에너지환경부",
+     "parent": null,
+     "id": "C0236"
+    },
+    {
+     "name": "항공안전기술원",
+     "type": "기타공공기관",
+     "ministry": "국토교통부",
+     "parent": null,
+     "id": "C0900"
+    },
+    {
+     "name": "해양수산과학기술진흥원",
+     "type": "기타공공기관",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0374"
+    },
+    {
+     "name": "해양환경공단",
+     "type": "공기업(준시장형)",
+     "ministry": "해양수산부",
+     "parent": null,
+     "id": "C0533"
+    }
+   ]
+  },
+  "local_enterprises": {
+   "source": "https://www.cleaneye.go.kr/siteGuide/pubCompStatus.do",
+   "as_of": "2026-06-30",
+   "count": 167,
+   "items": [
+    {
+     "name": "서울교통공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "서울주택도시공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "서울에너지공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "서울농수산식품공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "서울시설공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "서울물재생시설공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "종로구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "중구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "용산구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "성동구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "광진구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "동대문구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "중랑구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "성북구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "강북구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "도봉구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "노원구시설관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "은평구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "서대문구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "마포구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "양천구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "강서구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "구로구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "금천구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "영등포구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "동작구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "관악구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "강남구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "송파구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "강동구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "부산교통공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "부산도시공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "부산관광공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "부산시설공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "부산환경공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "부산광역시 남구 시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "기장군도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "대구교통공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "대구도시개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "대구농수산물유통관리공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "대구공공시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "대구달성군시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천교통공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "인천도시공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "인천관광공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "인천시설공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천환경공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천광역시중구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천광역시 미추홀구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천광역시남동구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천광역시부평구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천광역시계양구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천광역시서구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천광역시연수구시설안전관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "인천광역시강화군시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "광주교통공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "광주광역시도시공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "광주광역시 관광공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "광주환경공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "광주광역시서구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "광주광역시북구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "광주광산구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "광주광역시남구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "대전교통공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "대전도시공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "대전관광공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "대전시시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "울산도시공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "울산시설공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "울산광역시중구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "울산광역시남구도시관리공단(시설)",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "울산광역시북구시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "울주군시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "세종특별자치시시설관리공단",
+     "type": "공단",
+     "region": "광역"
+    },
+    {
+     "name": "세종도시교통공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "경기주택도시공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "경기관광공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "경기평택항만공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "경기교통공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "수원도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "성남도시개발공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "고양도시관리공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "부천도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "용인도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "안산도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "안양도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "남양주도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "의정부도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "평택도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "시흥도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "화성도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "광명도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "파주도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "군포도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "광주도시관리공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "김포도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "구리도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "구리농수산물공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "양주도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "포천도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "오산도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "하남도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "의왕도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "과천도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "여주도시공사(시설)",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "양평공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "이천시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "안성시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "동두천시 시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "가평군시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "연천군시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "강원특별자치도개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "춘천도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "강릉관광개발공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "원주시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "동해시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "태백시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "속초시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "영월군시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "평창군시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "정선군시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "충북개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "청주도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "단양관광공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "충주시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "충청남도개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "천안도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "당진도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "보령시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "아산시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "서산시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "부여군시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "전북개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "장수한우지방공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "전주시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "익산시도시관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "완주군시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "전남개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "여수시도시관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "완도해양치유관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "경상북도개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "경상북도문화관광공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "구미도시공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "문경관광공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "영양고추유통공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "청도공영사업공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "포항시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "경주시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "김천시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "안동시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "영천시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "경상남도개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "통영관광개발공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "김해시도시개발공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "거제해양관광개발공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "함안지방공사",
+     "type": "공사",
+     "region": "기초"
+    },
+    {
+     "name": "창원시설공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "창원레포츠파크",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "진주시 시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "사천시 시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "양산시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "창녕군시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "합천군 시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "밀양시시설관리공단",
+     "type": "공단",
+     "region": "기초"
+    },
+    {
+     "name": "제주특별자치도개발공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "제주관광공사",
+     "type": "공사",
+     "region": "광역"
+    },
+    {
+     "name": "제주에너지공사",
+     "type": "공사",
+     "region": "광역"
+    }
+   ],
+   "note": "지방공기업법에 따른 지방공사·지방공단(직영기업은 지자체 자체라 제외)"
+  },
+  "local_invested": {
+   "source": "https://www.cleaneye.go.kr/siteGuide/iptCompStatus.do",
+   "as_of": "2026-06-30",
+   "count": 894,
+   "items": [
+    {
+     "name": "서울의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 서울경제진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "세종문화회관",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울시여성가족재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울시복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울시립교향악단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울디자인재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 서울미래인재재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울특별시평생교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울특별시50플러스재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 서울에이아이재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "120다산콜재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서울관광재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 서울투자진흥재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 종로문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 종로복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 중구문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 중구인재육성장학재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 용산복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 용산문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "성동미래일자리(주)",
+     "type": "출자기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 성동문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 성동구인재육성장학재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 광진문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 광진복지재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "동대문문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 중랑문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "성북문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 성북복지재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "강북구꿈나무키움장학재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "강북문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "도봉문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "노원어르신행복주식회사",
+     "type": "출자기관",
+     "region": "성동구"
+    },
+    {
+     "name": "노원교육복지재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "노원환경재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 노원문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "은평구민장학재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "은평문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "마포문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "마포인재육성장학재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 마포복지재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "양천사랑복지재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "재단법인 양천문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "강서희망나눔복지재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "구로문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "구로희망복지재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "구로구장학회",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "금천일자리 주식회사",
+     "type": "출자기관",
+     "region": "성동구"
+    },
+    {
+     "name": "금천미래장학회",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "금천문화재단",
+     "type": "출연기관",
+     "region": "성동구"
+    },
+    {
+     "name": "영등포문화재단",
+     "type": "출연기관",
+     "region": "영등포구"
+    },
+    {
+     "name": "재단법인 영등포구미래교육재단",
+     "type": "출연기관",
+     "region": "영등포구"
+    },
+    {
+     "name": "대한민국동작주식회사",
+     "type": "출자기관",
+     "region": "동작구"
+    },
+    {
+     "name": "동작복지재단",
+     "type": "출연기관",
+     "region": "동작구"
+    },
+    {
+     "name": "동작문화재단",
+     "type": "출연기관",
+     "region": "동작구"
+    },
+    {
+     "name": "관악일자리행복 주식회사",
+     "type": "출자기관",
+     "region": "관악구"
+    },
+    {
+     "name": "재단법인 관악문화재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "재단법인 관악중소벤처진흥원",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "재단법인 관악문화재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "서초여성일자리주식회사",
+     "type": "출자기관",
+     "region": "관악구"
+    },
+    {
+     "name": "서초다산장학재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "우면산내셔널트러스트",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "서초문화재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "재단법인 서초복지돌봄재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "강남문화재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "강남복지재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "송파구인재육성장학재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "재단법인 송파문화재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "재단법인 강동문화재단",
+     "type": "출연기관",
+     "region": "관악구"
+    },
+    {
+     "name": "(주)벡스코",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "아시아드CC(주)",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산경제진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인부산광역시글로벌도시재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 부산디자인진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 부산연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 부산광역시사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산여성가족과 평생교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산정보산업진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "영화의전당",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 부산과학기술고등교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산문화회관",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 부산기술창업투자원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "중구장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산서구장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "행복영도장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산진구장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 부산진문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "동래장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "남구장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 부산남구문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산북구장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 부산기술창업투자원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "금정문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산강서구장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 연제구상권활성화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "수영구장학재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "부산사상구장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "(주)엑스코",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "대구의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "대구신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "대구테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 대구디지털혁신진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 대구문화예술진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 대구정책연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "대구광역시 행복진흥사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "대구중구도심재생문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 대구동구교육재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "동구문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 서구인재육성재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 대구광역시북구청소년교육진흥재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "행복북구문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "수성문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 수성미래교육재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 달서인재육성장학재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "달서문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 달성교육재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "달성복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "달성문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 군위문화관광재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천스마트시티(주)",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천투자펀드",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천종합에너지(주)",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천광역시의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 인천테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천글로벌캠퍼스운영재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 인천광역시 여성가족재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 인천인재평생교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 인천광역시 사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "중구월디장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 인천중구문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천동구장학재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 연수큰재장학재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 연수문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 연수구청소년재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천광역시부평구문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "인천광역시계양구인재양성장학교육재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서동이장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서구문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 인천서해구복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 강화군복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "남동스마트밸리개발 주식회사",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 남동문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 옹진복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 옹진군인재육성재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "한국씨이에스(주)",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "광주광역시 경제진흥상생일자리재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 광주미래차모빌리티진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "광주광역시 기후에너지진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 광주디자인진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "광주광역시광주문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "광주신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 광주광역시 여성가족재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 글로벌광주방송재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "광주정보문화산업진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "광주테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 광주광역시인재평생교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 광주광역시 사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 광주연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "광산장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "광주서구장학재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 광주광역시동구문화관광재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "광주남구로컬푸드센터",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "대전투자금융 주식회사",
+     "type": "출자기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 대전일자리경제진흥원",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "대전고암미술문화재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "정보문화산업진흥원",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "대전문화재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 대전연구원",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 대전광역시 사회서비스원",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "대전신용보증재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 대전청년내일재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "대전테크노파크",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "대전평생교육진흥원",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 한국효문화진흥원",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 대전디자인진흥원",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 대전과학산업진흥원",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "동구차세대인재육성장학재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "서구인재육성장학재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "유성구행복누리재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 대덕문화관광재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 대덕경제재단",
+     "type": "출연기관",
+     "region": "대전"
+    },
+    {
+     "name": "재단법인 울산경제일자리진흥원",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "재단법인 울산연구원",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "울산신용보증재단",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "울산테크노파크",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "재단법인 울산광역시 복지가족진흥사회서비스원",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "울산정보산업진흥원",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "재단법인 울산문화관광재단",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "재단법인 2028울산국제정원박람회조직위원회",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "고래문화재단",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "울산광역시 남구장학재단",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "울산광역시북구교육진흥재단",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "주식회사 울산복합도시개발",
+     "type": "출자기관",
+     "region": "울산"
+    },
+    {
+     "name": "재단법인 울주문화재단",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "재단법인 울주복지재단",
+     "type": "출연기관",
+     "region": "울산"
+    },
+    {
+     "name": "농업회사법인세종로컬푸드(주)",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "주식회사 세종스마트그린",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "세종벤처밸리산업단지 주식회사",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "세종신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 세종시문화관광재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 세종특별자치시 사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 세종테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 세종일자리경제진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 세종연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "(주)킨텍스",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "코리아경기도주식회사",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기도평생교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기도수원월드컵경기장관리재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경기도 농수산진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경기도여성가족재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경기도미래세대재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기콘텐츠진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기대진테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "한국도자재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기도경제과학진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경기아트센터",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기도의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경기도사회적경제원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기도일자리재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "차세대융합기술연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경기도시장상권진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경기도사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경기환경에너지진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 수원시장학재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "수원시국제교류센터",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "수원FC",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "수원시정연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 수원시청소년청년재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "수원문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 수원도시재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 수원컨벤션센터",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 고양산업진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 고양국제박람회재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "고양문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "고양시청소년재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 고양연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "성남시장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 성남산업진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "성남문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 성남시청소년청년재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "성남시복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "성남시상권활성화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "성남시의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 성남시정연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경기용인테크노밸리(주)",
+     "type": "출자기관",
+     "region": "용인시"
+    },
+    {
+     "name": "재단법인 용인시장학재단",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "재단법인 용인시산업진흥원",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "용인시자원봉사센터",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "재단법인 용인시시민프로축구단",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "용인문화재단",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "용인시청소년미래재단",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "용인시정연구원",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "재단법인 부천산업진흥원",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "부천문화재단",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "한국만화영상진흥원",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "부천장학재단",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "부천시여성청소년재단",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "재단법인 부천아트센터",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "재단법인 부천시정연구원",
+     "type": "출연기관",
+     "region": "용인시"
+    },
+    {
+     "name": "안산도시개발(주)",
+     "type": "출자기관",
+     "region": "안산시"
+    },
+    {
+     "name": "안산환경재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 안산시청소년재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "안산문화재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "안산인재육성재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 안산시 상권활성화재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 안산미래연구원",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 남양주시복지재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "남양주시정연구원",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 남양주문화재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 안양산업진흥원",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 안양시 인재육성재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "안양문화예술재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "안양시청소년재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "안양시민프로축구단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 안양 군포 의왕 과천 공동급식지원센터",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "화성시인재육성재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "화성시문화관광재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인화성푸드통합지원센터",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 화성시여성가족청소년재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 화성시사회복지재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 화성시 환경재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 화성산업진흥원",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 화성에프씨",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 화성시연구원",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "평택복지재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "평택시청소년재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 평택시장학재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "평택시국제교류재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 평택시문화재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "재단법인 평택시로컬푸드재단",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "평택산업진흥원",
+     "type": "출연기관",
+     "region": "안산시"
+    },
+    {
+     "name": "의정부리듬시티(주)",
+     "type": "출자기관",
+     "region": "의정부시"
+    },
+    {
+     "name": "의정부리듬시티자산관리(주)",
+     "type": "출자기관",
+     "region": "의정부시"
+    },
+    {
+     "name": "의정부시민장학회",
+     "type": "출연기관",
+     "region": "의정부시"
+    },
+    {
+     "name": "재단법인 의정부문화관광재단",
+     "type": "출연기관",
+     "region": "의정부시"
+    },
+    {
+     "name": "재단법인 의정부도시교육재단",
+     "type": "출연기관",
+     "region": "의정부시"
+    },
+    {
+     "name": "(주)시흥매화산단개발",
+     "type": "출자기관",
+     "region": "시흥시"
+    },
+    {
+     "name": "재단법인 시흥시인재양성재단",
+     "type": "출연기관",
+     "region": "시흥시"
+    },
+    {
+     "name": "시흥산업진흥원",
+     "type": "출연기관",
+     "region": "시흥시"
+    },
+    {
+     "name": "시흥도시재생지원센터",
+     "type": "출연기관",
+     "region": "시흥시"
+    },
+    {
+     "name": "재단법인 시흥시청소년청년재단",
+     "type": "출연기관",
+     "region": "시흥시"
+    },
+    {
+     "name": "재단법인 시흥시정연구원",
+     "type": "출연기관",
+     "region": "시흥시"
+    },
+    {
+     "name": "(주)파주장단콩웰빙마루",
+     "type": "출자기관",
+     "region": "파주시"
+    },
+    {
+     "name": "파주디엠지곤돌라(주)",
+     "type": "출자기관",
+     "region": "파주시"
+    },
+    {
+     "name": "파주시행복장학회",
+     "type": "출연기관",
+     "region": "파주시"
+    },
+    {
+     "name": "재단법인 파주시청소년재단",
+     "type": "출연기관",
+     "region": "파주시"
+    },
+    {
+     "name": "재단법인 파주문화재단",
+     "type": "출연기관",
+     "region": "파주시"
+    },
+    {
+     "name": "김포빅데이터(주)",
+     "type": "출자기관",
+     "region": "김포시"
+    },
+    {
+     "name": "김포시민장학회",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "김포복지재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "재단법인 김포시청소년재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "김포문화재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "재단법인 김포산업지원센터",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "재단법인 김포에프씨",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "광명시인재육성재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "광명시자원봉사센터",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "광명문화재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "광명시청소년재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "광주시민장학회",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "재단법인 광주시문화재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "군포사랑장학회",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "군포문화재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "군포산업진흥원",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "재단법인 군포시청소년재단",
+     "type": "출연기관",
+     "region": "김포시"
+    },
+    {
+     "name": "오산운암뜰도시개발프로젝트금융투자 주식회사",
+     "type": "출자기관",
+     "region": "오산시"
+    },
+    {
+     "name": "오산문화재단",
+     "type": "출연기관",
+     "region": "오산시"
+    },
+    {
+     "name": "오산교육재단",
+     "type": "출연기관",
+     "region": "오산시"
+    },
+    {
+     "name": "재단법인 이천시청소년재단",
+     "type": "출연기관",
+     "region": "오산시"
+    },
+    {
+     "name": "재단법인 이천시자원봉사센터",
+     "type": "출연기관",
+     "region": "오산시"
+    },
+    {
+     "name": "재단법인 이천문화재단",
+     "type": "출연기관",
+     "region": "오산시"
+    },
+    {
+     "name": "양주역세권개발피에프브이주식회사",
+     "type": "출자기관",
+     "region": "양주시"
+    },
+    {
+     "name": "양주시희망장학재단",
+     "type": "출연기관",
+     "region": "양주시"
+    },
+    {
+     "name": "양주문화관광재단",
+     "type": "출연기관",
+     "region": "양주시"
+    },
+    {
+     "name": "주식회사 안성테크노밸리",
+     "type": "출자기관",
+     "region": "안성시"
+    },
+    {
+     "name": "안성시민장학회",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 안성산업진흥원",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 구리시청소년재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 구리시상권활성화재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 구리문화재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 포천시 농업재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 포천문화관광재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 포천시청소년재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "의왕시인재육성재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 의왕시청소년재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 하남교육재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "하남문화재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "하남시자원봉사센터",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "푸르메여주팜 주식회사",
+     "type": "출자기관",
+     "region": "안성시"
+    },
+    {
+     "name": "여주시인재육성장학회",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 여주세종문화관광재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 양평군장학재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "세미원",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인양평문화재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "과천시애향장학회",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 과천시청소년재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "재단법인 과천문화재단",
+     "type": "출연기관",
+     "region": "안성시"
+    },
+    {
+     "name": "자나라인(주)",
+     "type": "출자기관",
+     "region": "가평군"
+    },
+    {
+     "name": "가평군복지재단",
+     "type": "출연기관",
+     "region": "가평군"
+    },
+    {
+     "name": "재단법인 가평군 인재육성재단",
+     "type": "출연기관",
+     "region": "가평군"
+    },
+    {
+     "name": "연천군청소년육성재단",
+     "type": "출연기관",
+     "region": "가평군"
+    },
+    {
+     "name": "(주)강원심층수",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "주식회사 강원중도개발공사",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "태백가덕산풍력발전 주식회사",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "주식회사 강원수출",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 강원특별자치도경제진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 강원인재원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "한국기후변화연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "스크립스코리아항체연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "한국여성수련원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원특별자치도원주의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원특별자치도강릉의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원특별자치도속초의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원특별자치도삼척의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "강원특별자치도영월의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 강원디자인진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 강원혁신도시발전지원센터",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 강원역사문화연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 2018평창기념재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 강원특별자치도 사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 강원관광재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "춘천학곡도시개발(주)",
+     "type": "출자기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "재단법인 춘천문화재단",
+     "type": "출연기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "재단법인 강원정보문화산업진흥원",
+     "type": "출연기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "춘천바이오산업진흥원",
+     "type": "출연기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "재단법인 춘천레저태권도조직위원회",
+     "type": "출연기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "재단법인 춘천인재육성장학재단",
+     "type": "출연기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "재단법인 춘천지역먹거리통합지원센터",
+     "type": "출연기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "재단법인 춘천시 주민자치지원센터",
+     "type": "출연기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "재단법인 춘천미래동행재단",
+     "type": "출연기관",
+     "region": "춘천시"
+    },
+    {
+     "name": "원주화훼특화관광단지개발(주)",
+     "type": "출자기관",
+     "region": "원주시"
+    },
+    {
+     "name": "원주부론일반산업단지주식회사",
+     "type": "출자기관",
+     "region": "원주시"
+    },
+    {
+     "name": "원주문화재단",
+     "type": "출연기관",
+     "region": "원주시"
+    },
+    {
+     "name": "재단법인 원주의료기기산업진흥원",
+     "type": "출연기관",
+     "region": "원주시"
+    },
+    {
+     "name": "재단법인 원주미래산업진흥원",
+     "type": "출연기관",
+     "region": "원주시"
+    },
+    {
+     "name": "(주)강릉농산물도매시장",
+     "type": "출자기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "강릉과학산업진흥원",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "강릉문화재단",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "재단법인 강릉시 미래인재육성재단",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "재단법인 강릉시민축구단",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "재단법인 율곡국학진흥원",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "북방물류산업진흥원",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "재단법인 동해시민장학재단",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "동해문화관광재단",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "태백시복지재단",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "태백시민향토장학회",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "재단법인 태백시문화재단",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "재단법인 속초문화관광재단",
+     "type": "출연기관",
+     "region": "강릉시"
+    },
+    {
+     "name": "(주)블랙밸리컨트리클럽",
+     "type": "출자기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "재단법인 삼척향토재단",
+     "type": "출연기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "삼척시도계장학재단",
+     "type": "출연기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "원덕읍향토장학회",
+     "type": "출연기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "재단법인 삼척관광문화재단",
+     "type": "출연기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "홍천메디칼허브연구소",
+     "type": "출연기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "홍천문화재단",
+     "type": "출연기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "횡성인재육성장학회",
+     "type": "출연기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "재단법인 횡성문화관광재단",
+     "type": "출연기관",
+     "region": "삼척시"
+    },
+    {
+     "name": "(주)영월에너지스테이션",
+     "type": "출자기관",
+     "region": "영월군"
+    },
+    {
+     "name": "영월장학회",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 영월산업진흥원",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 영월문화관광재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 평창인재육성장학재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 평창유산재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 평창관광문화재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 평창푸드통합지원센터",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "정선장학회",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "정선아리랑문화재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 정선군상권활성화재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 정선의료재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "철원플라즈마산업기술연구원",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "철원장학회",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 철원문화재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "나라",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "화천군인재육성재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 화천한옥학교",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 화천군청정산업진흥재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 양구문화재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "재단법인 양구군스포츠재단",
+     "type": "출연기관",
+     "region": "영월군"
+    },
+    {
+     "name": "(주)아름다운인제관광",
+     "type": "출자기관",
+     "region": "인제군"
+    },
+    {
+     "name": "인제군문화재단",
+     "type": "출연기관",
+     "region": "인제군"
+    },
+    {
+     "name": "고성향토장학회",
+     "type": "출연기관",
+     "region": "인제군"
+    },
+    {
+     "name": "재단법인 고성문화재단",
+     "type": "출연기관",
+     "region": "인제군"
+    },
+    {
+     "name": "재단법인 해양심층수산업 고성진흥원",
+     "type": "출연기관",
+     "region": "인제군"
+    },
+    {
+     "name": "양양군인재육성장학회",
+     "type": "출연기관",
+     "region": "인제군"
+    },
+    {
+     "name": "재단법인 양양문화재단",
+     "type": "출연기관",
+     "region": "인제군"
+    },
+    {
+     "name": "충북문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 충청북도역사문화연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충북연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충북신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 충북인재평생교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충청북도기업진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 충북과학기술혁신원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충청북도 청주의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충청북도 충주의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충북학사",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충북여성재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충북테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인오송바이오진흥재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충청북도사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "㈜청주테크노폴리스",
+     "type": "출자기관",
+     "region": "청주시"
+    },
+    {
+     "name": "주식회사 서오창테크노밸리",
+     "type": "출자기관",
+     "region": "청주시"
+    },
+    {
+     "name": "청주시문화산업진흥재단",
+     "type": "출연기관",
+     "region": "청주시"
+    },
+    {
+     "name": "청주복지재단",
+     "type": "출연기관",
+     "region": "청주시"
+    },
+    {
+     "name": "재단법인 청주시정연구원",
+     "type": "출연기관",
+     "region": "청주시"
+    },
+    {
+     "name": "재단법인 청주시활성화재단",
+     "type": "출연기관",
+     "region": "청주시"
+    },
+    {
+     "name": "충주드림파크개발 주식회사",
+     "type": "출자기관",
+     "region": "충주시"
+    },
+    {
+     "name": "충주비즈코어시티 주식회사",
+     "type": "출자기관",
+     "region": "충주시"
+    },
+    {
+     "name": "법현일반산업단지 주식회사",
+     "type": "출자기관",
+     "region": "충주시"
+    },
+    {
+     "name": "재단법인 충주문화관광재단",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "충주시장학회",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "제천시인재육성재단",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "재단법인 제천한방천연물산업진흥재단",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "재단법인 제천문화재단",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "재단법인 제천복지재단",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "보은군민장학회",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "옥천군장학회",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "영동군민장학회",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "재단법인 영동군 문화관광재단",
+     "type": "출연기관",
+     "region": "충주시"
+    },
+    {
+     "name": "증평군민장학회",
+     "type": "출연기관",
+     "region": "증평군"
+    },
+    {
+     "name": "증평복지재단",
+     "type": "출연기관",
+     "region": "증평군"
+    },
+    {
+     "name": "진천테크노폴리스개발 주식회사",
+     "type": "출자기관",
+     "region": "진천군"
+    },
+    {
+     "name": "진천메가폴리스개발 주식회사",
+     "type": "출자기관",
+     "region": "진천군"
+    },
+    {
+     "name": "진천군장학회",
+     "type": "출연기관",
+     "region": "진천군"
+    },
+    {
+     "name": "재단법인 생거진천문화재단",
+     "type": "출연기관",
+     "region": "진천군"
+    },
+    {
+     "name": "괴산군민장학회",
+     "type": "출연기관",
+     "region": "괴산군"
+    },
+    {
+     "name": "재단법인 괴산군문화예술체육진흥재단",
+     "type": "출연기관",
+     "region": "괴산군"
+    },
+    {
+     "name": "성본산업단지 주식회사",
+     "type": "출자기관",
+     "region": "음성군"
+    },
+    {
+     "name": "음성용산일반산업단지 주식회사",
+     "type": "출자기관",
+     "region": "음성군"
+    },
+    {
+     "name": "제2생극산업단지 주식회사",
+     "type": "출자기관",
+     "region": "음성군"
+    },
+    {
+     "name": "음성장학회",
+     "type": "출연기관",
+     "region": "음성군"
+    },
+    {
+     "name": "단양장학회",
+     "type": "출연기관",
+     "region": "음성군"
+    },
+    {
+     "name": "한국석회석신소재연구재단",
+     "type": "출연기관",
+     "region": "음성군"
+    },
+    {
+     "name": "충남연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충남역사문화연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 충남경제진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 충남콘텐츠진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충남신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 충남문화관광재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 충남평생교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "천안의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "공주의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "서산의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "홍성의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충남테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "충남사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 한국유교문화진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "천안북부일반산업단지 주식회사",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "천안제6산단 주식회사",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "천안사랑장학재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 천안시민프로축구단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "천안문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "천안복지재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 천안과학산업진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 천안시청소년재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "남공주산업단지개발 주식회사",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "공주시한마음장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 공주문화관광재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "만세보령장학회",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "보령축제관광재단",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "주식회사 아산하이테크밸리",
+     "type": "출자기관",
+     "region": "보령시"
+    },
+    {
+     "name": "선장그린컴플렉스 주식회사",
+     "type": "출자기관",
+     "region": "보령시"
+    },
+    {
+     "name": "아산신창산업단지개발 주식회사",
+     "type": "출자기관",
+     "region": "보령시"
+    },
+    {
+     "name": "아산리더스밸리산업단지개발 주식회사",
+     "type": "출자기관",
+     "region": "보령시"
+    },
+    {
+     "name": "재단법인 아산시먹거리재단",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "아산문화재단",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "아산시미래장학회",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "재단법인 아산시청소년재단",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "재단법인 헬스케어스파산업진흥원",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "대산그린컴플렉스 주식회사",
+     "type": "출자기관",
+     "region": "보령시"
+    },
+    {
+     "name": "대산3산업단지개발 주식회사",
+     "type": "출자기관",
+     "region": "보령시"
+    },
+    {
+     "name": "서산시복지재단",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "서산인재육성재단",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "재단법인 서산문화재단",
+     "type": "출연기관",
+     "region": "보령시"
+    },
+    {
+     "name": "농업회사법인(주)동부팜",
+     "type": "출자기관",
+     "region": "논산시"
+    },
+    {
+     "name": "논산시장학회",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 논산시청소년청년재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 논산문화관광재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 계룡시문화관광재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "계룡시애향장학회",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "당진문화재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "당진시복지재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "당진장학회",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 당진시청소년재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "금산교육사랑장학재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 금산인삼약초산업진흥원",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 금산문화관광축제재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "부여군굿뜨래장학회",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 백제문화재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 부여군지역공동체활성화재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 서천군지속가능지역재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 서천문화관광재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "청양사랑인재육성장학회",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 청양군 지역활성화재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 청양군청소년재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "홍성사랑장학회",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "재단법인 홍주문화관광재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "홍성군청소년복지재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "예산군청소년복지재단",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "예산사랑장학회",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "태안군사랑장학회",
+     "type": "출연기관",
+     "region": "논산시"
+    },
+    {
+     "name": "전북연구원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전북특별자치도평생교육장학진흥원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전북신용보증재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전북특별자치도경제통상진흥원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전북테크노파크",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "자동차융합기술원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "에코융합섬유연구원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전북여성가족재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전북바이오융합산업진흥원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전북특별자치도 남원의료원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전북특별자치도 군산의료원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전북국제협력진흥원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전북특별자치도문화관광재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전북특별자치도콘텐츠융합진흥원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전북특별자치도 사회서비스원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전주인재육성재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전주정보문화산업진흥원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전주관광재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전주문화재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전주농생명소재연구원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전주푸드통합지원센터",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "전주시복지재단전주사람",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 전주시정연구원",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "군산시민발전주식회사",
+     "type": "출자기관",
+     "region": "전북"
+    },
+    {
+     "name": "군산교육발전진흥재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 군산시상권활성화재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 군산먹거리통합지원센터",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "재단법인 군산문화관광재단",
+     "type": "출연기관",
+     "region": "전북"
+    },
+    {
+     "name": "익산엘이디협동화단지개발(주)",
+     "type": "출자기관",
+     "region": "익산시"
+    },
+    {
+     "name": "익산문화관광재단",
+     "type": "출연기관",
+     "region": "익산시"
+    },
+    {
+     "name": "익산사랑장학재단",
+     "type": "출연기관",
+     "region": "익산시"
+    },
+    {
+     "name": "재단법인 익산푸드통합지원센터",
+     "type": "출연기관",
+     "region": "익산시"
+    },
+    {
+     "name": "정읍시민장학재단",
+     "type": "출연기관",
+     "region": "익산시"
+    },
+    {
+     "name": "춘향장학재단",
+     "type": "출연기관",
+     "region": "익산시"
+    },
+    {
+     "name": "재단법인 남원시바이오산업연구원",
+     "type": "출연기관",
+     "region": "익산시"
+    },
+    {
+     "name": "김제사랑장학재단",
+     "type": "출연기관",
+     "region": "김제시"
+    },
+    {
+     "name": "재단법인 김제지평선먹거리통합지원센터",
+     "type": "출연기관",
+     "region": "김제시"
+    },
+    {
+     "name": "완주테크노밸리(주)",
+     "type": "출자기관",
+     "region": "완주군"
+    },
+    {
+     "name": "완주농공단지개발(주)",
+     "type": "출자기관",
+     "region": "완주군"
+    },
+    {
+     "name": "완주군인재육성재단",
+     "type": "출연기관",
+     "region": "완주군"
+    },
+    {
+     "name": "재단법인 완주공공급식지원센터",
+     "type": "출연기관",
+     "region": "완주군"
+    },
+    {
+     "name": "재단법인 완주문화관광재단",
+     "type": "출연기관",
+     "region": "완주군"
+    },
+    {
+     "name": "진안홍삼연구소",
+     "type": "출연기관",
+     "region": "완주군"
+    },
+    {
+     "name": "진안사랑장학재단",
+     "type": "출연기관",
+     "region": "완주군"
+    },
+    {
+     "name": "진안군의료원",
+     "type": "출연기관",
+     "region": "완주군"
+    },
+    {
+     "name": "무주군교육발전장학재단",
+     "type": "출연기관",
+     "region": "완주군"
+    },
+    {
+     "name": "장수군애향교육진흥재단",
+     "type": "출연기관",
+     "region": "완주군"
+    },
+    {
+     "name": "임실고추앤농산물가공판매",
+     "type": "출자기관",
+     "region": "임실군"
+    },
+    {
+     "name": "임실군애향장학회",
+     "type": "출연기관",
+     "region": "임실군"
+    },
+    {
+     "name": "임실치즈앤식품연구소",
+     "type": "출연기관",
+     "region": "임실군"
+    },
+    {
+     "name": "임실치즈테마파크",
+     "type": "출연기관",
+     "region": "임실군"
+    },
+    {
+     "name": "농업회사법인순창장류(주)",
+     "type": "출자기관",
+     "region": "순창군"
+    },
+    {
+     "name": "농업회사법인한국절임(주)",
+     "type": "출자기관",
+     "region": "순창군"
+    },
+    {
+     "name": "순창군옥천장학회",
+     "type": "출연기관",
+     "region": "순창군"
+    },
+    {
+     "name": "발효미생물산업진흥원",
+     "type": "출연기관",
+     "region": "순창군"
+    },
+    {
+     "name": "재단법인 순창발효관광재단",
+     "type": "출연기관",
+     "region": "순창군"
+    },
+    {
+     "name": "농업회사법인 고창황토배기유통(주)",
+     "type": "출자기관",
+     "region": "고창군"
+    },
+    {
+     "name": "고창군장학재단",
+     "type": "출연기관",
+     "region": "고창군"
+    },
+    {
+     "name": "재단법인 고창식품산업연구원",
+     "type": "출연기관",
+     "region": "고창군"
+    },
+    {
+     "name": "재단법인 고창문화관광재단",
+     "type": "출연기관",
+     "region": "고창군"
+    },
+    {
+     "name": "재단법인 부안군문화재단",
+     "type": "출연기관",
+     "region": "고창군"
+    },
+    {
+     "name": "재단법인 부안군근농인재육성재단",
+     "type": "출연기관",
+     "region": "고창군"
+    },
+    {
+     "name": "전라남도순천의료원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 남도장터",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 전남연구원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 한국학 호남진흥원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "전라남도강진의료원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "전남신용보증재단",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 전남바이오진흥원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "전남테크노파크",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 전라남도중소기업일자리경제진흥원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "전남정보문화산업진흥원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "명량대첩기념사업회",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 전남여성가족재단",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 전남인재평생교육진흥원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "전라남도청소년미래재단",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 전라남도문화재단",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "녹색에너지연구원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "포뮬러원국제자동차경주대회조직위원회",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "전라남도국제농업박람회",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "전라남도 환경산업진흥원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "전라남도세계친환경디자인박람회조직위원회",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 남도음식문화큰잔치",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "남도장학회",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 전라남도관광재단",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "재단법인 전라남도사회서비스원",
+     "type": "출연기관",
+     "region": "전남"
+    },
+    {
+     "name": "목포시의료원",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "목포복지재단",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "재단법인 목포인재육성재단",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "목포문화재단",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "김대중노벨평화상기념관",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "목포국제축구센터",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "목포수산물유통센터",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "목포수산식품지원센터",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "재단법인 목포수산식품수출센터",
+     "type": "출연기관",
+     "region": "목포시"
+    },
+    {
+     "name": "재단법인 2026여수세계섬박람회 조직위원회",
+     "type": "출연기관",
+     "region": "여수시"
+    },
+    {
+     "name": "순천로컬푸드주식회사",
+     "type": "출자기관",
+     "region": "순천시"
+    },
+    {
+     "name": "농업회사법인 순천만가든마켓 주식회사",
+     "type": "출자기관",
+     "region": "순천시"
+    },
+    {
+     "name": "순천시인재육성장학회재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "재단법인 순천바이오헬스케어연구센터",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "재단법인 순천문화재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "재단법인 남해안권발효식품산업지원센터",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "나주교육진흥재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "나주시천연염색문화재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "나주시농업농촌융복합산업진흥재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "재단법인 나주시문화재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "백운장학회",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "사랑나눔복지재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "광양시어린이보육재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "담양장학회",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "담양군문화재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "담양군복지재단",
+     "type": "출연기관",
+     "region": "순천시"
+    },
+    {
+     "name": "재단법인 곡성군미래교육재단",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "농업회사법인고흥군유통(주)",
+     "type": "출자기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "보성군장학재단",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "화순장학회",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "재단법인 화순군문화관광재단",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "장흥군버섯산업연구원",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "장흥군인재육성장학회",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "재단법인 장흥군나눔복지재단",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "재단법인 장흥축제관광재단",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "강진군민장학재단",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "강진문화관광재단",
+     "type": "출연기관",
+     "region": "곡성군"
+    },
+    {
+     "name": "재단법인 해남먹거리통합지원센터",
+     "type": "출연기관",
+     "region": "해남군"
+    },
+    {
+     "name": "재단법인 해남군 교육재단",
+     "type": "출연기관",
+     "region": "해남군"
+    },
+    {
+     "name": "재단법인 해남문화관광재단",
+     "type": "출연기관",
+     "region": "해남군"
+    },
+    {
+     "name": "영암군문화재단",
+     "type": "출연기관",
+     "region": "해남군"
+    },
+    {
+     "name": "재단법인 영암군미래교육재단",
+     "type": "출연기관",
+     "region": "해남군"
+    },
+    {
+     "name": "무안군승달장학회",
+     "type": "출연기관",
+     "region": "해남군"
+    },
+    {
+     "name": "재단법인 무안황토건축문화재단",
+     "type": "출연기관",
+     "region": "해남군"
+    },
+    {
+     "name": "재단법인 함평축제관광재단",
+     "type": "출연기관",
+     "region": "함평군"
+    },
+    {
+     "name": "(주)탑글로리",
+     "type": "출자기관",
+     "region": "영광군"
+    },
+    {
+     "name": "농업회사법인영광군유통(주)",
+     "type": "출자기관",
+     "region": "영광군"
+    },
+    {
+     "name": "재단법인 영광군미래교육재단",
+     "type": "출연기관",
+     "region": "영광군"
+    },
+    {
+     "name": "장성장학회",
+     "type": "출연기관",
+     "region": "영광군"
+    },
+    {
+     "name": "장성먹거리통합지원센터",
+     "type": "출연기관",
+     "region": "영광군"
+    },
+    {
+     "name": "완도전복(주)",
+     "type": "출자기관",
+     "region": "완도군"
+    },
+    {
+     "name": "화신산업개발(주)",
+     "type": "출자기관",
+     "region": "완도군"
+    },
+    {
+     "name": "장보고장학회",
+     "type": "출연기관",
+     "region": "완도군"
+    },
+    {
+     "name": "완도해조류박람회조직위원회",
+     "type": "출연기관",
+     "region": "완도군"
+    },
+    {
+     "name": "완도군행복복지재단",
+     "type": "출연기관",
+     "region": "완도군"
+    },
+    {
+     "name": "(주)진도청정푸드밸리",
+     "type": "출자기관",
+     "region": "진도군"
+    },
+    {
+     "name": "진도군인재육성장학회",
+     "type": "출연기관",
+     "region": "진도군"
+    },
+    {
+     "name": "재단법인 진도군상권활성화재단",
+     "type": "출연기관",
+     "region": "진도군"
+    },
+    {
+     "name": "1004섬요트관광 주식회사",
+     "type": "출자기관",
+     "region": "신안군"
+    },
+    {
+     "name": "신안군복지재단",
+     "type": "출연기관",
+     "region": "신안군"
+    },
+    {
+     "name": "신안군장학재단",
+     "type": "출연기관",
+     "region": "신안군"
+    },
+    {
+     "name": "재단법인 예술섬",
+     "type": "출연기관",
+     "region": "신안군"
+    },
+    {
+     "name": "재단법인 신안신재생에너지재단",
+     "type": "출연기관",
+     "region": "신안군"
+    },
+    {
+     "name": "재단법인 신안교통재단",
+     "type": "출연기관",
+     "region": "신안군"
+    },
+    {
+     "name": "경북통상(주)",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "경상북도포항의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경상북도김천의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경상북도안동의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경북테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경북바이오산업연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경상북도경제진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경북신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "한국국학진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경북문화재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경상북도환경연수원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경북행복재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경북여성정책개발원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상북도인재평생교육재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 독도재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경상북도 농식품유통교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 새마을재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상북도호국보훈재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경북연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 포항소재산업진흥원",
+     "type": "출연기관",
+     "region": "포항시"
+    },
+    {
+     "name": "포항테크노파크",
+     "type": "출연기관",
+     "region": "포항시"
+    },
+    {
+     "name": "포항시장학회",
+     "type": "출연기관",
+     "region": "포항시"
+    },
+    {
+     "name": "포항문화재단",
+     "type": "출연기관",
+     "region": "포항시"
+    },
+    {
+     "name": "포항시청소년재단",
+     "type": "출연기관",
+     "region": "포항시"
+    },
+    {
+     "name": "재단법인 포항국제전시컨벤션센터",
+     "type": "출연기관",
+     "region": "포항시"
+    },
+    {
+     "name": "신경주역세권공영개발(주)",
+     "type": "출자기관",
+     "region": "경주시"
+    },
+    {
+     "name": "신경주지역개발(주)",
+     "type": "출자기관",
+     "region": "경주시"
+    },
+    {
+     "name": "신라문화유산연구원",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "경주문화재단",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "경주시장학회",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "경주화백컨벤션센터",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "경주스마트미디어센터",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "김천시인재양성재단",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "김천복지재단",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "안동시장학회",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "안동시한국정신문화재단",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "구미전자정보기술원",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "구미시장학재단",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "재단법인 구미먹거리통합지원센터",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "재단법인 구미문화재단",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "영주시인재육성장학회",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "영주문화관광재단",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "재단법인 영주한국효문화진흥원",
+     "type": "출연기관",
+     "region": "경주시"
+    },
+    {
+     "name": "재단법인 경북자동차임베디드연구원",
+     "type": "출연기관",
+     "region": "영천시"
+    },
+    {
+     "name": "영천시장학회",
+     "type": "출연기관",
+     "region": "영천시"
+    },
+    {
+     "name": "상주시장학회",
+     "type": "출연기관",
+     "region": "영천시"
+    },
+    {
+     "name": "문경관광개발주식회사",
+     "type": "출자기관",
+     "region": "문경시"
+    },
+    {
+     "name": "문경시장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "문경시상권활성화재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "경북IT융합산업기술원",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "경산시장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "재단법인 경산문화관광재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "의성군장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "청송군인재육성장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "청송문화관광재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "영양군인재육성장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "영양군영양축제관광재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "영덕군교육발전위원회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "재단법인 영덕문화관광재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "영덕복지재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "청도군인재육성장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "청도우리정신문화재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "성주군별고을장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "재단법인 고령문화관광재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "재단법인 칠곡문화관광재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "호이장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "재단법인 예천문화관광재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "예천군민장학회",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "재단법인 봉화축제관광재단",
+     "type": "출연기관",
+     "region": "문경시"
+    },
+    {
+     "name": "(주)울진유통농업회사법인",
+     "type": "출자기관",
+     "region": "울진군"
+    },
+    {
+     "name": "울진군의료원",
+     "type": "출연기관",
+     "region": "울진군"
+    },
+    {
+     "name": "울진군장학재단",
+     "type": "출연기관",
+     "region": "울진군"
+    },
+    {
+     "name": "재단법인 환동해산업연구원",
+     "type": "출연기관",
+     "region": "울진군"
+    },
+    {
+     "name": "주식회사 울릉샘물",
+     "type": "출자기관",
+     "region": "울릉군"
+    },
+    {
+     "name": "재단법인 울릉군 인재육성재단",
+     "type": "출연기관",
+     "region": "울릉군"
+    },
+    {
+     "name": "(주)경남무역",
+     "type": "출자기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상남도미래세대재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경남신용보증재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경남연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경남테크노파크",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경남로봇랜드재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상남도환경재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경남문화예술진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경상남도마산의료원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경남항노화연구원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "경상남도장학회",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상남도 사회서비스원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상남도 관광재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상남도 여성가족재단",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상남도 투자경제진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "재단법인 경상남도인재평생교육진흥원",
+     "type": "출연기관",
+     "region": "본청"
+    },
+    {
+     "name": "마산해양신도시(주)",
+     "type": "출자기관",
+     "region": "창원시"
+    },
+    {
+     "name": "평성인더스트리아주식회사",
+     "type": "출자기관",
+     "region": "창원시"
+    },
+    {
+     "name": "덕산일반산업단지(주)",
+     "type": "출자기관",
+     "region": "창원시"
+    },
+    {
+     "name": "창원자족형복합행정타운 주식회사",
+     "type": "출자기관",
+     "region": "창원시"
+    },
+    {
+     "name": "창원문화재단",
+     "type": "출연기관",
+     "region": "창원시"
+    },
+    {
+     "name": "창원시정연구원",
+     "type": "출연기관",
+     "region": "창원시"
+    },
+    {
+     "name": "재단법인 창원산업진흥원",
+     "type": "출연기관",
+     "region": "창원시"
+    },
+    {
+     "name": "창원시장학회",
+     "type": "출연기관",
+     "region": "창원시"
+    },
+    {
+     "name": "재단법인 창원복지재단",
+     "type": "출연기관",
+     "region": "창원시"
+    },
+    {
+     "name": "재단법인 창원시상권활성화재단",
+     "type": "출연기관",
+     "region": "창원시"
+    },
+    {
+     "name": "재단법인 창원에프씨",
+     "type": "출연기관",
+     "region": "창원시"
+    },
+    {
+     "name": "진주뿌리산단개발(주)",
+     "type": "출자기관",
+     "region": "진주시"
+    },
+    {
+     "name": "재단법인 진주바이오산업진흥원",
+     "type": "출연기관",
+     "region": "진주시"
+    },
+    {
+     "name": "진주시복지재단",
+     "type": "출연기관",
+     "region": "진주시"
+    },
+    {
+     "name": "진주문화관광재단",
+     "type": "출연기관",
+     "region": "진주시"
+    },
+    {
+     "name": "재단법인 진주시상권활성화재단",
+     "type": "출연기관",
+     "region": "진주시"
+    },
+    {
+     "name": "통영국제음악재단",
+     "type": "출연기관",
+     "region": "진주시"
+    },
+    {
+     "name": "통영시지속가능발전교육재단",
+     "type": "출연기관",
+     "region": "진주시"
+    },
+    {
+     "name": "재단법인 통영문화재단",
+     "type": "출연기관",
+     "region": "진주시"
+    },
+    {
+     "name": "사천아이씨도시개발주식회사",
+     "type": "출자기관",
+     "region": "사천시"
+    },
+    {
+     "name": "사천문화재단",
+     "type": "출연기관",
+     "region": "사천시"
+    },
+    {
+     "name": "사천시인재육성장학재단",
+     "type": "출연기관",
+     "region": "사천시"
+    },
+    {
+     "name": "재단법인 사천시 복지 청소년재단",
+     "type": "출연기관",
+     "region": "사천시"
+    },
+    {
+     "name": "재단법인 사천시미생물발효재단",
+     "type": "출연기관",
+     "region": "사천시"
+    },
+    {
+     "name": "(주)김해테크노밸리",
+     "type": "출자기관",
+     "region": "김해시"
+    },
+    {
+     "name": "김해대동첨단산업단지(주)",
+     "type": "출자기관",
+     "region": "김해시"
+    },
+    {
+     "name": "재단법인 김해의생명산업진흥원",
+     "type": "출연기관",
+     "region": "김해시"
+    },
+    {
+     "name": "김해문화관광재단",
+     "type": "출연기관",
+     "region": "김해시"
+    },
+    {
+     "name": "김해시복지재단",
+     "type": "출연기관",
+     "region": "김해시"
+    },
+    {
+     "name": "재단법인 김해시미래인재장학재단",
+     "type": "출연기관",
+     "region": "김해시"
+    },
+    {
+     "name": "재단법인 김해연구원",
+     "type": "출연기관",
+     "region": "김해시"
+    },
+    {
+     "name": "재단법인 김해에프씨",
+     "type": "출연기관",
+     "region": "김해시"
+    },
+    {
+     "name": "재단법인 김해인재양성재단",
+     "type": "출연기관",
+     "region": "김해시"
+    },
+    {
+     "name": "밀양물산 주식회사",
+     "type": "출자기관",
+     "region": "밀양시"
+    },
+    {
+     "name": "밀양시민장학재단",
+     "type": "출연기관",
+     "region": "밀양시"
+    },
+    {
+     "name": "재단법인 밀양문화관광재단",
+     "type": "출연기관",
+     "region": "밀양시"
+    },
+    {
+     "name": "빅아일랜드인거제피에프브이(주)",
+     "type": "출자기관",
+     "region": "거제시"
+    },
+    {
+     "name": "거제시문화예술재단",
+     "type": "출연기관",
+     "region": "거제시"
+    },
+    {
+     "name": "거제시희망복지재단",
+     "type": "출연기관",
+     "region": "거제시"
+    },
+    {
+     "name": "양산시인재육성장학재단",
+     "type": "출연기관",
+     "region": "양산시"
+    },
+    {
+     "name": "양산시복지재단",
+     "type": "출연기관",
+     "region": "양산시"
+    },
+    {
+     "name": "재단법인 양산문화재단",
+     "type": "출연기관",
+     "region": "양산시"
+    },
+    {
+     "name": "농업회사법인의령군토요애유통(주)",
+     "type": "출자기관",
+     "region": "양산시"
+    },
+    {
+     "name": "함안군장학재단",
+     "type": "출연기관",
+     "region": "양산시"
+    },
+    {
+     "name": "영남일반산업단지주식회사",
+     "type": "출자기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 창녕양파앤마늘식품연구원",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "창녕군인재육성장학재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 고성문화관광재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 고성교육재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 남해마늘연구소",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 남해군관광문화재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 남해군인재육성재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "하동군장학재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 하동차앤바이오진흥원",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "거창군장학회",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "거창화강석연구센터",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "거창문화재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 산청축제관광재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 함양군장학회",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "농업회사법인합천유통(주)",
+     "type": "출자기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "재단법인 합천군인재육성재단",
+     "type": "출연기관",
+     "region": "창녕군"
+    },
+    {
+     "name": "(주)제주국제컨벤션센터",
+     "type": "출자기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주의료원",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "서귀포의료원",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주평생교육장학진흥원",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주문화예술재단",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주연구원",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주신용보증재단",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주테크노파크",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주특별자치도경제통상진흥원",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주여성가족연구원",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주4·3평화재단",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "제주한의약연구원",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "재단법인 제주콘텐츠진흥원",
+     "type": "출연기관",
+     "region": "도본청"
+    },
+    {
+     "name": "재단법인 제주특별자치도 사회서비스원",
+     "type": "출연기관",
+     "region": "도본청"
+    }
+   ],
+   "note": "지방자치단체 출자·출연기관 — 판로지원법 제2조제2호 열거에 없음"
+  },
+  "univ": {
+   "source": "https://www.data.go.kr/data/15163924/fileData.do",
+   "dataset": "교육부_대학알리미_신입생 충원 현황_대학_학과별_20260908",
+   "as_of": "2026-09-09",
+   "year": "2026",
+   "count": 227,
+   "items": [
+    {
+     "name": "가야대학교(고령)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "가야대학교(김해)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "가천대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "가톨릭관동대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "가톨릭꽃동네대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "가톨릭대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "감리교신학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "강남대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "강서대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "강원대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "건국대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "건국대학교(글로컬)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "건양대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "건양사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "경기대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경남대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경동대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경북대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경상국립대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경성대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경운대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경인교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "경일대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경희대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "경희사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "계명대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "고려대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "고려대학교(세종)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "고려사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "고신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "공주교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "광신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "광운대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "광주가톨릭대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "광주과학기술원",
+     "founding": "특별법법인",
+     "kind": "대학교"
+    },
+    {
+     "name": "광주교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "광주대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "광주여자대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립경국대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립공주대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립군산대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립금오공과대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립목포대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립목포대학교(담양캠퍼스)",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립목포해양대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립부경대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립순천대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립창원대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립창원대학교(거창캠퍼스)",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립창원대학교(남해캠퍼스)",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립한국교통대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립한국해양대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국립한밭대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국민대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "국제사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "극동대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "글로벌사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "금강대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "김천대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "나사렛대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "남부대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "남서울대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "단국대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대구가톨릭대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대구경북과학기술원",
+     "founding": "특별법법인",
+     "kind": "대학교"
+    },
+    {
+     "name": "대구교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "대구대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대구사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "대구예술대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대구한의대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대전가톨릭대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대전대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대전신학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "대진대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "덕성여자대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동국대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동국대학교(WISE)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동덕여자대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동명대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동서대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동아대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동양대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "동의대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "디지털서울문화예술대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "루터대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "명지대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "목원대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "목포가톨릭대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "배재대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "백석대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "부산가톨릭대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "부산교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "부산대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "부산디지털대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "부산외국어대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "부산장신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "사이버한국외국어대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "삼육대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "상명대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "상지대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서강대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서경대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서울과학기술대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서울교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "서울기독대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서울대학교",
+     "founding": "국립대법인",
+     "kind": "대학교"
+    },
+    {
+     "name": "서울디지털대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "서울사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "서울시립대학교",
+     "founding": "공립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서울신학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서울여자대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서울장신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서울한영대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "서원대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "선문대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "성결대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "성공회대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "성균관대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "성신여자대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "세명대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "세종대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "세종사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "세한대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "송원대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "수원가톨릭대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "수원대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "숙명여자대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "순복음총회신학교",
+     "founding": "사립",
+     "kind": "각종학교(대학)"
+    },
+    {
+     "name": "순천향대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "숭실대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "숭실사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "신경주대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "신라대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "신한대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "아신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "아주대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "안양대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "연세대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "연세대학교(미래)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "영남대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "영남신학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "영산대학교(양산)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "영산대학교(해운대)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "영산선학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "예수대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "예원예술대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "용인대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "우석대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "우송대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "울산과학기술원",
+     "founding": "특별법법인",
+     "kind": "대학교"
+    },
+    {
+     "name": "울산대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "원광대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "원광디지털대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "위덕대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "유원대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "을지대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "이화여자대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "인제대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "인천가톨릭대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "인천대학교",
+     "founding": "국립대법인",
+     "kind": "대학교"
+    },
+    {
+     "name": "인하대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "장로회신학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "전남대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "전북대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "전주교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "전주대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "정석대학",
+     "founding": "사립",
+     "kind": "기술대학"
+    },
+    {
+     "name": "제주국제대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "제주대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "조선대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "중부대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "중앙대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "중앙승가대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "중원대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "진주교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "차의과학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "창신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "청운대학교",
+     "founding": "사립",
+     "kind": "산업대학"
+    },
+    {
+     "name": "청주교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "청주대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "초당대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "총신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "추계예술대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "춘천교육대학교",
+     "founding": "국립",
+     "kind": "교육대학"
+    },
+    {
+     "name": "충남대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "충북대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "칼빈대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "태재대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "평택대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "포항공과대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한경국립대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국공학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국과학기술원",
+     "founding": "특별법법인",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국교원대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국기술교육대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국방송통신대학교",
+     "founding": "국립",
+     "kind": "방송통신대학"
+    },
+    {
+     "name": "한국성서대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국에너지공과대학교",
+     "founding": "특별법법인",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국열린사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "한국예술종합학교",
+     "founding": "특별법국립",
+     "kind": "각종학교(대학)"
+    },
+    {
+     "name": "한국외국어대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국전통문화대학교",
+     "founding": "특별법국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국체육대학교",
+     "founding": "국립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국침례신학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한국항공대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한남대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한동대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한라대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한림대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한서대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한성대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한세대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한양대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한양대학교(ERICA)",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "한양사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    },
+    {
+     "name": "한일장신대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "협성대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "호남대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "호남신학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "호서대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "호원대학교",
+     "founding": "사립",
+     "kind": "산업대학"
+    },
+    {
+     "name": "홍익대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "화성의과학대학교",
+     "founding": "사립",
+     "kind": "대학교"
+    },
+    {
+     "name": "화신사이버대학교",
+     "founding": "사립",
+     "kind": "사이버대학(대학)"
+    }
+   ],
+   "note": "4년제 대학(대학알리미). 전문대학은 포함되지 않음"
+  },
+  "bjd": {
+   "source": "https://www.data.go.kr/data/15123287/fileData.do",
+   "dataset": "국토교통부_법정동코드_20260929",
+   "as_of": "2026-09-29",
+   "count": 244,
+   "sido": [
+    "강원특별자치도",
+    "경기도",
+    "경상남도",
+    "경상북도",
+    "대구광역시",
+    "대전광역시",
+    "부산광역시",
+    "서울특별시",
+    "울산광역시",
+    "인천광역시",
+    "전남광주통합특별시",
+    "전북특별자치도",
+    "제주특별자치도",
+    "충청남도",
+    "충청북도"
+   ],
+   "sigungu": [
+    "강원특별자치도 강릉시",
+    "강원특별자치도 고성군",
+    "강원특별자치도 동해시",
+    "강원특별자치도 삼척시",
+    "강원특별자치도 속초시",
+    "강원특별자치도 양구군",
+    "강원특별자치도 양양군",
+    "강원특별자치도 영월군",
+    "강원특별자치도 원주시",
+    "강원특별자치도 인제군",
+    "강원특별자치도 정선군",
+    "강원특별자치도 철원군",
+    "강원특별자치도 춘천시",
+    "강원특별자치도 태백시",
+    "강원특별자치도 평창군",
+    "강원특별자치도 홍천군",
+    "강원특별자치도 화천군",
+    "강원특별자치도 횡성군",
+    "경기도 가평군",
+    "경기도 고양시",
+    "경기도 과천시",
+    "경기도 광명시",
+    "경기도 광주시",
+    "경기도 구리시",
+    "경기도 군포시",
+    "경기도 김포시",
+    "경기도 남양주시",
+    "경기도 동두천시",
+    "경기도 부천시",
+    "경기도 성남시",
+    "경기도 수원시",
+    "경기도 시흥시",
+    "경기도 안산시",
+    "경기도 안성시",
+    "경기도 안양시",
+    "경기도 양주시",
+    "경기도 양평군",
+    "경기도 여주시",
+    "경기도 연천군",
+    "경기도 오산시",
+    "경기도 용인시",
+    "경기도 의왕시",
+    "경기도 의정부시",
+    "경기도 이천시",
+    "경기도 파주시",
+    "경기도 평택시",
+    "경기도 포천시",
+    "경기도 하남시",
+    "경기도 화성시",
+    "경상남도 거제시",
+    "경상남도 거창군",
+    "경상남도 고성군",
+    "경상남도 김해시",
+    "경상남도 남해군",
+    "경상남도 밀양시",
+    "경상남도 사천시",
+    "경상남도 산청군",
+    "경상남도 양산시",
+    "경상남도 의령군",
+    "경상남도 진주시",
+    "경상남도 창녕군",
+    "경상남도 창원시",
+    "경상남도 통영시",
+    "경상남도 하동군",
+    "경상남도 함안군",
+    "경상남도 함양군",
+    "경상남도 합천군",
+    "경상북도 경산시",
+    "경상북도 경주시",
+    "경상북도 고령군",
+    "경상북도 구미시",
+    "경상북도 김천시",
+    "경상북도 문경시",
+    "경상북도 봉화군",
+    "경상북도 상주시",
+    "경상북도 성주군",
+    "경상북도 안동시",
+    "경상북도 영덕군",
+    "경상북도 영양군",
+    "경상북도 영주시",
+    "경상북도 영천시",
+    "경상북도 예천군",
+    "경상북도 울릉군",
+    "경상북도 울진군",
+    "경상북도 의성군",
+    "경상북도 청도군",
+    "경상북도 청송군",
+    "경상북도 칠곡군",
+    "경상북도 포항시",
+    "대구광역시 군위군",
+    "대구광역시 남구",
+    "대구광역시 달서구",
+    "대구광역시 달성군",
+    "대구광역시 동구",
+    "대구광역시 북구",
+    "대구광역시 서구",
+    "대구광역시 수성구",
+    "대구광역시 중구",
+    "대전광역시 대덕구",
+    "대전광역시 동구",
+    "대전광역시 서구",
+    "대전광역시 유성구",
+    "대전광역시 중구",
+    "부산광역시 강서구",
+    "부산광역시 금정구",
+    "부산광역시 기장군",
+    "부산광역시 남구",
+    "부산광역시 동구",
+    "부산광역시 동래구",
+    "부산광역시 부산진구",
+    "부산광역시 북구",
+    "부산광역시 사상구",
+    "부산광역시 사하구",
+    "부산광역시 서구",
+    "부산광역시 수영구",
+    "부산광역시 연제구",
+    "부산광역시 영도구",
+    "부산광역시 중구",
+    "부산광역시 해운대구",
+    "서울특별시 강남구",
+    "서울특별시 강동구",
+    "서울특별시 강북구",
+    "서울특별시 강서구",
+    "서울특별시 관악구",
+    "서울특별시 광진구",
+    "서울특별시 구로구",
+    "서울특별시 금천구",
+    "서울특별시 노원구",
+    "서울특별시 도봉구",
+    "서울특별시 동대문구",
+    "서울특별시 동작구",
+    "서울특별시 마포구",
+    "서울특별시 서대문구",
+    "서울특별시 서초구",
+    "서울특별시 성동구",
+    "서울특별시 성북구",
+    "서울특별시 송파구",
+    "서울특별시 양천구",
+    "서울특별시 영등포구",
+    "서울특별시 용산구",
+    "서울특별시 은평구",
+    "서울특별시 종로구",
+    "서울특별시 중구",
+    "서울특별시 중랑구",
+    "울산광역시 남구",
+    "울산광역시 동구",
+    "울산광역시 북구",
+    "울산광역시 울주군",
+    "울산광역시 중구",
+    "인천광역시 강화군",
+    "인천광역시 검단구",
+    "인천광역시 계양구",
+    "인천광역시 남동구",
+    "인천광역시 미추홀구",
+    "인천광역시 부평구",
+    "인천광역시 서해구",
+    "인천광역시 연수구",
+    "인천광역시 영종구",
+    "인천광역시 옹진군",
+    "인천광역시 제물포구",
+    "전남광주통합특별시 강진군",
+    "전남광주통합특별시 고흥군",
+    "전남광주통합특별시 곡성군",
+    "전남광주통합특별시 광산구",
+    "전남광주통합특별시 광양시",
+    "전남광주통합특별시 구례군",
+    "전남광주통합특별시 나주시",
+    "전남광주통합특별시 남구",
+    "전남광주통합특별시 담양군",
+    "전남광주통합특별시 동구",
+    "전남광주통합특별시 목포시",
+    "전남광주통합특별시 무안군",
+    "전남광주통합특별시 보성군",
+    "전남광주통합특별시 북구",
+    "전남광주통합특별시 서구",
+    "전남광주통합특별시 순천시",
+    "전남광주통합특별시 신안군",
+    "전남광주통합특별시 여수시",
+    "전남광주통합특별시 영광군",
+    "전남광주통합특별시 영암군",
+    "전남광주통합특별시 완도군",
+    "전남광주통합특별시 장성군",
+    "전남광주통합특별시 장흥군",
+    "전남광주통합특별시 진도군",
+    "전남광주통합특별시 함평군",
+    "전남광주통합특별시 해남군",
+    "전남광주통합특별시 화순군",
+    "전북특별자치도 고창군",
+    "전북특별자치도 군산시",
+    "전북특별자치도 김제시",
+    "전북특별자치도 남원시",
+    "전북특별자치도 무주군",
+    "전북특별자치도 부안군",
+    "전북특별자치도 순창군",
+    "전북특별자치도 완주군",
+    "전북특별자치도 익산시",
+    "전북특별자치도 임실군",
+    "전북특별자치도 장수군",
+    "전북특별자치도 전주시",
+    "전북특별자치도 정읍시",
+    "전북특별자치도 진안군",
+    "제주특별자치도 서귀포시",
+    "제주특별자치도 제주시",
+    "충청남도 계룡시",
+    "충청남도 공주시",
+    "충청남도 금산군",
+    "충청남도 논산시",
+    "충청남도 당진시",
+    "충청남도 보령시",
+    "충청남도 부여군",
+    "충청남도 서산시",
+    "충청남도 서천군",
+    "충청남도 아산시",
+    "충청남도 예산군",
+    "충청남도 천안시",
+    "충청남도 청양군",
+    "충청남도 태안군",
+    "충청남도 홍성군",
+    "충청북도 괴산군",
+    "충청북도 단양군",
+    "충청북도 보은군",
+    "충청북도 영동군",
+    "충청북도 옥천군",
+    "충청북도 음성군",
+    "충청북도 제천시",
+    "충청북도 증평군",
+    "충청북도 진천군",
+    "충청북도 청주시",
+    "충청북도 충주시"
+   ],
+   "note": "현존 법정동의 시도·시군구 명칭. 시군구에는 자치구가 아닌 일반구(예: 수원시 장안구)도 포함"
+  },
+  "law": {
+   "source": "data/law/판로지원법_시행령.txt 제2조제1항",
+   "as_of": "",
+   "count": 6,
+   "items": [
+    "중소기업중앙회",
+    "농업협동조합중앙회",
+    "수산업협동조합중앙회",
+    "산림조합중앙회",
+    "한국은행",
+    "대한상공회의소"
+   ]
+  }
+ },
+ "fetched_at": "2026-11-30",
+ "failures": {},
+ "not_covered": {
+  "가목 국가기관": "공식 목록 없음 — 기관명 규칙(중앙행정기관·소속기관·군부대 명칭) 추정",
+  "바목 지방의료원": "공식 목록 없음 — 기관명 규칙(○○의료원) 추정",
+  "아목 국립·공립 초중등학교·전문대학": "공식 목록 없음 — 교육청 소속 학교는 공립·사립 구분 불가(추정)"
+ }
+}
