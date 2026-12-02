@@ -35,9 +35,10 @@ def test_score_counts():
 KEY = ["R26BK01863166-000", "R26BK01861344-000", "R26BK01843814-000", "R26BK01830157-000", "R26BK01724745-000"]
 
 
-@pytest.mark.skipif(not (evalset.DATA / "raw" / KEY[0]).is_dir(), reason="수집 데이터 없음")
 @pytest.mark.parametrize("nid", KEY)
 def test_regression_on_collected_notices(nid):
+    if not (evalset.DATA / "raw" / nid).is_dir():
+        pytest.skip("이 공고의 수집 데이터 없음")
     lab = next(lab for lab in LABELS if lab["id"] == nid)
     assert evalset.grade_notice(nid)["grade"] in lab["accept"]
 

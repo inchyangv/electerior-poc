@@ -120,3 +120,55 @@ def test_step_collect_uses_parallel_when_configured(monkeypatch, tmp_path):
     monkeypatch.setattr(browser, "collect_parallel", fake_parallel)
     r = pipeline.step_collect(1, cfgmod.RunCfg(collect_workers=9, time_budget_min=10), None, [])
     assert called["workers"] == browser.MAX_WORKERS and called["limit"] == 1200 and r["new"] == 3
+
+
+def test_collect_parallel_passes_nids_file(monkeypatch):
+    cmds = []
+
+    class FakeProc:
+        def __init__(self, cmd, **kw):
+            cmds.append(cmd)
+            with open(cmd[cmd.index("--summary-json") + 1], "w") as fh:
+                json.dump({"new": 1, "not_found": ["X"] if "0/2" in cmd else []}, fh)
+            self.stdout = iter([])
+
+        def wait(self, timeout=None):
+            return 0
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(browser.subprocess, "Popen", FakeProc)
+    monkeypatch.setattr(browser.time, "sleep", lambda s: None)
+    r = browser.collect_parallel(2, nids=["R26BK01744198-000", "R26BK01864924-001"], months=6,
+                                 log=lambda *a, **k: None)
+    assert r["new"] == 2 and r["not_found"] == ["X"]
+    for c in cmds:
+        f = c[c.index("--nids-file") + 1]
+        assert open(f).read().split() == ["R26BK01744198-000", "R26BK01864924-001"]
+        assert "--since" not in c and c[c.index("--months") + 1] == "6"
+
+
+def test_collect_nids_validates_and_shards(monkeypatch):
+    with pytest.raises(ValueError):
+        browser.collect(nids=["../etc"], dry_run=True)
+
+    searched = []
+
+    class FakeG2B:
+        def __init__(self, headless=True):
+            pass
+
+        def search(self, kw, s, e, limit=100, item_no="", biz_no=""):
+            searched.append(biz_no)
+            return [{"bidPbancNo": biz_no, "bidPbancOrd": "000"}]
+
+    monkeypatch.setattr(browser, "G2B", FakeG2B)
+    monkeypatch.setattr(browser, "_close_quietly", lambda g: None)
+    monkeypatch.setattr(browser, "load_seen", lambda path=None: (set(), None))
+    monkeypatch.setattr(browser, "to_meta", lambda it, label: {"bidNtceNo": it["bidPbancNo"], "bidNtceOrd": "000",
+                                                               "bidNtceNm": ""})
+    ids = [f"R26BK0{n:07d}-000" for n in range(20)]
+    r = browser.collect(nids=ids, dry_run=True, shard=(1, 3))
+    mine = [i.split("-")[0] for i in ids if browser.shard_of(i, 3) == 1]
+    assert searched == mine and r["pending"] == len(mine)
