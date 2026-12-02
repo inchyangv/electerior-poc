@@ -106,7 +106,8 @@ def cmd_sample(a):
         shutil.rmtree(pk)
     pk.mkdir(parents=True)
     notices = cli._load_notices()
-    comp = json.loads((ROOT / "data" / "competition_products_2026.json").read_text())
+    from g2b import competition
+    comp = competition.load()
     names = []
     for i, n in enumerate(order, 1):
         name = f"{i:03d}_{n}.txt"

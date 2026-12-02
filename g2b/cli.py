@@ -137,15 +137,13 @@ def _write_report(rows: list[dict], findings: dict, out_csv: Path, out_json: Pat
     print(f"→ {out_md}\n→ {out_csv}\n→ {out_json}")
 
 
-_COMP = None
 
 
 def competition_items(nid: str) -> tuple[list[str], float]:
     """공고 상세의 세부품명번호를 경쟁제품 지정 목록과 대조. (경쟁제품명 목록, 추정가격) 반환."""
-    global _COMP
-    if _COMP is None:
-        p = DATA / "competition_products_2026.json"
-        _COMP = json.loads(p.read_text()) if p.exists() else {}
+    from . import competition
+
+    _COMP = competition.load()
     dp = DATA / "detail" / f"{nid}.json"
     if not dp.exists():
         return [], 0.0
@@ -176,10 +174,9 @@ _CODE_CUE = re.compile(r"세부\s*품명|품명\s*번호|분류\s*번호|물품\
 def competition_from_text(docs: list[tuple[str, str]]) -> list[str]:
     """공고상세에 품목이 없는 공고(연계기관 원문 등): 문서에 적힌 10자리 세부품명번호를 경쟁제품 목록과 대조.
     번호 앞 60자 안에 '세부품명·분류번호·G2B' 같은 말이 있을 때만 센다(전화·계좌번호 등 우연 일치 방지)."""
-    global _COMP
-    if _COMP is None:
-        p = DATA / "competition_products_2026.json"
-        _COMP = json.loads(p.read_text()) if p.exists() else {}
+    from . import competition
+
+    _COMP = competition.load()
     names = set()
     for _, t in docs:
         for m in _CODE10.finditer(t or ""):

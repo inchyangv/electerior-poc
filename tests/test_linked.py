@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from g2b import cli, linked
+from g2b import cli, competition, linked
 
 
 def _detail(url):
@@ -42,14 +42,14 @@ def test_record_appends_notice_line(tmp_path, monkeypatch, res, state):
 
 
 def test_competition_from_text_needs_cue(monkeypatch):
-    monkeypatch.setattr(cli, "_COMP", {"4617162201": {"name": "영상감시장치"}})
+    monkeypatch.setattr(competition, "_cache", {"4617162201": {"name": "영상감시장치"}})
     assert cli.competition_from_text([("공고문", "세부품명번호 4617162201 영상감시장치")]) == ["영상감시장치(4617162201)"]
     assert cli.competition_from_text([("공고문", "문의 전화 4617162201")]) == []
 
 
 def test_linked_price_from_raw(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "DATA", tmp_path)
-    monkeypatch.setattr(cli, "_COMP", {})
+    monkeypatch.setattr(competition, "_cache", {})
     (tmp_path / "detail").mkdir()
     (tmp_path / "detail" / "X-00.json").write_text(json.dumps(_detail("http://ebid.lh.or.kr/x")))
     assert cli.competition_items("X-00") == ([], 25000000.0)
