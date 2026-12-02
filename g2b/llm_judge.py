@@ -467,17 +467,35 @@ def _cache_key(backend_name: str, model: str, effort: str, prompt: str, system: 
     for part in (backend_name, model, effort, system or SYSTEM, json.dumps(schema or SCHEMA, sort_keys=True, ensure_ascii=False), prompt):
         h.update(part.encode("utf-8"))
         h.update(b"\0")
+    salt = os.environ.get("G2B_LLM_SALT", "")  # 안정성 측정용: 같은 입력을 캐시 없이 다시 부를 때(기본 없음 — 키 불변)
+    if salt:
+        h.update(f"salt={salt}".encode())
     return h.hexdigest()
 
 
+def _acquire_slot():
+    """동시 실행 슬롯 하나를 잡는다(G2B_LLM_PARALLEL, 기본 1). 반환: (열린 잠금 파일, 슬롯 이름 접미사)."""
+    n = max(1, int(os.environ.get("G2B_LLM_PARALLEL", "1") or 1))
+    names = [".lock"] + [f".lock{i}" for i in range(1, n)]
+    while True:
+        for i, nm in enumerate(names):
+            lk = open(CACHE / nm, "a+")
+            try:
+                fcntl.flock(lk, fcntl.LOCK_EX | (fcntl.LOCK_NB if n > 1 else 0))
+                return lk, ("" if i == 0 else str(i))
+            except BlockingIOError:
+                lk.close()
+        time.sleep(0.5)
+
+
 def _with_lock(fn):
-    """동시 실행 1개 + 호출 간 최소 간격."""
+    """동시 실행 G2B_LLM_PARALLEL 개(기본 1) + 슬롯별 호출 간 최소 간격."""
     CACHE.mkdir(parents=True, exist_ok=True)
     interval = float(os.environ.get("G2B_LLM_INTERVAL", "2"))
-    with open(CACHE / ".lock", "a+") as lk:
-        fcntl.flock(lk, fcntl.LOCK_EX)
+    lk, sfx = _acquire_slot()
+    with lk:
         try:
-            stamp = CACHE / ".last_call"
+            stamp = CACHE / f".last_call{sfx}"
             last = float(stamp.read_text() or 0) if stamp.exists() else 0.0
             wait = last + interval - time.time()
             if wait > 0:

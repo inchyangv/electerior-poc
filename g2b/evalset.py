@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import re
 import sys
 import time
@@ -34,7 +35,7 @@ DATA = ROOT / "data"
 LABELS = ROOT / "tests" / "eval" / "labels.json"
 OUT = DATA / "eval"
 PRE_IDS = OUT / "pre_holdout_ids.txt"  # holdout 수집 전에 있던 공고(= 개발에 쓴 공고)
-SPLITS = ("dev", "holdout", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "recall_a", "recall_b")
+SPLITS = ("dev", "holdout", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "recall_a", "recall_b", "fresh")
 POSITIVE = ("A", "T")
 
 
@@ -577,4 +578,120 @@ def score_blind(judg_path: Path) -> dict:
             res["disagree"].append({"case": cid, "id": nid, "label": lab["expect"], "accept": lab["accept"], "label_actionable": act,
                                     "codex": j.get("grade"), "codex_actionable": j.get("actionable"), "reason": j.get("reason"),
                                     "quote": j.get("quote")})
+    return res
+
+
+# ---------------------------------------------------------------- 모델 비교(v1 ↔ v2)
+
+
+FAR = "2099-12-31 23:59"
+
+
+def _docs_for(nid: str, title: str) -> list[tuple[str, str]]:
+    docs, _ = read_docs(DATA / "raw" / nid)
+    docs = [tuple(d) for d in docs]
+    if title:
+        docs.append(("공고명", title))
+    return docs
+
+
+def _priority(finding: dict, model: str) -> dict:
+    """마감·첨부와 무관한 모델 판정 수준(추천/검토/참고). 마감은 먼 미래로 둔다."""
+    from . import priority
+
+    return priority.compute({"deadline": FAR}, finding, model=model)
+
+
+def run_v1(nid: str, row: dict, docs, include_private: bool = False) -> dict:
+    """v1: 규칙 A·T·S·M·P·B → 2회 판정 / '-'·C → 정규식 사전 필터 → 선별 → (통과) 2회 판정."""
+    from . import llm_judge, screen
+
+    f = dict(row)
+    info = {"stage": "-", "calls": 0}
+    if f.get("undecidable"):
+        info["stage"] = "판단 불가"
+    elif f.get("grade") in ("A", "T", "S", "M", "P", "B"):
+        info["stage"] = "규칙 후보"
+        f["llm"] = llm_judge.judge(nid, f, docs)
+        info["calls"] += 2
+    else:
+        r = screen.run(nid, f, docs, include_private=include_private, judge=True)
+        info["stage"] = "사전 필터 탈락" if not r["prefilter"] else "선별 탈락" if not r["promote"] else "선별 통과"
+        info["calls"] += (1 if r["prefilter"] else 0) + (2 if r.get("llm") is not None else 0)
+        if r["prefilter"] and r.get("screen") is None:
+            info["stage"] = "선별 실패"
+        f = screen.promote(f, r)
+    p = _priority(f, "v1")
+    cand = f.get("grade") in ("A", "T", "S", "M") or bool(f.get("screened"))
+    return {"model": "v1", "level": p["level"], "why": p["why"][:4], "candidate": cand, "grade": f.get("grade"),
+            "llm": {k: (f.get("llm") or {}).get(k) for k in ("verdict", "agree", "legit_reasons", "ok")}, **info}
+
+
+def run_v2(nid: str, row: dict, docs, exclude_splits: set[str] | None = None, include_private: bool = False) -> dict:
+    from . import llm_judge, v2
+
+    f = dict(row)
+    calls = 0
+    if f.get("grade") == "M" and not f.get("undecidable"):
+        f["llm"] = llm_judge.judge(nid, f, docs)  # M 은 v1 판정 그대로
+        calls += 2
+        r = {"stage": "M(v1 판정)", "final": {}}
+    else:
+        r = v2.run(nid, f, docs, exclude_splits=exclude_splits, include_private=include_private)
+        r["evidence_hash"] = None
+        f = v2.apply_to_finding(f, r)
+        calls += r.get("calls", 0)
+    p = _priority(f, "v2")
+    fin = r.get("final") or {}
+    cand = f.get("grade") in ("A", "T", "S", "M") or fin.get("level") in ("위반", "경계")
+    return {"model": "v2", "level": p["level"], "why": p["why"][:4], "candidate": cand, "grade": f.get("grade"),
+            "stage": r.get("stage"), "v2_level": fin.get("level"), "agree": fin.get("agree"), "levels": fin.get("levels"),
+            "reasons": (fin.get("reasons") or [])[:6], "calls": calls, "error": r.get("error"),
+            "wide_level": ((r.get("wide") or {}).get("decision") or {}).get("level")}
+
+
+def compare(ids: list[str], models=("v1", "v2"), exclude_splits: set[str] | None = None, workers: int = 1,
+            out_path: Path | None = None, include_private: bool = False, progress: bool = True) -> dict:
+    """공고 목록에 v1·v2 를 돌려 공고별 결과를 모은다(이어 쓰기: out_path 에 이미 있는 것은 건너뜀)."""
+    import concurrent.futures as cf
+    import threading
+
+    notices = _notices()
+    res = json.loads(out_path.read_text()) if out_path and out_path.exists() else {}
+    lock = threading.Lock()
+    todo = [n for n in ids if not all(m in (res.get(n) or {}) for m in models)]
+
+    def one(nid):
+        row = judge_notice(nid, notices)
+        if row.get("error"):
+            return nid, {"error": row["error"]}
+        docs = _docs_for(nid, (row.get("meta") or {}).get("bidNtceNm") or "")
+        o = dict(res.get(nid) or {})
+        o["meta"] = {k: (row.get("meta") or {}).get(k) for k in ("bidNtceNm", "dminsttNm", "cntrctCnclsMthdNm")}
+        o["rule_grade"] = row.get("grade")
+        o["public"] = (row.get("institution") or {}).get("public")
+        for m in models:
+            if m in o:
+                continue
+            t0 = time.time()
+            try:
+                o[m] = run_v1(nid, row, docs, include_private) if m == "v1" else run_v2(nid, row, docs, exclude_splits, include_private)
+            except Exception as e:  # noqa: BLE001
+                o[m] = {"error": f"{type(e).__name__}: {e}"}
+            o[m]["seconds"] = round(time.time() - t0, 1)
+        return nid, o
+
+    done = 0
+    with cf.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        for nid, o in ex.map(one, todo):
+            with lock:
+                res[nid] = o
+                done += 1
+                if out_path:
+                    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=1))
+                if progress:
+                    print(f"\r  {done}/{len(todo)} {nid} " + " ".join(f"{m}:{(o.get(m) or {}).get('level')}" for m in models) + "   ",
+                          end="", file=sys.stderr)
+    if progress:
+        print(file=sys.stderr)
     return res

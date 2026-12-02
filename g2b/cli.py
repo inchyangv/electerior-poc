@@ -595,6 +595,88 @@ def apply_screen(findings_path: Path | None = None, limit: int = 300, cached_onl
     return {"status": "적용", "reason": "", **st}
 
 
+def apply_v2(findings_path: Path | None = None, limit: int = 400, cached_only: bool = False,
+             deadline: float | None = None) -> dict:
+    """v2 추출(G2B_MODEL=v2): 대상 공고(extractor.eligible) → 1차 넓은 추출 → 2차 확인 추출 2회 → 결정 규칙 → findings[nid]['v2'].
+
+    - 규칙 A·T·S 는 1차를 건너뛴다. M·판단 불가·사전규격·마감 지난 공고는 건너뛴다.
+    - 탐지(cmd_scan)가 findings 를 새로 쓰므로 실행마다 다시 적용한다(추출은 llm_cache 에 있어 다시 부르지 않음).
+    - limit: 하루 새 추출 호출 상한(data/llm_cache/extract_usage.json). deadline: time.time() 기준 마감.
+    반환: {"status", "reason", "eligible", "done", "new_calls", "confirmed", "violation", "border", "failed",
+           "skipped_cap", "skipped_budget", "skipped_uncached", "violation_ids"}"""
+    import time as _time
+    from datetime import datetime
+
+    from . import extractor, llm_judge, prespec, v2
+    from .cases import local_deadline, parse_dt
+
+    try:
+        if not llm_judge.available():
+            return {"status": "미적용", "reason": "LLM 사용 불가(백엔드 없음)", "done": 0, "failed": 0}
+    except Exception as e:  # noqa: BLE001
+        return {"status": "미적용", "reason": f"available() 오류 {e}", "done": 0, "failed": 0}
+    fp = findings_path or (DATA / "findings_g2b.json")
+    findings = json.loads(fp.read_text())
+    now = datetime.now()
+    todo = []
+    for nid, v in findings.items():
+        if v.get("grade") == "M" or v.get("undecidable"):
+            continue
+        if prespec.is_prespec(v.get("meta")) or v.get("stage") == prespec.STAGE:
+            continue
+        dl = parse_dt(local_deadline(nid))
+        if dl and dl < now:
+            continue
+        todo.append((nid, v))
+    todo.sort(key=lambda x: _screen_order(*x))
+    st = {"eligible": 0, "done": 0, "new_calls": 0, "confirmed": 0, "violation": 0, "border": 0, "failed": 0,
+          "skipped_cap": 0, "skipped_budget": 0, "skipped_uncached": 0, "violation_ids": []}
+    blocked: list = []
+    saved = _block_llm_calls(blocked) if cached_only else {}
+    try:
+        for nid, v in todo:
+            docs = _docs_from_cache(nid, title=(v.get("meta") or {}).get("bidNtceNm") or "")
+            ok, _why = extractor.eligible(v, docs)
+            if not ok:
+                continue
+            st["eligible"] += 1
+            if deadline is not None and _time.time() > deadline:
+                st["skipped_budget"] += 1
+                continue
+            n_blocked = len(blocked)
+            try:
+                r = v2.run(nid, v, docs, cap=limit)
+            except Exception as e:  # noqa: BLE001
+                st["failed"] += 1
+                print(f"  v2 추출 실패 {nid}: {type(e).__name__}: {e}")
+                continue
+            if r.get("stage") == "실패":
+                if r.get("capped"):
+                    st["skipped_cap"] += 1
+                elif cached_only and len(blocked) > n_blocked:
+                    st["skipped_uncached"] += 1
+                else:
+                    st["failed"] += 1
+                continue
+            r["evidence_hash"] = v.get("evidence_hash")
+            st["done"] += 1
+            st["new_calls"] += r.get("new_calls", 0)
+            fin = r.get("final") or {}
+            if r.get("stage") == "2차":
+                st["confirmed"] += 1
+            if fin.get("level") == "위반" and fin.get("agree"):
+                st["violation"] += 1
+                st["violation_ids"].append(nid)
+            elif fin.get("level") in ("위반", "경계"):
+                st["border"] += 1
+            findings[nid] = v2.apply_to_finding(v, r)
+    finally:
+        for fn, f0 in saved.items():
+            setattr(llm_judge, fn, f0)
+    fp.write_text(json.dumps(findings, ensure_ascii=False, indent=1))
+    return {"status": "적용", "reason": "", **st}
+
+
 def cmd_scan_dir(a):
     base = Path(a.path).resolve()
     subs = sorted(p for p in base.iterdir() if p.is_dir())

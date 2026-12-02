@@ -209,11 +209,11 @@ def step_screen(limit: int = 300, cached_only: bool = False, deadline: float | N
     return {"_status": "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
 
 
-def step_llm(limit: int = 40, cached_only: bool = False, deadline: float | None = None):
-    """LLM 2차 판정: 하루 limit 건, 추천 가능성 높은 순, 캐시 재사용, 건당 실패는 건너뜀."""
+def step_llm(limit: int = 40, cached_only: bool = False, deadline: float | None = None, grades=None):
+    """LLM 2차 판정: 하루 limit 건, 추천 가능성 높은 순, 캐시 재사용, 건당 실패는 건너뜀. grades: 대상 등급(v2 는 M 만)."""
     from . import cli
 
-    r = cli.apply_llm(limit=limit, cached_only=cached_only, deadline=deadline)
+    r = cli.apply_llm(limit=limit, cached_only=cached_only, deadline=deadline, **({"grades": grades} if grades else {}))
     st = r.pop("status")
     if st != "적용":
         return {"_status": st, "_message": r.pop("reason", ""), **r}
@@ -222,6 +222,36 @@ def step_llm(limit: int = 40, cached_only: bool = False, deadline: float | None 
            + (f", 캐시 없어 건너뜀 {r['skipped_uncached']}건(--llm-cached-only)" if r.get("skipped_uncached") else "")
            + (f", 시간 예산 초과로 미룬 {r['skipped_budget']}건" if r.get("skipped_budget") else ""))
     return {"_status": "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
+
+
+def step_v2(limit: int = 400, cached_only: bool = False, deadline: float | None = None):
+    """v2 추출(G2B_MODEL=v2): 판단 가능한 규격 문서가 있는 공고 → 1차 넓은 추출 → 2차 확인 추출 2회 → 결정 규칙."""
+    from . import cli
+
+    r = cli.apply_v2(limit=limit, cached_only=cached_only, deadline=deadline)
+    st = r.pop("status")
+    if st != "적용":
+        return {"_status": st, "_message": r.pop("reason", ""), **r}
+    msg = (f"대상 {r.get('eligible', 0)}건 중 추출 {r.get('done', 0)}건(새 호출 {r.get('new_calls', 0)}회) → 2차 {r.get('confirmed', 0)}건,"
+           f" 위반 일치 {r.get('violation', 0)}건, 경계 {r.get('border', 0)}건"
+           + (f", 실패 {r['failed']}건" if r.get("failed") else "")
+           + (f", 상한({limit}) 때문에 미룬 {r['skipped_cap']}건" if r.get("skipped_cap") else "")
+           + (f", 시간 예산 초과로 미룬 {r['skipped_budget']}건" if r.get("skipped_budget") else "")
+           + (f", 캐시 없어 건너뜀 {r['skipped_uncached']}건(--llm-cached-only)" if r.get("skipped_uncached") else ""))
+    return {"_status": "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
+
+
+def v2_ok(v: dict) -> tuple[bool, str]:
+    """v2 로 올린 후보의 사건 등록 조건: 2차 추출 2회 일치 위반 + 공공 True + 기관 근거 list/nara."""
+    from .priority import CONFIRMED
+
+    fin = (v.get("v2") or {}).get("final") or {}
+    inst = v.get("institution") or {}
+    if not (fin.get("level") == "위반" and fin.get("agree")):
+        return False, f"v2 후보 — 결론 {fin.get('level')}"
+    if inst.get("public") is not True or inst.get("basis") not in CONFIRMED:
+        return False, f"v2 후보 — 공공 확인 안 됨({inst.get('public')}, {inst.get('basis')})"
+    return True, ""
 
 
 def screened_ok(v: dict) -> tuple[bool, str]:
@@ -251,6 +281,13 @@ def select_candidates(findings: dict) -> tuple[list[str], list[dict]]:
                 reg.append(nid)  # 사전규격 의견 사건
             elif g not in ("-", "B", "C"):
                 skipped.append({"nid": nid, "grade": g, "reason": "사전규격 단계 — A·T·S 만 의견 사건으로 등록"})
+            continue
+        if v.get("v2_promoted"):  # v2 추출로 올린 후보: 엄격한 조건을 다 갖춘 것만 등록
+            ok, why = v2_ok(v)
+            if ok and g in G.AUTO_CASE:
+                reg.append(nid)
+            else:
+                skipped.append({"nid": nid, "grade": g, "reason": why or f"v2 후보 — 등급 {g}"})
             continue
         if v.get("screened"):  # LLM 선별 후보: 엄격한 조건을 다 갖춘 것만 등록, 나머지는 요약의 참고 목록에만
             ok, why = screened_ok(v)
@@ -561,7 +598,16 @@ def run(args) -> dict:
             steps.append(run_step("탐지", step_scan))
         llm_deadline = time.time() + float(getattr(run_cfg, "llm_budget_min", 60)) * 60  # 선별·판정 공유
         cached_only = bool(getattr(args, "llm_cached_only", False))
-        if args.no_llm or getattr(args, "no_screen", False):
+        from . import v2 as _v2
+
+        use_v2 = _v2.active(full_cfg)
+        if use_v2:  # v2: 정규식 사전 필터·선별 대신 구조화 추출 + 결정 규칙(M 은 아래 LLM 판정이 v1 그대로)
+            if args.no_llm or getattr(args, "no_screen", False):
+                steps.append(Step("v2 추출"))
+                steps[-1].message = "--no-llm" if args.no_llm else "--no-screen"
+            else:
+                steps.append(run_step("v2 추출", step_v2, int(getattr(run_cfg, "extract_max", 400)), cached_only, llm_deadline))
+        elif args.no_llm or getattr(args, "no_screen", False):
             steps.append(Step("LLM 선별"))
             steps[-1].message = "--no-llm" if args.no_llm else "--no-screen"
         else:
@@ -570,7 +616,8 @@ def run(args) -> dict:
             steps.append(Step("LLM 판정"))
             steps[-1].message = "--no-llm"
         else:
-            steps.append(run_step("LLM 판정", step_llm, int(run_cfg.llm_max), cached_only, llm_deadline))
+            steps.append(run_step("LLM 판정", step_llm, int(run_cfg.llm_max), cached_only, llm_deadline,
+                                  ("M",) if use_v2 else None))
         store = C.open_store(args.db) if getattr(args, "db", None) else C.open_store()
         try:
             steps.append(run_step("등록", step_register, store))

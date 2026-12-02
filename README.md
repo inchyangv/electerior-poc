@@ -95,8 +95,9 @@ attachments/               인용한 첨부 원본 사본
 |---|---|---|
 | `G2B_SENDER_NAME`, `_ORG`, `_PERSON`, `_PHONE`, `_EMAIL`, `_ADDRESS` | `.env` | 공문의 발신명의와 결문 |
 | `[letter] docno_prefix`, `docno_format`, `reply_days` | `config.toml` | 문서번호 규칙, 회신 기한 |
-| `[run] max_new`, `time_budget_min` | `config.toml` | 하루 수집 상한(기본 800건, 150분) |
+| `[run] max_new`, `time_budget_min` | `config.toml` | 하루 수집 상한(기본 1,200건, 180분) |
 | `[run] llm_max`, `screen_max` | `config.toml` | 하루 LLM 판정·선별 상한 |
+| `[run] model`, `extract_max` / `G2B_MODEL` | `config.toml` / `.env` | 탐지 모델(v1 기본, v2 는 구조화 추출 + 결정 규칙 — [안내서](docs/안내서.md#탐지-모델-v2선택-기본-꺼짐)), v2 하루 추출 상한 |
 | `G2B_LLM=0` | `.env` | LLM 단계를 끈다 |
 
 발송(`RESEND_API_KEY` 등)과 수정 확인, 사전규격 수집은 `[run] send`, `verify`, `prespec_max`로 켠다. 기본은 모두 꺼짐이다.
@@ -122,12 +123,13 @@ g2b/
   extract.py      첨부 → 텍스트      ocr.py        스캔본 OCR
   detect.py       규칙 탐지(brands.toml)   institution.py  기관 판정(refdata/ 공식 목록)
   screen.py       LLM 선별           llm_judge.py  LLM 2회 판정
+  extractor.py    v2 구조화 추출     decide.py     v2 결정 규칙     exemplars.py  라벨 예시     v2.py  v2 실행
   priority.py     추천·검토·참고      letter.py     공문 초안
   cases.py        사건 대장           review.py     승인·기각
   pipeline.py     일일 실행           report_html.py 일일 보고
   send.py, recipients.py, prespec.py   발송·수신 주소·사전규격(기본 꺼짐)
 scripts/          자동 실행 등록, 법령·경쟁제품·공공기관 목록 갱신
-tests/            시험 446개, 평가 라벨 tests/eval/labels.json
+tests/            시험 461개, 평가 라벨 tests/eval/labels.json(505건, fresh 84건 포함)
 docs/             안내서, 운영 상세, 공문 서식, 감사 보고서, 도식
 data/             수집·탐지·사건·초안·로그(저장소 밖)
 ```
