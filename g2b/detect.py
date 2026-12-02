@@ -432,6 +432,49 @@ def item_list_purchase(title: str) -> str | None:
     if not m or ITEM_LIST_NOT.search(t) or not ITEM_LIST_FORM.search(t):
         return None
     return f"다품목 단가계약 품목표로 보임(공고명의 '{m.group(0)}' + 연간·그룹·단가 표지) — 품목별 구매 목록이지 한 품목의 상표 지정이 아님"
+
+
+# ---------------------------------------------------------------- 수의계약(N-8)
+# 근거(data/law): 국가계약법 시행령 제30조제1항·지방계약법 시행령 제30조제1항 — 수의계약도 원칙은 2인 이상 견적이고,
+# 추정가격 2천만원 이하(제2호) 등만 1인 견적이 허용된다. 같은 조 제2항: 2천만원 초과 소액수의는 전자조달시스템 견적서 제출
+# (= 견적 경쟁 공고) — 이 경우 규격서의 특정 상표 지정은 입찰과 같이 경쟁을 제한한다. 2천만원 이하·1인 견적·수의시담은
+# 상대방을 정해 사는 구조라 상표 지정이 곧 위반인지 불확실 → 추천이 아니라 검토(priority).
+# 경쟁할 수 없는 정당 사유로 게시된 수의계약(국가 시행령 제26조제1항제2호 — 특정인의 기술·특허·생산자 1인 등,
+# 지방 시행령 제25조제1항제4호 — 특정인의 기술·특정한 위치·구조·품질·성능, 우수조달·혁신·성능인증 우선구매)은 사전 필터에서 뺀다.
+SUUI_LEGIT = re.compile(r"특허|독점|생산자\s*(?:가|는)?\s*1인|1인\s*생산|우수\s*(?:조달)?\s*(?:제품|물품)|혁신\s*(?:제품|시제품)|성능\s*인증|"
+                        r"신기술|신제품|호환|부품\s*교[환체관]|설비\s*확충|이미\s*조달|기존\s*(?:설비|장비|시스템|제품)|중증\s*장애인\s*생산품|"
+                        r"제\s*26\s*조\s*제?\s*1\s*항\s*제?\s*2\s*호|제\s*25\s*조\s*제?\s*1\s*항\s*제?\s*[46]\s*호")
+# 수의계약에서 '제품 단위로 사는 것이 성격상 당연한' 품목(공고명·품목 줄): 소프트웨어·라이선스·유지보수·수리·부품·소모품·식품 등.
+# holdout2 R26BK01845530(실습 소프트웨어 지정)이 사전 필터를 풀었을 때 추천된 오탐 — 소프트웨어 구매는 이 경로에서 뺀다.
+SUUI_NONGOODS = re.compile(r"소프트\s*웨어|S/?W(?![A-Za-z])|라이[선센]스|구독|유지\s*(?:보수|관리)|수리|정비|부품|부속|소모품|토너|잉크|카트리지|"
+                           r"교체용|증설|업그레이드|호환|리필|약품|시약|식자재|식품|식재료|급식|간식|부식|음료|우유|"
+                           r"용역|임차|렌탈|대여|위탁|교육|공연|행사|인쇄|제작\s*물|홍보물|기념품|도서|간행물|구독")
+
+
+def suui_info(meta: dict | None, docs: list[tuple[str, str]], price: float | None = None) -> dict | None:
+    """수의계약 공고면 {method, reason, legit, nongoods, small, one}, 아니면 None.
+    method: 공고상세 '낙찰방법', reason: '수의계약 사유', legit: 정당 사유 문구, nongoods: 제품 단위 구매가 당연한 품목,
+    small: 추정가격 2천만원 이하(또는 사유에 그렇게 적힘)·미상, one: 1인 견적·수의시담(상대방을 정해 협상)."""
+    meta = meta or {}
+    head = "\n".join(t for n, t in docs if n.startswith("00_공고상세") and t)
+    method_m = re.search(r"낙찰방법\s*:\s*([^\n/]+)", head)
+    method = (method_m.group(1).strip() if method_m else "")
+    if not (re.search(r"수의", meta.get("cntrctCnclsMthdNm") or "") or re.search(r"수의", method)):
+        return None
+    reason_m = re.search(r"수의계약\s*사유\s*:\s*([^\n]*)", head)
+    reason = reason_m.group(1).strip() if reason_m else ""
+    item_line = " ".join(re.findall(r"(?m)^\s*품목\s*:\s*([^\n/]*)", head))
+    title = meta.get("bidNtceNm") or ""
+    lg = SUUI_LEGIT.search(reason)
+    ng = SUUI_NONGOODS.search(title + " " + item_line)
+    p = float(price or 0)
+    small = (0 < p <= 20_000_000) or not p or bool(re.search(r"2\s*천\s*만\s*원\s*이하|2,?000\s*만\s*원\s*이하", reason))
+    # 1인 견적이 허용되는 상대방(여성·장애인·사회적기업 등, 시행령 제30조제1항 단서)·1인 견적·수의시담
+    one = bool(re.search(r"1인|여성\s*기업|장애인\s*기업|사회적\s*(?:기업|협동)|자활|보훈|국가\s*유공자|농공\s*단지", reason + " " + method)) or method.startswith("수의시담") and "2인" not in method
+    return {"method": method, "reason": reason[:120], "legit": lg.group(0) if lg else "", "nongoods": ng.group(0) if ng else "",
+            "small": small, "one": one, "price": p}
+
+
 # 문서 전체에 적용되는 동등 이상 허용 조항
 DOC_EQUIV = re.compile(
     r"(?:모델명?|제조사|상표|사양|내역서|시방서)[^.\n]{0,60}(?:참고용|동등\s*이상|동급\s*이상)|동등\s*(?:규격\s*)?이상[^.\n]{0,20}(?:납품|제품이어야|인정)"

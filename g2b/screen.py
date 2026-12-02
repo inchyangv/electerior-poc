@@ -32,6 +32,20 @@ NOISE_TOKEN = re.compile(r"^(?:[0-9A-F]{12,}|R\d{2}[A-Z]{2}\d+|[A-Z]{1,3}\d{2}-\
 EQUIVISH = re.compile(r"동등|동급|같거나\s*(?:그\s*)?이상|또는\s*(?:그\s*)?이상|참고\s*(?:용|모델|제품|사양)|예시|상당\s*품|"
                       r"특정\s*(?:상표|제품|모델|제조사)[^.\n]{0,15}(?:아님|아니며|의미하지|지정하지)")
 SPEC_TYPES = ("spec", "boq", "notice", "outside", "other")
+# N-9: 모델 번호 없이 공급자를 정하는 형식(선별 LLM 이 놓친 것)
+DESIG_NO = re.compile(r"우수\s*(?:조달)?\s*(?:제품|물품)\s*\(?\s*(?:제\s*)?\d{4,}\s*호?\s*\)?\s*(?:으로|로)?\s*지정\s*된\s*(?:업체|회사|제품)")
+OWN_BRAND = re.compile(r"(?<![A-Za-z])[A-Z][A-Za-z]{2,}(?:'|’)s\s+(?:own|proprietary|patented|exclusive)\b|"
+                       r"[가-힣A-Za-z]{2,}\s*사\s*(?:의\s*)?(?:고유|독자|자체)\s*(?:기술|방식|시스템|규격)")
+DESIG_TAG = "모델 번호 없는 지정 형식"
+DESIG_HINT = ("\n참고: 후보 줄에 '모델 번호 없는 지정 형식'이 있다. 우수제품 지정번호로 제작·납품 업체를 정하거나, "
+              "'○○'s own system'·'○○사 고유 방식'처럼 특정 회사 제품만 맞출 수 있게 규격을 쓴 것도 구매 품목의 지정이다"
+              "(brand 에 그 회사 또는 지정번호, model 은 없으면 빈 문자열). 기존 설비·부품·예시를 가리키면 지정이 아니다.\n")
+
+
+def _line_at(text: str, pos: int) -> str:
+    lo = text.rfind("\n", 0, pos) + 1
+    hi = text.find("\n", pos)
+    return text[lo: hi if hi != -1 else len(text)]
 
 
 def _model_tokens(line: str) -> list[str]:
@@ -61,12 +75,15 @@ def prefilter(finding: dict, docs: list[tuple[str, str]], include_private: bool 
     if inst.get("public") is False and not include_private:
         return False, ["공공기관 아님(기관 판정)"]
     title = (finding.get("meta") or {}).get("bidNtceNm") or ""
-    head = " ".join(t[:400] for n, t in docs if n.startswith("00_공고상세"))
-    method = (finding.get("meta") or {}).get("cntrctCnclsMthdNm") or ""
-    if re.search(r"수의", method + " " + head) or detect.SKIP_TITLE.search(title):
-        # 소액수의견적(2인 이상 전자견적)까지 빼는 것은 재현율 손실이 있다(recall 표본: 완도군 집기비품 모델 지정).
-        # 통과시켜 보았으나 holdout2 라벨 '-' 공고(소프트웨어 지정)가 2회 판정 '높음'으로 등록돼 넣지 않았다(2026-11-30).
-        return False, ["수의계약·우수조달·단가계약 — 계약 구조상 특정 제품을 정해 사는 공고(규칙 A·T·S 가 별도로 봄)"]
+    if detect.SKIP_TITLE.search(title):
+        return False, ["우수조달·단가계약·MAS — 계약 구조상 특정 제품을 정해 사는 공고(규칙 A·T·S 가 별도로 봄)"]
+    # 수의계약(N-8): 예전에는 통째로 뺐다(recall 표본 가층에서 놓친 위반 2건이 모두 수의계약). 지금은
+    # 정당 사유가 게시된 것·제품 단위 구매가 당연한 품목만 빼고 통과시킨다. 소액·1인 견적은 추천 대신 검토(priority).
+    su = detect.suui_info(finding.get("meta"), docs, finding.get("price"))
+    if su and su["legit"]:
+        return False, [f"수의계약 사유에 정당 사유('{su['legit']}': {su['reason'][:60]})"]
+    if su and su["nongoods"]:
+        return False, [f"수의계약 + 제품 단위 구매가 당연한 품목('{su['nongoods']}' — 소프트웨어·부품·소모품·식품 등)"]
     il = detect.item_list_purchase(title)
     if il:
         return False, [il]
@@ -75,6 +92,8 @@ def prefilter(finding: dict, docs: list[tuple[str, str]], include_private: bool 
     # LLM 판정 단계가 코드가 확인한 사실(문서 전체 검색 결과)로 본다.
     cands = []
     for n, t in texts:
+        if su and re.search(r"견적서", n) and not re.search(r"견적\s*요청|내역|규격", n):
+            continue  # 수의계약의 업체 견적서: 업체가 고른 제품이지 규격의 상표 지정이 아님(recall 표본 a: 근무복 견적서)
         if detect.classify_doc(n, t) not in SPEC_TYPES or detect.classify_doc(n, t) == "regulation":
             continue
         prev = ""
@@ -103,6 +122,14 @@ def prefilter(finding: dict, docs: list[tuple[str, str]], include_private: bool 
                 prev = line
             if len(cands) >= 8:
                 break
+    # N-9: 모델 번호가 없는 지정 형식 — 우수제품 지정번호로 제작·납품 업체를 정함, 'X's own …'·'○○사 고유 방식'
+    for n, t in texts:
+        if detect.classify_doc(n, t) not in SPEC_TYPES:
+            continue
+        for rx in (DESIG_NO, OWN_BRAND):
+            m = rx.search(t)
+            if m:
+                cands.insert(0, f"[{n}] {' '.join(_line_at(t, m.start()).split())[:200]} ⟨{DESIG_TAG}⟩")
     if not cands:
         return False, ["모델 번호 같은 토큰이 품목 행에 없음"]
     return True, cands[:8]
@@ -154,6 +181,8 @@ def screen(nid: str, finding: dict, docs: list[tuple[str, str]], cands: list[str
     meta = finding.get("meta") or {}
     excerpts = llm_judge.build_excerpts({"hits": [], "direct_prod": []}, docs, limit=20000)
     cand_txt = "\n".join(llm_judge._defang(c, oneline=True) for c in (cands or []))
+    if any(DESIG_TAG in c for c in (cands or [])):
+        cand_txt += DESIG_HINT  # 이 형식이 있는 공고에만(다른 공고의 프롬프트·캐시는 그대로)
     body = "\n\n".join(f"[파일: {llm_judge._defang(n, oneline=True)}]\n{llm_judge._defang(c)}" for n, c in excerpts)
     prompt = (f"공고명: {meta.get('bidNtceNm') or ''}\n품목(세부품명): {', '.join(finding.get('items') or [])}\n\n"
               f"코드가 뽑은 후보 줄(모델 번호 같은 토큰이 있는 품목 행):\n{cand_txt}\n\n문서 발췌:\n{body}")
@@ -207,7 +236,8 @@ def run(nid: str, finding: dict, docs: list[tuple[str, str]], include_private: b
     """사전 필터 → 작은 모델 선별 → (통과 시) 2회 판정. promote=True 면 S 후보로 올린다.
     judge=False: 2회 판정은 하지 않는다(일일 파이프라인 — 다음 LLM 판정 단계가 상한·순서를 공유해 판정)."""
     ok, why = prefilter(finding, docs, include_private)
-    out = {"prefilter": ok, "prefilter_why": why, "screen": None, "llm": None, "promote": False}
+    out = {"prefilter": ok, "prefilter_why": why, "screen": None, "llm": None, "promote": False,
+           "suui": detect.suui_info(finding.get("meta"), docs, finding.get("price"))}
     if not ok:
         return out
     sc = screen(nid, finding, docs, why, cap=cap, stats=stats)
@@ -234,6 +264,11 @@ def promote(finding: dict, result: dict) -> dict:
     f["reasons"] = (f.get("reasons") or []) + [f"LLM 선별: 구매 품목 '{sc.get('item')}' 에 {sc.get('brand')} {sc.get('model')} 지정 — [{sc.get('file')}] {sc.get('quote')}"[:400]]
     f["counter_signals"] = (f.get("counter_signals") or []) + ["규칙으로는 등급 없음 — LLM 선별로 올린 후보(사람 확인 필수)"]
     f["screened"] = True
+    su = result.get("suui")
+    if su:  # 추천 카드에서 사람이 바로 알 수 있게
+        f["suui"] = su
+        f["reasons"].append(f"수의계약(낙찰방법 {su.get('method') or '?'}, 사유 '{su.get('reason') or '미게시'}')"
+                            + (" — 소액·1인 견적: 검토로" if su.get("small") or su.get("one") else ""))
     if result.get("llm") is not None:
         f["llm"] = result["llm"]
     return f

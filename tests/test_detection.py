@@ -310,3 +310,18 @@ def test_equiv_variants_from_blind_check():
     f = detect.analyze([("구매규격서.pdf", "1. 노트북 / LG, 17ZD90U-GX56K\n본 입찰은 동급사양이상제품 허용 대상입니다.")], title="노트북 1대 구입")
     assert f.grade != "S"
     assert detect.EQUIV.search("규격과 동등하거나 그 이상으로 제안")
+
+
+def test_suui_info_legit_nongoods_small():
+    """N-8: 수의계약 사유의 정당 사유·제품 단위 품목·소액 판정."""
+    from g2b import detect
+    head = lambda r, m="소액수의견적": [("00_공고상세.txt", f"공고명: x\n계약방법:  / 낙찰방법: {m}\n품목: 제습기 (1) 수량 1\n수의계약 사유: {r}")]
+    meta = {"cntrctCnclsMthdNm": "수의계약", "bidNtceNm": "집기비품 구입"}
+    assert detect.suui_info({"cntrctCnclsMthdNm": "일반경쟁"}, [("00_공고상세.txt", "낙찰방법: 적격심사")]) is None
+    su = detect.suui_info(meta, head("추정가격 2천만원 이상 1억원 이하 물품(소기업, 소상공인)"), 22_090_000)
+    assert su and not su["legit"] and not su["nongoods"] and not su["small"] and not su["one"]
+    assert detect.suui_info(meta, head("[국가계약법시행령]제26조제1항2호자목-생산자가 1인인 경우"), 5e7)["legit"]
+    assert detect.suui_info(meta, head("지방계약법 시행령 제25조 제1항 제4호"), 5e7)["legit"]
+    assert detect.suui_info(meta, head("추정가격 2천만원 이하 소액"), 1.8e7)["small"]
+    assert detect.suui_info(meta, head("재공고 입찰시 유찰", "수의시담"), 4.4e7)["one"]
+    assert detect.suui_info({**meta, "bidNtceNm": "설계 소프트웨어 구매"}, head(""), 5e7)["nongoods"]

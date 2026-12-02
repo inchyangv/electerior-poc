@@ -550,3 +550,30 @@ def test_doctor_login_expiry():
     assert doctor.login_expiry({"login_expires": "2026-12-10"}, now)[0] == doctor.WARN
     assert doctor.login_expiry({"login_expires": "2027-03-01"}, now)[0] == doctor.OK
     assert doctor.login_expiry({"login_expires": "2026-11-01"}, now)[0] == doctor.BAD
+
+
+def test_undecidable_when_folder_has_no_text():
+    """N-10: 수집 기록이 없고 원문 폴더가 빈 공고(첨부 0개·공고상세 없음)는 판단 불가."""
+    from g2b import cli
+    st, note, kind = cli.attach_status({}, {})
+    assert cli.undecidable(st, kind, note, has_text=False).startswith("원문 없음")
+    assert cli.undecidable(st, kind, note) == ""  # 글이 있으면 기존대로
+    assert cli.undecidable("원래 없음", "표준", "", has_text=True) == ""  # 공고상세만 있는 공고는 판단 가능
+
+
+def test_priority_suui_small_goes_to_review():
+    """N-8: 수의계약은 카드에 표시, 추정가격 2천만원 이하·미상·1인 견적은 추천 대신 검토."""
+    from datetime import datetime, timedelta
+
+    from g2b import priority
+
+    now = datetime(2026, 12, 1, 9)
+    case = {"nid": "X-000", "grade": "S", "deadline": (now + timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")}
+    good = {"grade": "S", "institution": {"public": True, "basis": "list"}, "meta": {"cntrctCnclsMthdNm": "수의계약"},
+            "llm": {"ok": True, "verdict": "위반 가능성 높음", "confidence": "high", "agree": True, "n_votes": 2, "legit_reasons": []}}
+    p = priority.compute(case, {**good, "price": 22_090_000}, now)
+    assert p["level"] == "추천" and any("수의계약" in x for x in p["ok"])
+    for v in ({**good, "price": 18_000_000}, {**good, "price": 0},
+              {**good, "price": 44_200_000, "suui": {"method": "수의시담", "one": True}}):
+        p = priority.compute(case, v, now)
+        assert p["level"] == "검토" and any("수의계약" in m for m in p["missing"]), p

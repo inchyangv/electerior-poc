@@ -328,6 +328,16 @@ def code_facts(finding: dict, docs: list[tuple[str, str]], max_hits: int = 6) ->
     il = item_list_purchase(meta.get("bidNtceNm") or "")
     if il:
         L.append(f"- 구매 형태: {il} — 정당 사유 10번 확인")
+    from .detect import suui_info
+
+    su = suui_info(meta, docs, finding.get("price"))
+    if su:  # N-8: 수의계약 공고에만 붙는 줄(다른 공고의 프롬프트·캐시는 그대로)
+        L.append(f"- 계약 방법: 수의계약(낙찰방법 '{su['method'] or '?'}', 수의계약 사유 '{su['reason'] or '미게시'}'"
+                 f"{', 추정가격 ' + format(int(su['price']), ',') + '원' if su['price'] else ''}). 수의계약 체크: "
+                 "2인 이상 견적을 받는 수의계약도 규격서·내역서의 특정 상표·모델 지정은 경쟁을 제한하므로 입찰과 같이 본다. "
+                 "단일 제품 구매가 정당한 사유(특허·독점 공급·생산자 1인·우수조달/혁신/성능인증 제품·기존 설비 호환)가 "
+                 "문서에 적혀 있으면 3번(우선구매·수의계약 예외)을 고른다. 그런 사유가 문서에 없으면 '수의계약'이라는 사실만으로 3번을 고르지 않는다. "
+                 "상세규격을 업체 견적서로 대신한 1인 견적은 업체가 고른 제품이라 상표 지정으로 보지 않는다.")
     dp = finding.get("direct_prod") or []
     L.append("- 직접생산·중소기업자간 경쟁 요구 문장: " + (" | ".join(_defang(x, oneline=True)[:200] for x in dp[:2]) if dp else "찾지 못함"))
     found = []
