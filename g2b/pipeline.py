@@ -123,6 +123,10 @@ def step_collect(since_days: int | None, run_cfg=None, collect_fn=None, history=
         collect_fn = getattr(browser, "collect", None)
         if collect_fn is None:
             return {"_status": "미적용", "_message": "browser.collect() 없음"}
+        workers = max(1, min(int(getattr(rc, "collect_workers", 1) or 1), getattr(browser, "MAX_WORKERS", 1)))
+        if workers > 1 and hasattr(browser, "collect_parallel"):
+            import functools
+            collect_fn = functools.partial(browser.collect_parallel, workers)
     state = ops.load_state()
     window = ops.collect_window(state, since_days, int(rc.max_backlog_days))
     deadline = time.time() + float(rc.time_budget_min) * 60
