@@ -241,6 +241,16 @@ def step_v2(limit: int = 400, cached_only: bool = False, deadline: float | None 
     return {"_status": "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
 
 
+def step_policy():
+    """판정 기준 신호(g2b/policy.py): 후보마다 원문에서 수의계약 유형·품목 범주·강제+동등 병존·선정 절차·사전규격 전용 근거·
+    보조사업 대행·설치 지침·기존 설비 문장을 뽑아 findings 에 남긴다. 우선순위(priority)가 이것으로 기준을 적용한다."""
+    from . import policy
+
+    r = policy.apply_all()
+    sig = ", ".join(f"{k} {n}" for k, n in sorted(r["by_signal"].items()))
+    return {"_message": f"후보 {r['candidates']}건(새로 계산 {r['computed']}, 그대로 {r['kept']}) — 신호: {sig or '없음'}", **r}
+
+
 def v2_ok(v: dict) -> tuple[bool, str]:
     """v2 로 올린 후보의 사건 등록 조건: 2차 추출 2회 일치 위반 + 공공 True + 기관 근거 list/nara."""
     from .priority import CONFIRMED
@@ -463,6 +473,8 @@ def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args, 
         L += [f"### {i}. [{c['grade']}] {c['title']}" + (f" ({c['kind']})" if c["kind"] != "공문" else ""),
               f"- {c['nid']} · {c['agency']} · {c['deadline_kind']} {c['deadline'] or '미상'}({c['time_left']})",
               f"- 추천 사유: {' / '.join(c['ok'])}"]
+        if c.get("policy"):
+            L.append(f"- 적용 기준: {' / '.join(c['policy'])}")
         if c["quote"]:
             L.append(f"- 인용: [{c['quote']['source']}] ({c['quote']['tag']}) “{c['quote']['text']}”")
         if c["llm"]:
@@ -471,7 +483,7 @@ def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args, 
             L.append(f"- 반대 신호: {' / '.join(map(str, c['counter']))[:200]}")
         L += [f"- 초안: `{c['draft']}`", f"- 승인: `{c['cmd']}`", ""]
     if review_:
-        L += ["", f"## 검토 {len(review_)}건(조건 일부 빠짐)", ""]
+        L += ["", f"## 검토 {len(review_)}건(조건 일부 빠짐 또는 판정 기준 — docs/판정기준.md)", ""]
         L += [f"- [{c['grade']}] {c['nid']} {c['title'][:40]} / {c['agency'][:20]} — {c['time_left']} — {' / '.join(c['missing'])}"
               for c in review_]
     if refer:
@@ -618,6 +630,7 @@ def run(args) -> dict:
         else:
             steps.append(run_step("LLM 판정", step_llm, int(run_cfg.llm_max), cached_only, llm_deadline,
                                   ("M",) if use_v2 else None))
+        steps.append(run_step("판정 기준", step_policy))
         store = C.open_store(args.db) if getattr(args, "db", None) else C.open_store()
         try:
             steps.append(run_step("등록", step_register, store))

@@ -552,6 +552,16 @@ def review_memo(nid: str, v: dict, *, local: bool, basis: str, contact_info: dic
          f"- 등급: {grade} ({vtype})", f"- 공고명: {m.get('bidNtceNm', '')}", f"- 수요기관: {m.get('dminsttNm', '')} / 공고기관: {m.get('ntceInsttNm', '')}"]
     if deadline:
         L.append(f"- 입찰 마감: {deadline}")
+    try:  # 판정 기준(g2b/policy.toml): 적용된 기준과 기준별로 보내기 전에 확인할 것
+        from . import policy as _policy
+
+        pres = _policy.evaluate(v)
+        L += ["", "## 적용된 판정 기준(docs/판정기준.md)", ""] + _policy.memo_lines(pres)
+        chk = _policy.check_lines(pres)
+    except Exception as e:  # noqa: BLE001 — 정책 파일 오류가 초안 작성을 막지 않게
+        L += ["", "## 적용된 판정 기준(docs/판정기준.md)", "", f"- 계산 실패: {type(e).__name__}: {e}"]
+        chk = []
+    L += ["", "## 보내기 전에 볼 것", ""] + (chk or ["- 판정 기준에 따른 추가 확인 없음 — 아래 '확인할 것'만 본다."])
     L += ["", "## 확인할 것", ""]
     try:
         from .cases import parse_dt
