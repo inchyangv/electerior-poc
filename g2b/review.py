@@ -18,6 +18,7 @@ import getpass
 import json
 import sys
 from datetime import date
+from pathlib import Path
 
 from . import cases as C
 from . import config as _config
@@ -94,13 +95,18 @@ def approve(store: C.Store, nid: str, *, reviewer: str, reason: str = "", cfg: _
     if not docno and cfg.letter.docno_format:
         docno = cfg.docno(store.next_docno_seq(date.today().year), nid)
     v = _finding(nid, findings)
+    from . import scope
+
+    if c.get("scope_excluded") or not scope.included(v):
+        raise C.TransitionError(scope.OUTSIDE)
     if v and v.get("grade") in letter.TYPE_BY_GRADE and c.get("kind") != "사전규격 의견":
-        try:  # 문서번호·회신 기한을 넣어 초안을 다시 만든다(실패하면 지금 있는 초안 그대로 승인)
+        try:  # 문서번호·회신 기한과 현재 근거를 넣는다. 실패한 초안은 승인하지 않는다.
             targets = ("agency", "sme") if v.get("grade") == "M" else ("agency",)
             p = letter.write_letters(nid, v, targets, cfg, docno=docno)
             store.set(nid, letter_dir=p["dir"])
+            C.sync_draft_evidence(store, nid, Path(p["dir"]))
         except Exception as e:  # noqa: BLE001
-            print(f"  경고: 초안 재생성 실패 {type(e).__name__}: {e} — 지금 있는 초안으로 승인합니다")
+            raise C.TransitionError(f"초안 재생성 실패: {type(e).__name__}: {e} — 검토대기를 유지합니다.") from e
     from .send import letter_sha
 
     # 승인한 초안의 해시를 남긴다 — 발송 직전에 대조해 승인 뒤 바뀐 초안은 보내지 않는다

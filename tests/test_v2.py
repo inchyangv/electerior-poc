@@ -104,7 +104,8 @@ def test_build_evidence_numbers_candidates():
 
 
 def _finding(level="위반", agree=True, grade="S", **kw):
-    f = {"grade": grade, "institution": {"public": True, "basis": "list"}, "meta": {}, "evidence_hash": "h",
+    f = {"direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "grade": grade, "institution": {"public": True, "basis": "list"}, "meta": {}, "evidence_hash": "h",
+         "hits": [{"source": "규격서.pdf", "snippet": "빔프로젝터 EB-L895U를 납품해야 한다.", "models": ["EB-L895U"]}],
          "v2": {"stage": "2차", "evidence_hash": "h", "final": {"level": level, "agree": agree, "reasons": ["위반: x"]}}}
     f.update(kw)
     return f
@@ -124,12 +125,12 @@ def test_apply_to_finding_promotes_and_registers():
     r = {"stage": "2차", "final": {"level": "위반", "grade": "S", "agree": True, "reasons": ["위반: 엡손"],
                                    "quotes": [{"file": "규격서.hwp", "text": "빔프로젝터 엡손 EB-L895U 1대", "brand": "엡손",
                                                "model": "EB-L895U", "mandate_quote": ""}]}}
-    f = v2.apply_to_finding({"grade": "-", "hits": [], "institution": {"public": True, "basis": "nara"}}, r)
+    f = v2.apply_to_finding({"direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "grade": "-", "hits": [], "institution": {"public": True, "basis": "nara"}}, r)
     assert f["grade"] == "S" and f["v2_promoted"] and f["grade_rule"] == "-"
     assert f["hits"][0]["snippet"].startswith("빔프로젝터 엡손") and f["hits"][0]["role"] == "requirement"
     reg, skipped = pipeline.select_candidates({"X-000": f})
     assert reg == ["X-000"]
-    f2 = v2.apply_to_finding({"grade": "-", "hits": [], "institution": {"public": True, "basis": "name"}}, r)
+    f2 = v2.apply_to_finding({"direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "grade": "-", "hits": [], "institution": {"public": True, "basis": "name"}}, r)
     reg, skipped = pipeline.select_candidates({"Y-000": f2})
     assert reg == [] and "공공 확인" in skipped[0]["reason"]
 

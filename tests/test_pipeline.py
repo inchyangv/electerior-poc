@@ -9,8 +9,8 @@ from g2b import config, grades, letter, pipeline
 
 
 def F(grade, inst=None, name="공고"):
-    v = {"grade": grade, "meta": {"bidNtceNm": name, "dminsttNm": "○○시"}, "direct_prod": [], "mfg_only": False,
-         "competition_items": [], "hits": [{"brand": "LG", "matched": "LG", "models": ["ABC123"], "mandate": True,
+    v = {"grade": grade, "meta": {"bidNtceNm": name, "dminsttNm": "○○시"}, "direct_prod": [] if grade == "M" else ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "mfg_only": False,
+         "competition_items": ["컴퓨터서버(4321150102)"] if grade == "M" else [], "hits": [{"brand": "LG", "matched": "LG", "models": ["ABC123"], "mandate": True,
                                             "equiv": False, "compat": False, "snippet": "반드시 LG ABC123", "source": "규격서.hwp"}],
          "parse_errors": []}
     if inst is not None:
@@ -110,6 +110,19 @@ def test_step_failure_is_isolated(env, monkeypatch):
     assert "탐지 고장" in md and "미적용 단계" in md
 
 
+def test_html_failure_does_not_publish_old_report_as_current(env, monkeypatch):
+    from datetime import date
+    from g2b import report_html
+
+    (env / "daily").mkdir()
+    (env / "daily" / f"{date.today()}.html").write_text("이전 보고")
+    monkeypatch.setattr(report_html, "render", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("HTML 생성 실패")))
+    last = pipeline.run(args(env))
+    assert "HTML 보고" in last["failed"] and last["report_html"] == ""
+    progress = json.loads((env / "daily/current_run.json").read_text())
+    assert progress["state"] == "attention" and progress["run_id"] == last["run_id"]
+
+
 def test_lock_prevents_concurrent_run(env):
     with pipeline.run_lock(env / "run.lock"):
         with pytest.raises(pipeline.Locked):
@@ -137,6 +150,20 @@ def test_verify_step_uses_only_active_cases(env, monkeypatch):
     monkeypatch.setattr(C, "verify", lambda store, **kw: called.append(1) or [])
     pipeline.run(args(env))
     assert called == []  # 송부된 사건이 없으면 나라장터에 접속하지 않는다
+
+
+def test_default_run_verifies_sent_cases_and_respects_opt_out(env, monkeypatch):
+    called = []
+    nid = "R26BK00000001-000"
+    with C.Store(env / "cases.db") as s:
+        C.register(s, nid, FINDINGS[nid], actor="test")
+        s.approve(nid, reviewer="tester")
+        s.mark_sent(nid, actor="human:tester")
+    monkeypatch.setattr(C, "verify", lambda store, nids, **kw: called.append((nids, kw["limit"])) or [])
+    pipeline.run(args(env))
+    assert called == [([nid], 20)]
+    pipeline.run(args(env, no_verify=True))
+    assert len(called) == 1
 
 
 def test_attach_status_and_undecidable():
@@ -451,7 +478,8 @@ def test_priority_levels():
 
     now = datetime(2026, 12, 1, 9)
     case = {"nid": "X-000", "grade": "A", "deadline": (now + timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")}
-    good = {"grade": "A", "institution": {"public": True, "basis": "list"}, "confidence": "high",
+    good = {"direct_prod": F("A")["direct_prod"], "grade": "A", "institution": {"public": True, "basis": "list"}, "confidence": "high",
+            "hits": F("A")["hits"],
             "llm": {"ok": True, "verdict": "위반 가능성 높음", "confidence": "high", "agree": True, "n_votes": 2, "legit_reasons": []}}
     assert priority.compute(case, good, now)["level"] == "추천"
     p = priority.compute(case, {**good, "llm": None}, now)
@@ -500,7 +528,7 @@ def test_review_approve_and_send_redirect_and_manual(env, monkeypatch):
 def test_apply_llm_cap_order_and_cached_only(tmp_path, monkeypatch):
     from g2b import cli, llm_judge
 
-    f = {f"N{i}-000": {"grade": g, "evidence_hash": f"h{i}", "institution": inst, "meta": {"bidNtceNm": "t"}}
+    f = {f"N{i}-000": {"grade": g, "direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "evidence_hash": f"h{i}", "institution": inst, "meta": {"bidNtceNm": "t"}}
          for i, (g, inst) in enumerate([("B", {}), ("A", {"public": True, "basis": "list"}), ("M", {}), ("T", {"public": True, "basis": "nara"}),
                                         ("A", {"public": True, "basis": "list"})])}
     f["N4-000"]["llm"] = {"ok": True, "evidence_hash": "h4"}  # 근거 그대로 → 다시 판정 안 함
@@ -569,7 +597,8 @@ def test_priority_suui_small_goes_to_review():
 
     now = datetime(2026, 12, 1, 9)
     case = {"nid": "X-000", "grade": "S", "deadline": (now + timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")}
-    good = {"grade": "S", "institution": {"public": True, "basis": "list"}, "meta": {"cntrctCnclsMthdNm": "수의계약"},
+    good = {"direct_prod": F("A")["direct_prod"], "grade": "S", "institution": {"public": True, "basis": "list"}, "meta": {"cntrctCnclsMthdNm": "수의계약"},
+            "hits": F("S")["hits"],
             "llm": {"ok": True, "verdict": "위반 가능성 높음", "confidence": "high", "agree": True, "n_votes": 2, "legit_reasons": []}}
     p = priority.compute(case, {**good, "price": 22_090_000}, now)
     assert p["level"] == "추천" and any("수의계약" in x for x in p["ok"])

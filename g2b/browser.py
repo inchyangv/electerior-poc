@@ -127,6 +127,15 @@ PRESPEC_PREFIX = "PS-"  # notices.jsonl 의 bidNtceNo 앞에 붙여 본 공고�
 ORDER_MENU_LINK = "mf_wfm_gnb_wfm_gnbMenu_genDepth1_0_genDepth2_0_btn_menuLvl2"  # 발주 > 발주목록
 
 _TAG = re.compile(r"<[^>]+>")
+# 화면 innerText·JS \s 와 맞추려고 지우는 보이지 않는 문자(BOM·폭 없는 공백)
+_INVISIBLE = re.compile("[\ufeff\u200b\u200c\u200d\u2060]")
+
+
+def _match_key(s: str) -> str:
+    """목록 행 비교 키. JS 의 /\\s+/ 는 BOM 도 지우므로 Python 쪽도 같이 지운다."""
+    return re.sub(r"\s+", "", _INVISIBLE.sub("", s or ""))
+
+
 # 목록·첨부목록·공고 종류별 상세 조회(일반/공사/용역/다수공급자/민간/연계기관)
 DETAIL_URL = re.compile(
     r"srchBidPbanc\.do|selectUntyAtchFileList\.do|/pn/pnp/pnp[en]/[^?]*(AnncMngV|PbancInfoList|PbancDtl|BidPbancDtl)[^?/]*\.do|/nn/nnb/[^?]*Detl\.do"
@@ -156,7 +165,7 @@ def clean(s) -> str:
         return ""
     s = html.unescape(html.unescape(str(s)))
     s = re.sub(r"(?i)<br\s*/?>|</p>", "\n", s)
-    return _TAG.sub("", s).strip()
+    return _INVISIBLE.sub("", _TAG.sub("", s)).strip()
 
 
 def _search_payload(keyword: str, start: str, end: str, page: int, rows: int, biz_no: str = "",
@@ -687,10 +696,10 @@ class G2B:
             if got is None:
                 return []
             items = got.get("dlTotalSrchL") or []
-            head = re.sub(r"\s+", "", clean(items[0].get("bizNm")))[:8] if items else ""
+            head = _match_key(clean(items[0].get("bizNm")))[:8] if items else ""
             self.page.wait_for_function(  # 목록이 새 응답으로 다시 그려질 때까지(이전 목록 행을 누르지 않게)
                 """h => { const e=document.querySelector("[id$='grdTotalSrch_0_bizNm']");
-                           return e && e.offsetParent && e.innerText.replace(/\\s+/g, '').includes(h) }""",
+                           return e && e.offsetParent && e.innerText.replace(/[\\s\\u200b\\u200c\\u200d\\u2060]+/g, '').includes(h) }""",
                 arg=head, timeout=15000)
             self.page.wait_for_timeout(400)
             self._ready = True

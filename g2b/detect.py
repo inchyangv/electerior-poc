@@ -154,6 +154,8 @@ def find_direct_prod(text: str) -> list[str]:
             continue
         if is_regulation_name(text, m.start(), m.end()):
             continue
+        if re.search(r"확인\s*기준.{0,35}위반|확인.{0,20}취소", " ".join(ctx.split())):
+            continue  # 공통 제재 안내는 직접생산 참가자격 요구가 아니다.
         out.append(_snip(text, m.start(), m.end(), 60))
         if len(out) >= 5:
             break
@@ -165,7 +167,8 @@ def find_direct_prod(text: str) -> list[str]:
 DOC_TYPES = ("notice", "spec", "boq", "component_list", "regulation", "outside", "title", "other")
 _NAME_TYPES = [
     ("regulation", re.compile(r"운영규정|지정[·ㆍ]?관리\s*규정|유의사항|유의서|특수조건|일반조건|계약조건|세부기준|청렴|서약|안내문|안내자료|"
-                              r"서식|각서|확약|위임장|신청서|확인서|사업자등록|등기|약관|협약서|요청사유서|사유서|매뉴얼|지침")),
+                              r"서식|각서|확약|위임장|신청서|확인서|사업자등록|등기\s*(?:부|사항)|법인\s*등기|약관|협약서|요청사유서|사유서|매뉴얼|지침")),
+    # '등기'만 쓰면 '보안등기구·가로등기구'(조명 품목) 공고문이 규정 문서로 분류됐다(2026-12-02 LH 공고에서 발견)
     ("boq", re.compile(r"내역|산출|물량|단가|견적|원가|가격")),
     ("component_list", re.compile(r"우수제품_?규격서|우수조달|규격추가")),
     ("spec", re.compile(r"규격|시방|사양|과업|제안요청|명세|도면|스펙|SPEC", re.I)),
@@ -421,7 +424,7 @@ SKIP_TITLE = re.compile(r"우수조달물품|제3자단가|다수공급자|혁�
 # '한 품목의 상표 지정'이 아니다(week 표본: 수술재료 품목표 3건을 LLM 이 '높음'으로 냄). LLM 선별·판정에서 쓴다.
 ITEM_LIST_CAT = re.compile(r"의약품|약품|진료\s*재료|치료\s*재료|수술\s*재료|의료\s*소모품|진료\s*소모품|검사\s*재료|검사\s*시약|진단\s*시약|"
                            r"시약(?!장)|식자재|식재료|급식\s*(?:재료|자재|식품)|부식|보충\s*식품|간식|농산물|수산물|축산물|가공\s*식품")
-ITEM_LIST_FORM = re.compile(r"단가|외\s*[\d,]+\s*(?:종|품목|건)|\d+\s*(?:군|그룹)|연간|\d{4}\s*(?:년|학년)\s*도?")
+ITEM_LIST_FORM = re.compile(r"단가|외\s*[\d,]+\s*(?:종|품목|건)|\d+\s*(?:군|그룹)|연간|(?<!\d)(?:\d{4}|\d{2})\s*(?:년|학년)\s*도")  # '27년도'(2자리)도 연도
 ITEM_LIST_NOT = re.compile(r"장비|기기|기구|설비|시설|장치|분석기|냉장|냉동|세척기|가구|시스템|공사")
 
 
@@ -674,13 +677,18 @@ M_EXEMPT = re.compile(r"우수제품|우수조달|성능인증|신제품\s*인�
                       # 특별한 사정의 사유 게시(시행령 제7조제1항제4호·제2항) — v3
                       r"|생산자가\s*1인|특정\s*사유서|중소기업자\s*간\s*경쟁\s*(?:입찰\s*)?(?:계약\s*)?예외\s*사유"
                       # 수의계약 사유 게시·신기술·특허 제품(시행령 제7조제1항제1호·제4호, 제2항) — day1 이후 추가
-                      r"|수의계약\s*사유\s*:|환경\s*신기술|신기술\s*보유자|특허\s*(?:장치|제품|공법)|특정\s*제품\s*선정\s*심사")
+                      r"|환경\s*신기술|신기술\s*보유자|특허\s*(?:장치|제품|공법)|특정\s*제품\s*선정\s*심사")
 # 중소기업자간 경쟁을 충족하는 다른 표현(판로지원법 시행령 제2조의2 소기업·소상공인 제한경쟁 등)
 SME_ONLY = re.compile(r"소기업\s*(?:또는|및|·|ㆍ|,)\s*소상공인[^.\n]{0,40}(?:업체|자|에\s*한|이어야|제한)|중소기업자?\s*(?:만|로)\s*(?:제한|한정)"
                       # '소기업·소상공인확인서(…)를 소지한 업체' — 소액 수의견적 표준 자격 문구(week 표본 영광군 농기계 2건에서 놓침)
                       r"|소기업\s*[·ㆍ,․]?\s*소상공인\s*확인서[^.\n]{0,80}소지"
                       # '…에 따른 소기업 또는 「소상공인 보호 및 지원에 관한 법률」 제2조에 따른 소상공인으로' (돌봄교실 간식 2인견적)
-                      r"|소기업\s*또는\s*「?\s*소상공인\s*보호[^」]{0,30}」[^.\n]{0,30}소상공인")
+                      r"|소기업\s*또는\s*「?\s*소상공인\s*보호[^」]{0,30}」[^.\n]{0,30}소상공인"
+                      # 시행령 제2조의2 소기업·소상공인 자격, '제한경쟁(지역제한, 중소기업자)', '판로지원법 제2조에 의한 중소기업자로서'
+                      # — 2026-12-02 블라인드 표본(서울대 로보틱스연구소, 인천 연수구 CCTV 저장장치)에서 놓침
+                      r"|제\s*2\s*조의\s*2[^.\n]{0,40}소기업\s*(?:또는|및|·|ㆍ)\s*소상공인"
+                      r"|제한\s*경쟁(?:\s*입찰)?\s*\([^)\n]{0,30}중소기업"
+                      r"|판로\s*지원에?\s*관한\s*법률\s*제\s*2\s*조에?\s*(?:의한|따른)\s*중소기업자로서")
 # M 이 아닌 구매 형태(공고명): 품목번호는 경쟁제품과 겹치지만 실제 구매 대상·계약 주체가 다른 경우 — week 표본에서 추가
 M_NOT_GOODS = re.compile(r"공급\s*인증서|(?<![A-Za-z])REC(?![A-Za-z])|배출권")  # 재생에너지 공급인증서 등 무형 권리
 M_PRIVATE_AGENT = re.compile(r"민간\s*대행|민간\s*보조|보조\s*사업자|(?:계약|입찰)\s*대행")  # 보조사업 대행: 실제 구매자는 민간
@@ -688,8 +696,62 @@ M_MIN_PRICE = 10_000_000
 M_MIN_BODY = 5000
 
 
+_HTML_TAG = re.compile(r"<[^>]+>")
+
+
+def detail_restriction(detail: dict | None) -> dict:
+    """나라장터 공고상세(표준 상세 dmItemMap)의 구조화 항목에서 참가 제한을 읽는다.
+
+    반환: {"available": bool, "sme": 중소기업자간 경쟁·중소기업제품 제한 근거(없으면 ""), "mnftr": "Y"|"N"|None}
+    낙찰방법 세부기준(scsbdMthdDtlsNm)은 00_공고상세.txt 에 적히지 않아 본문 검색으로는 보이지 않는다."""
+    m = (detail or {}).get("dmItemMap") or {}
+    if not m:
+        return {"available": False, "sme": "", "mnftr": None}
+    sme = ""
+    dtl = str(m.get("scsbdMthdDtlsNm") or "")
+    # WTO 예외 사유 '중소기업제품을 제조·구매하는 경우'는 협정 적용 제외 사유일 뿐 참가 제한이 아니다
+    # (라벨 M 5건이 이 값을 가짐 — dev·week). 제한 근거로 쓰지 않는다.
+    if "중소기업자간" in dtl:
+        sme = "낙찰 세부기준: " + dtl[:40]
+    else:
+        for k in ("bulkBidPrqfGuidCn", "bulkPbancGuidCn", "bulkSbmsnDocCn", "mnftrItemLmtCn"):
+            t = _HTML_TAG.sub(" ", html_unescape(str(m.get(k) or "")))
+            hit = re.search(r"중소기업자\s*간\s*경쟁|직접\s*생산\s*확인", t)
+            if hit:
+                sme = f"공고상세 {k}: " + t[max(0, hit.start() - 20): hit.end() + 20].strip()
+                break
+    mn = m.get("mnftrItemLmtYn")
+    return {"available": True, "sme": " ".join(sme.split()), "mnftr": mn if mn in ("Y", "N") else None}
+
+
+def html_unescape(s: str) -> str:
+    import html
+
+    return html.unescape(html.unescape(s))
+
+
+# 게시된 수의계약 사유 중 판로지원법 시행령 제7조의 예외(우선구매 대상·생산자 1인·특별한 사정)로 볼 수 있는 내용.
+# 예전에는 '수의계약 사유:' 게시만으로 예외로 봤는데, 소액(국가 시행령 제26조제1항제5호)·농공단지처럼 예외가 아닌 사유가
+# 대부분이었다(2026-12-02 블라인드 표본 2건, recall 표본 1건).
+SUUI_REASON = re.compile(r"수의\s*계약\s*사유\s*[:：]\s*([^\n]{0,200})")
+SUUI_EXCEPTION = re.compile(r"특허|실용신안|1인|생산자|독점|유일|우수\s*(?:조달)?\s*제품|성능\s*인증|혁신|신기술|신제품|기술\s*개발|NEP|NET"
+                            r"|호환|동일\s*(?:규격|제품|모델)|기존\s*(?:설비|장비|시스템|제품)|추가\s*구매|증설|작품|예술"
+                            r"|장애인|사회적\s*(?:기업|협동조합)|자활|보훈|재해|긴급|비상|국가\s*안보|보안"
+                            # 경쟁 불성립(국가 시행령 제26조제1항제2호, 지방 시행령 제25조제1항제4호)
+                            r"|제\s*26\s*조\s*제?\s*1\s*항\s*제?\s*2\s*호|제\s*25\s*조\s*제?\s*1\s*항\s*제?\s*4\s*호|경쟁이?\s*성립")
+
+
+def suui_exception(body: str) -> str:
+    """게시된 수의계약 사유가 경쟁제품 예외로 볼 수 있는 내용이면 그 사유(앞 60자), 아니면 ""."""
+    for m in SUUI_REASON.finditer(body or ""):
+        reason = m.group(1).strip()
+        if SUUI_EXCEPTION.search(reason):
+            return reason[:60]
+    return ""
+
+
 def m_candidate(f: Finding, comp: list[str], price: float, body: str, title: str = "",
-                inst: dict | None = None) -> tuple[bool, str]:
+                inst: dict | None = None, detail: dict | None = None) -> tuple[bool, str]:
     """M 등급 여부와 사유. cli.py 의 기존 규칙 + 기관 유형(g2b.institution.classify 결과 inst).
 
     inst["public"] is False(사립대·민간기업·사회복지법인 등)이면 판로지원법 적용 대상이 아니므로 M에서 뺀다.
@@ -697,8 +759,13 @@ def m_candidate(f: Finding, comp: list[str], price: float, body: str, title: str
     """
     if f.grade != "-" or not comp:
         return False, ""
-    if f.direct_prod or f.mfg_only:
+    if f.direct_prod:
         return False, ""
+    # '제조물품으로 제한'(경쟁입찰참가자격 등록 업종)은 직접생산 확인이 아니다(scope.py 와 같은 기준).
+    # 예전에는 M 에서 뺐다 — 2026-12-02 블라인드 표본 컨테이너하우스 수의시담을 이 때문에 놓침.
+    st = detail_restriction(detail)
+    if st["sme"]:  # 첨부에 문구가 없어도 공고상세 구조 항목이 중기간 경쟁·직접생산 확인을 걸었다
+        return False, "중소기업자간 경쟁·직접생산 확인(" + st["sme"][:60] + ")"
     if SME_ONLY.search(body):
         return False, "소기업·소상공인(중소기업자) 제한경쟁 문구 있음"
     if M_NOT_GOODS.search(title or ""):
@@ -708,20 +775,31 @@ def m_candidate(f: Finding, comp: list[str], price: float, body: str, title: str
     il = item_list_purchase(title or "")
     if il:
         return False, "다품목 식자재·의약품 등 품목표 — 대표 품목번호만 경쟁제품(" + il[:40] + ")"
-    if price < M_MIN_PRICE:
+    # 판로지원법 시행령 제10조: 직접생산 확인은 추정가격 1천만 원 이상 계약. 0 은 '미상'(공고상세에 금액 없음)으로 보고 막지 않는다
+    if 0 < price < M_MIN_PRICE:
         return False, f"추정가격 {price:,.0f}원 < {M_MIN_PRICE:,}원"
-    if len(body) < M_MIN_BODY:
+    short = len(body) < M_MIN_BODY
+    if short and not st["available"]:
         return False, "첨부 본문이 짧아 판단 불가"
+    # 본문이 짧아도 공고상세 구조 항목을 읽을 수 있고 중기간 경쟁·직접생산 확인이 없으면 M 후보로 둔다(검토용).
+    # recall 표본: 첨부 없는 경쟁제품 수의시담 7건을 놓쳤다(2026-12-02). 제조물품 등록 제한(mnftr=Y)은
+    # 직접생산 확인이 아니므로 막지 않는다(블라인드 표본 컨테이너하우스).
     if M_EXEMPT.search(body):
         return False, "우선구매 대상 등 예외 문구"
+    ex = suui_exception(body)
+    if ex:
+        return False, f"수의계약 사유가 경쟁제품 예외에 해당할 수 있음({ex})"
     if re.search(r"재공고|재입찰", title) or SKIP_TITLE.search(title):
         return False, "재공고·단가계약 등 예외"
+    if inst is not None and inst.get("public") is False:
+        return False, f"판로지원법 적용 대상 아님: {inst.get('kind')} — {inst.get('reason')}"
+    note = ("; 추정가격 미상 — 1천만 원 이상인지 확인 필요" if not price else "") + (
+        "; 첨부 원문이 짧음 — 공고상세 구조 항목(중기간 경쟁·직접생산 확인 없음)으로 판단, 견적 요청서 등 원문 확인 필요"
+            if short else "")
     if inst is not None:
-        if inst.get("public") is False:
-            return False, f"판로지원법 적용 대상 아님: {inst.get('kind')} — {inst.get('reason')}"
         if inst.get("public") is None:
-            return True, f"경쟁제품 {', '.join(comp)}; 기관 유형 확인 필요({inst.get('kind')})"
-    return True, f"경쟁제품 {', '.join(comp)}; 중소기업자간 경쟁·직접생산 요구 문구 없음"
+            return True, f"경쟁제품 {', '.join(comp)}; 기관 유형 확인 필요({inst.get('kind')})" + note
+    return True, f"경쟁제품 {', '.join(comp)}; 중소기업자간 경쟁·직접생산 요구 문구 없음" + note
 
 
 # ---------------------------------------------------------------- 사전규격(PS-…) 조정

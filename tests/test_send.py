@@ -387,7 +387,7 @@ def test_auto_policy_happy_path_records_auto_policy(env):
     assert ("승인", "auto-policy") in hist and ("송부", "auto-policy") in hist
     msg = t.sent[0]
     assert msg["To"] == "buyer@agency.example.kr" and msg["Bcc"] == "copy@example.org"
-    assert "입찰공고 규격 관련 시정 요청" in msg["Subject"] and msg["Message-ID"]
+    assert "입찰공고 직접생산 관련 확인 및 시정 요청" in msg["Subject"] and msg["Message-ID"]
     names = [p.get_filename() for p in msg.iter_attachments()]
     assert "letter_agency.docx" in names
     row = [s for s in store.sends(NID) if s["mode"] == "smtp"][0]
@@ -456,8 +456,8 @@ def test_human_review_path_still_works(env):
 
 def test_manual_sent_record_path_still_works(env):
     store, _ = env
-    pending(store)
-    review.approve(store, NID, reviewer="kim", cfg=config.Config(), findings={})
+    v = pending(store)
+    review.approve(store, NID, reviewer="kim", cfg=config.Config(), findings={NID: v})
     store.mark_sent(NID, actor="human:kim", via="문서24")
     assert store.get(NID)["status"] == "송부"
 
@@ -727,7 +727,7 @@ def test_resend_request_format_and_provider_id(env):
     assert h["user-agent"].startswith("g2b-") and h["idempotency-key"] == f"g2b-letter/{NID}"
     b = body_of(req)
     assert b["to"] == ["buyer@agency.example.kr"] and b["bcc"] == ["copy@example.org"]
-    assert b["from"].endswith("<sender@example.org>") and "입찰공고 규격 관련 시정 요청" in b["subject"]
+    assert b["from"].endswith("<sender@example.org>") and "입찰공고 직접생산 관련 확인 및 시정 요청" in b["subject"]
     assert "제목" in b["text"] and "X-G2B-Idempotency-Key" not in json.dumps(b)
     names = {a["filename"]: a for a in b["attachments"]}
     assert "letter_agency.docx" in names

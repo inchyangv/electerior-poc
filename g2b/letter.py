@@ -84,7 +84,7 @@ def hit_tag(h: dict) -> str:
     models = ", ".join((h.get("models") or [])[:2])
     if h.get("model_only") or h.get("brand") == "(모델단독)":
         return f"모델 지정 {models}".strip()
-    return f"{h.get('brand', '')}" + (f" {models}" if models else "")
+    return (f"{h.get('brand', '')}" + (f" {models}" if models else "")).strip() or "원문 인용"
 
 
 # ---------------------------------------------------------------- 입력 보조
@@ -207,40 +207,25 @@ def source_note(src: str) -> str:
 
 
 def _quotes(v: dict, limit: int = 4) -> list[dict]:
-    """공문에 인용할 근거: 강제 표현 > 모델 지정 > 기타 순, 파일·모델 중복 제거."""
-    hits = sorted(
-        v.get("hits") or [],
-        key=lambda h: (not h.get("mandate"), not h.get("models"), h.get("equiv", False)),
-    )
-    strong = [h for h in hits if h.get("models") or h.get("mandate")]
-    hits = strong or hits  # 모델·강제 표현이 있는 근거가 있으면 그것만 인용
-    out, seen = [], set()
-    for h in hits:
-        key = (h.get("source"), h.get("brand"), tuple(h.get("models") or []))
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(h)
-        if len(out) >= limit:
-            break
-    return out
+    from .evidence import quotes
+
+    return quotes(v, limit)
 
 
 _DP = re.compile(r"^\[(.+?\.(?:hwpx?|pdf|xlsx?|docx?|txt|zip|pptx?|hml))\] (.*)$", re.S | re.I)
 
 
 def _direct_quote(v: dict) -> tuple[str, str] | None:
-    if not v.get("direct_prod"):
-        return None
-    mm = _DP.match(v["direct_prod"][0])
-    return (mm.group(1), mm.group(2)) if mm else ("공고문", v["direct_prod"][0])
+    from .scope import direct_quotes
+
+    return next(iter(direct_quotes(v)), None)
 
 
 def cited_sources(v: dict) -> list[str]:
     """공문에 인용한 파일 이름(중복 제거, 순서 유지)."""
     out = []
     dq = _direct_quote(v)
-    if dq and v.get("grade") in ("A", "B"):
+    if dq:
         out.append(dq[0])
     out += [h.get("source", "") for h in _quotes(v)] if v.get("grade") != "M" else []
     return [s for i, s in enumerate(out) if s and s not in out[:i] and s not in ("공고명", "공고문")]
@@ -305,6 +290,13 @@ def letter_options(cfg: _config.Config | None) -> dict:
 def fmt_date(d: date) -> str:
     """영 제7조제5항: 연·월·일 글자 생략, 온점 — 예) 2026. 11. 30."""
     return f"{d.year}. {d.month}. {d.day}."
+
+
+def draft_fingerprint(v: dict, cfg: _config.Config) -> str:
+    from dataclasses import asdict
+    from . import evidence
+
+    return evidence.fingerprint(v, {"sender": asdict(cfg.sender), "letter": asdict(cfg.letter), "format": letter_options(cfg)})
 
 
 def fmt_dt(s) -> str:
@@ -422,6 +414,8 @@ def _compose(nid: str, v: dict, to: str, cfg: _config.Config | None, *, contact_
     if grade not in TYPE_BY_GRADE:
         raise ValueError(f"{nid}: 등급 '{grade}' 은 공문 대상이 아닙니다.")
     vtype, law_keys = TYPE_BY_GRADE[grade]
+    if _direct_quote(v) and grade != "M":
+        vtype, law_keys = "직접생산 확인 요구와 특정 상표·모델 규격의 충돌", ["direct", "brand"]
     agency = m.get("dminsttNm") or m.get("ntceInsttNm") or "(수요기관)"
     if local is None:
         local = regime(m)[0]
@@ -444,7 +438,7 @@ def _compose(nid: str, v: dict, to: str, cfg: _config.Config | None, *, contact_
     if to == "sme":
         L.append(f"제목  공공기관 입찰공고의 중소기업제품 구매 관련 법령 위반 의심 사항 신고({agency})")
     else:
-        L.append(f"제목  입찰공고 규격 관련 시정 요청({m.get('bidNtceNm', '')})")
+        L.append(f"제목  입찰공고 직접생산 관련 확인 및 시정 요청({m.get('bidNtceNm', '')})")
     L.append(RULE)
 
     # ---- 본문: 1. 취지 2. 대상 공고 3. 확인된 사항 4. 관계 법령 5. 요청 사항
@@ -468,7 +462,7 @@ def _compose(nid: str, v: dict, to: str, cfg: _config.Config | None, *, contact_
 
     found: list[tuple[str, list[str]]] = []  # (항목 문장, 하위 인용)
     dq = _direct_quote(v)
-    if grade in ("A", "B") and dq:
+    if dq:
         found.append(("이 공고는 입찰 참가자격으로 직접생산 확인을 요구하고 있습니다.",
                       [f"[{dq[0]}] \"…{dq[1][:200]}…\"{source_note(dq[0])}"]))
     elif grade == "A" and v.get("mfg_only"):
@@ -704,7 +698,9 @@ def _walk_raw(folder: Path, want: set[str] | None = None, skipped: dict | None =
                     continue
                 b = z.read(info)
                 if _wanted(name, want):
-                    yield name, f"{where} 안의 {name}", b
+                    outside = re.match(r"^(사전규격|발주계획)", where)
+                    display = f"{outside.group(1)}/{name}" if outside and not name.startswith(outside.group(1)) else name
+                    yield display, f"{where} 안의 {name}", b
                 if nested and depth < max_depth:
                     yield from from_zip(b, f"{where} 안의 {name}", depth + 1)
 
@@ -741,17 +737,28 @@ def collect_attachments(nid: str, sources: list[str], dest: Path, raw_dir: Path 
     """인용한 파일을 data/raw/<nid>/ 에서 찾아 dest 로 복사(ZIP 안이면 꺼낸다)."""
     raw_dir = raw_dir or (RAW / nid)
     want = {s: None for s in sources}
+    rank = {s: 99 for s in sources}
     skipped: dict[str, str] = {}
     for name, origin, data in _walk_raw(raw_dir, set(sources), skipped):
         for s in want:
-            if want[s] is None and (name == s or Path(name).name == s or Path(name).name == Path(s).name):
-                want[s] = (origin, data)
+            if name == s:
+                score = 0
+            elif Path(name).name == Path(s).name and bool(OUTSIDE.match(name)) == bool(OUTSIDE.match(s)):
+                score = 1
+            else:
+                continue
+            if score < rank[s]:
+                want[s], rank[s] = (origin, data), score
+            elif score == rank[s] and want[s] and want[s][1] != data:
+                want[s] = ("", None)
     out = []
     if any(want.values()):
         dest.mkdir(parents=True, exist_ok=True)
     for s, hit in want.items():
-        if not hit:
+        if not hit or hit[1] is None:
             why = skipped.get(s) or skipped.get(Path(s).name) or next((w for n, w in skipped.items() if Path(n).name == Path(s).name), "")
+            if hit and hit[1] is None:
+                why = "내용이 다른 동명 파일이 여러 개 있어 원본을 특정하지 못함"
             out.append({"source": s, "saved": "", "origin": "", "note": why})
             continue
         origin, data = hit
@@ -977,12 +984,23 @@ def _write_docx(text: str, path: Path, font: str = "맑은 고딕") -> bool:
 def write_letters(nid: str, v: dict, targets=("agency",), cfg: _config.Config | None = None, *,
                   docno: str = "", out_root: Path | None = None, today: date | None = None) -> dict:
     """공문(md, docx) + review.md + attachments/ 를 data/letters/<nid>/ 에 쓴다. 경로 dict 반환."""
+    from . import scope
+
+    scope.require(v)
     cfg = cfg if cfg is not None else _config.load()
     if v.get("grade") not in TYPE_BY_GRADE:
         raise ValueError(f"{nid}: 등급 '{v.get('grade')}' 은 공문 대상이 아닙니다.")
     import hashlib
     import os
     import shutil
+
+    from . import cli, evidence
+
+    fingerprint = draft_fingerprint(v, cfg)
+    docs = cli._docs_from_cache(nid, title=(v.get("meta") or {}).get("bidNtceNm") or "")
+    v = evidence.validate_ai(v, docs)
+    if v.get("grade") != "M" and not _quotes(v):
+        raise ValueError(f"{nid}: 공문에 넣을 원문 근거가 없습니다. 첨부를 다시 읽고 판정하세요.")
 
     folder = (out_root or OUT) / nid
     folder.parent.mkdir(parents=True, exist_ok=True)
@@ -1027,8 +1045,18 @@ def write_letters(nid: str, v: dict, targets=("agency",), cfg: _config.Config | 
                            recipient=rinfo)
         (tmp / "review.md").write_text(memo)
         produced.append("review.md")
+        # 승인 당시 대조 기준을 초안과 함께 보존한다. 재수집으로 원문 캐시가 바뀌어도 기준은 유지된다.
+        snapshot = {"version": evidence.VERSION, "nid": nid, "evidence_hash": v.get("evidence_hash"),
+                    "quotes": _quotes(v), "keys": evidence.keys(v), "scope": scope.assess(v)}
+        (tmp / "evidence.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2))
+        (tmp / "baseline.txt").write_text("\n\n".join(f"[{name}]\n{text}" for name, text in docs if name != "공고명"))
+        produced += ["evidence.json", "baseline.txt"]
         att_tmp = tmp / "attachments"
-        manifest = {"nid": nid, "grade": v.get("grade"), "letters": [x for x in produced if x.startswith("letter_")],
+        manifest = {"nid": nid, "grade": v.get("grade"), "draft_fingerprint": fingerprint,
+                    "scope": scope.assess(v),
+                    "evidence_hash": v.get("evidence_hash"), "evidence_keys": evidence.keys(v),
+                    "reply_due": ((today or date.today()) + timedelta(days=cfg.letter.reply_days)).isoformat() if cfg.letter.reply_days else "",
+                    "letters": [x for x in produced if x.startswith("letter_")],
                     "attachments": sorted(p.name for p in att_tmp.iterdir() if p.is_file()) if att_tmp.is_dir() else [],
                     "letter_sha": {x: hashlib.sha256((tmp / x).read_bytes()).hexdigest() for x in produced if x.endswith(".md")}}
         (tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1))

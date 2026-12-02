@@ -19,7 +19,7 @@
 import argparse
 import sys
 
-DELEGATED = ("collect", "letter", "cases", "review", "run", "eval", "send", "settings", "recipients", "doctor")
+DELEGATED = ("collect", "letter", "cases", "review", "run", "eval", "send", "settings", "recipients", "doctor", "automation")
 
 
 def main():
@@ -27,6 +27,9 @@ def main():
     load_dotenv()  # 저장소 루트 .env(이미 설정된 환경변수가 우선) — launchd 실행에서도 같다
     argv = sys.argv[1:]
     cmd = argv[0] if argv else ""
+    if cmd == "automation":
+        from . import automation
+        return automation.main(argv[1:])
     if cmd == "collect":
         from . import browser
         sys.argv = ["g2b collect"] + argv[1:]
@@ -68,6 +71,8 @@ def main():
     for name in DELEGATED:
         sub.add_parser(name, add_help=False)
     cli.add_parsers(sub)
+    from . import linked
+    linked.add_parsers(sub)
     a = ap.parse_args()
     a.fn(a)
 

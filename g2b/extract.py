@@ -7,6 +7,11 @@
 """
 from __future__ import annotations
 
+# 파싱 결과 캐시(data/parse_cache)의 버전. 추출 결과(텍스트·오류·skipped·partial)가 달라지는 수정을 하면
+# 이 값을 바꾼다. 바꾸면 다음 실행에서 공고 전체를 다시 파싱한다(수천 건이면 2시간 이상).
+# 로그·주석·성능처럼 결과가 같은 수정에는 바꾸지 않는다. g2b/ocr.py 의 OCR 결과 변경도 여기서 올린다.
+PARSER_VERSION = "2026-12-02"
+
 import contextvars
 import io
 import re
@@ -332,7 +337,12 @@ def pptx_text(data: bytes) -> str:
 
 
 def xlsx_text(data: bytes) -> str:
+    import warnings
+
     import openpyxl
+
+    # 인쇄 영역·머리글 같은 서식 경고는 추출 결과와 무관하다(읽기 전용 모드는 시트를 읽는 중에도 경고 — 모듈 단위로 끈다)
+    warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         for info in z.infolist():
@@ -351,7 +361,7 @@ def xlsx_text(data: bytes) -> str:
 def xls_text(data: bytes) -> str:
     import xlrd
 
-    wb = xlrd.open_workbook(file_contents=data)
+    wb = xlrd.open_workbook(file_contents=data, verbosity=0, logfile=io.StringIO())
     out = []
     for sh in wb.sheets():
         out.append(f"[시트] {sh.name}")

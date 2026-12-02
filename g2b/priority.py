@@ -38,6 +38,16 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None, model
     hours = round((d - now).total_seconds() / 3600, 1) if d else None
     out = {"level": "검토", "missing": [], "why": [], "ok": [], "hours_left": hours, "deadline": dl or "",
            "deadline_kind": "의견 마감" if pre else "입찰 마감"}
+    from . import scope
+
+    if not scope.included(v) or case.get("scope_excluded"):
+        out["scope_excluded"] = True
+        return _finish(out, [scope.OUTSIDE], pre, grade)
+    out["ok"].append(scope.assess(v)["reason"])
+    if grade == "M":
+        out["missing"].append("직접생산 확인의 적용 대상·예외 사유 확인 필요(요구 문구 부재만으로 위반 확정 불가)")
+        if "첨부 원문이 짧음" in (v.get("m_reason") or ""):
+            out["missing"].append("첨부 원문 없음 — 공고상세 구조 항목(중기간 경쟁·직접생산 확인 없음)만으로 판단, 견적 요청서 확인 필요")
     refer = []
     # 등급(현재 탐지 결과 기준)
     if grade in LETTER_GRADES or (grade in SME_GRADES and not pre):
@@ -68,6 +78,13 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None, model
         out["missing"].append(f"첨부 일부만 읽음({len(v['parse_partial'])}건)")
     if v.get("attach_incomplete"):
         out["missing"].append("첨부 일부만 받음")
+    if v.get("parse_errors"):
+        out["missing"].append(f"첨부 읽기 실패({len(v['parse_errors'])}건)")
+    if grade in LETTER_GRADES:
+        from .evidence import quotes
+
+        if not quotes(v):
+            out["missing"].append("공문에 인용할 원문 근거 없음")
     # 판정 기준(g2b/policy.toml, docs/판정기준.md): 수의계약·강제+동등 병존·단일 모델 품목·내부 선정 절차·사전규격 전용 근거·
     # 보조사업 대행·설치 지침·기존 설비 호환. 기준이 '검토'면 추천에서 내리고, '참고'면 대상 아님, '표시'면 카드에만.
     pol = _policy(v, pre) if finding else None
@@ -81,6 +98,8 @@ def compute(case: dict, finding: dict | None, now: datetime | None = None, model
     llm = v.get("llm") or {}
     if not llm:
         out["missing"].append("LLM 판정")
+    elif llm.get("evidence_hash") and llm["evidence_hash"] != v.get("evidence_hash"):
+        out["missing"].append("LLM 판정 근거가 현재 원문과 다름")
     elif llm.get("ok") is not True and llm.get("agree") is not False:
         out["missing"].append(f"LLM 판정 무효({llm.get('reason', '검증 실패')})")
     elif llm.get("agree") is False:
@@ -194,7 +213,9 @@ def rank(store, findings: dict, statuses=("검토대기", "승인"), now: dateti
     rows = []
     for c in store.list(statuses):
         v = findings.get(c["nid"])
-        rows.append({"case": c, "finding": v, "p": compute(c, v, now)})
+        p = compute(c, v, now)
+        if not p.get("scope_excluded"):
+            rows.append({"case": c, "finding": v, "p": p})
     rows.sort(key=lambda r: (r["case"].get("kind") != PRESPEC_KIND or r["p"]["level"] != "추천",) + sort_key(r["p"]))
     return rows
 
@@ -224,13 +245,14 @@ def fmt_hours(h) -> str:
 def card(r: dict, cfg=None) -> dict:
     """사람이 볼 카드 한 장(일일 요약 md·HTML·요약 메일·review 공용)."""
     from . import letter
+    from pathlib import Path
 
     c, v, p = r["case"], r["finding"] or {}, r["p"]
     nid = c["nid"]
     q = {}
     try:
         hits = [h for h in (v.get("hits") or []) if h.get("role", "requirement") == "requirement"] or (v.get("hits") or [])
-        qs = letter._quotes({**v, "hits": hits}) if hits else []
+        qs = letter._quotes({**v, "hits": hits})
         if qs:
             q = {"source": qs[0].get("source", ""), "tag": letter.hit_tag(qs[0]), "text": (qs[0].get("snippet") or "")[:220]}
     except Exception:  # noqa: BLE001
@@ -249,6 +271,7 @@ def card(r: dict, cfg=None) -> dict:
             llm_txt += f" — {str(llm['reasoning'])[:200]}"
     pre = c.get("kind") == PRESPEC_KIND
     folder = f"data/letters/{nid}"
+    attachments = (Path(c["letter_dir"]) if c.get("letter_dir") else letter.OUT / nid) / "attachments"
     draft = f"{folder}/opinion.txt" if pre else f"{folder}/letter_{p.get('letter', 'agency')}.md"
     auto_addr = False
     if cfg is not None and not pre:
@@ -267,7 +290,8 @@ def card(r: dict, cfg=None) -> dict:
             "deadline": p["deadline"], "deadline_kind": p["deadline_kind"], "time_left": fmt_hours(p["hours_left"]),
             "quote": q, "llm": llm_txt, "draft": draft, "cmd": cmd, "kind": c.get("kind") or "공문",
             "confidence": v.get("confidence"), "counter": v.get("counter_signals") or [], "auto_addr": auto_addr,
-            "status": c["status"], "policy": policy_lines(p)}
+            "status": c["status"], "policy": policy_lines(p),
+            "has_attachments": attachments.is_dir() and any(p.is_file() for p in attachments.iterdir())}
 
 
 def policy_lines(p: dict) -> list[str]:

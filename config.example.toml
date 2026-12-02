@@ -54,6 +54,7 @@ llm_budget_min = 60                   # LLM 단계 시간 예산(분, 선별·�
 model = "v1"                          # 탐지 모델: v1 | v2(구조화 추출 + 결정 규칙). 환경변수 G2B_MODEL 이 우선
 extract_max = 400                     # v2: 하루 새 추출 호출 상한(1차 haiku + 2차 opus 2회 모두 셈)
 prespec_max = 0                       # 사전규격 공개 수집 상한(0 = 받지 않음. 켜려면 150 정도)
-send = false                          # 발송 단계(기본 끔: 지금 범위는 탐지와 공문 작성까지)
-verify = false                        # 송부한 사건의 수정 확인 단계(기본 끔)
+send = false                          # 외부 발송은 별도 설정
+verify = true                         # 송부한 사건의 시정 확인(기본 켬, 대상이 없으면 접속하지 않음)
+verify_max = 20                       # 실행당 재확인 상한. 처음 확인하거나 오래된 사건부터 순환
 open_report = false                   # 끝나면 일일 HTML 보고(data/daily/날짜.html)를 연다

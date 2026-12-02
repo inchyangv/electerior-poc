@@ -202,6 +202,8 @@ def screen(nid: str, finding: dict, docs: list[tuple[str, str]], cands: list[str
     if d.get("designated"):
         good, bad = llm_judge.verify_quotes([{"file": d.get("file", ""), "text": d.get("quote", "")}], docs)
         ok_quote = bool(good) and not bad
+        if good:
+            d["file"] = good[0]["file"]
     # 인용을 조금 바꿔 옮겨 검증에 실패해도, 모델 번호가 원문에 그대로 있으면 통과(2회 판정이 인용을 다시 검증한다).
     # week 표본 재실행에서 실제 위반(충남대병원 Airvo3)이 인용 표기 차이로 빠졌다.
     # 상표 이름 없이 모델 번호만 적은 규격(예: 내역서 '모델명' 열의 AM110BN4DBH1)도 지정이다 — 인용이 검증됐어도
@@ -225,6 +227,8 @@ def _model_in_docs(model: str, docs: list[tuple[str, str]]) -> bool:
 
 def _peek_or_charge(prompt: str, cap: int | None = None) -> bool:
     """캐시에 있으면 상한을 쓰지 않는다."""
+    if llm_judge.CACHE_ONLY:
+        return True  # 캐시 미스도 실제 호출은 cli가 막으므로 사용량을 올리지 않는다.
     be = llm_judge.backend()
     key = llm_judge._cache_key(be or "", os.environ.get("G2B_LLM_SCREEN_MODEL", SCREEN_MODEL), "low", prompt, SCREEN_SYSTEM, SCREEN_SCHEMA)
     if (llm_judge.CACHE / f"screen_{key}.json").exists():
@@ -265,6 +269,7 @@ def promote(finding: dict, result: dict) -> dict:
     f["reasons"] = (f.get("reasons") or []) + [f"LLM 선별: 구매 품목 '{sc.get('item')}' 에 {sc.get('brand')} {sc.get('model')} 지정 — [{sc.get('file')}] {sc.get('quote')}"[:400]]
     f["counter_signals"] = (f.get("counter_signals") or []) + ["규칙으로는 등급 없음 — LLM 선별로 올린 후보(사람 확인 필수)"]
     f["screened"] = True
+    f["screen"] = {k: sc.get(k) for k in ("item", "brand", "model", "file", "quote", "quote_verified")}
     su = result.get("suui")
     if su:  # 추천 카드에서 사람이 바로 알 수 있게
         f["suui"] = su

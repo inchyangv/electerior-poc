@@ -64,14 +64,18 @@ def collect_window(state: dict, since_days: int | None, max_backlog_days: int, t
     if since_days is None:
         return None
     today = today or date.today()
-    since = (state.get("collect") or {}).get("backlog_since")
-    if since:
+    collect = state.get("collect") or {}
+    dates = [(collect.get("backlog_since"), 1), (collect.get("last_complete"), 0)]
+    window = since_days
+    for since, overlap in dates:
+        if not since:
+            continue
         try:
-            gap = (today - date.fromisoformat(since)).days + 1
+            gap = (today - date.fromisoformat(since)).days + overlap
         except ValueError:
             gap = since_days
-        return max(since_days, min(gap, max_backlog_days))
-    return since_days
+        window = max(window, min(gap, max_backlog_days))
+    return window
 
 
 def update_backlog(state: dict, *, window_days: int | None, complete: bool, today: date | None = None) -> dict:

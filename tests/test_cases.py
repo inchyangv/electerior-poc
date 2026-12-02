@@ -254,13 +254,16 @@ def test_auto_policy_approval_allows_send_and_is_distinguishable(store):
     assert not any(a.startswith("review:") for _, a in actors)
 
 
-def test_review_approve_allocates_docno_and_rejects_non_pending(store):
+def test_review_approve_allocates_docno_and_rejects_non_pending(store, monkeypatch):
     from g2b import config, review
 
     cfg = config.Config(letter=config.LetterCfg(docno_format="{prefix}-{year}-{seq:03d}", docno_prefix="가"))
     a, b = new_case(store, "R26BK00000020-000"), new_case(store, "R26BK00000021-000")
-    ca = review.approve(store, a, reviewer="kim", cfg=cfg, findings={})
-    cb = review.approve(store, b, reviewer="kim", cfg=cfg, findings={})
+    from g2b import letter
+    monkeypatch.setattr(letter, "write_letters", lambda *a, **kw: {"dir": str(store.path.parent)})
+    current = {n: {**FINDING, "direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"]} for n in (a, b)}
+    ca = review.approve(store, a, reviewer="kim", cfg=cfg, findings=current)
+    cb = review.approve(store, b, reviewer="kim", cfg=cfg, findings=current)
     year = datetime.now().year
     assert ca["status"] == "승인" and ca["docno"] == f"가-{year}-001" and cb["docno"] == f"가-{year}-002"
     with pytest.raises(C.TransitionError):

@@ -229,6 +229,10 @@ def hold_reasons(case: dict, v: dict | None, cfg: _config.Config, *, now: dateti
         R.append("자동 발송 꺼짐(send.enabled=false)")
     if v is None:
         return R + ["현재 탐지 결과에 없음"]
+    from . import scope
+
+    if case.get("scope_excluded") or not scope.included(v):
+        return R + [scope.OUTSIDE]
     g = v.get("grade") or case.get("grade")
     if g not in (sc.auto_grades or []):
         R.append(f"등급 {g} 은 자동 발송 대상 아님(auto_grades={list(sc.auto_grades or [])})")
@@ -691,6 +695,8 @@ def deliver(store: C.Store, nid: str, cfg: _config.Config, transport, *, actor: 
     c = store.get(nid)
     if not c:
         return {"nid": nid, "result": "refused", "detail": "사건 없음"}
+    from . import scope
+
     if c.get("kind") == "사전규격 의견":
         return {"nid": nid, "result": "manual", "detail": "사전규격 의견 — 나라장터 의견란에 수동 등록 필요"}
     try:
@@ -698,9 +704,13 @@ def deliver(store: C.Store, nid: str, cfg: _config.Config, transport, *, actor: 
     except SendError as e:
         return {"nid": nid, "result": "refused", "detail": str(e)}
     if red:
+        if c.get("scope_excluded") or not scope.included(finding or C._findings().get(nid)):
+            return {"nid": nid, "result": "refused", "detail": scope.OUTSIDE}
         return _redirect_deliver(store, nid, cfg, transport, finding=finding, skip_same=skip_same)
     if store.was_sent(nid):
         return {"nid": nid, "result": "already", "detail": "이미 발송 기록 있음(보내는 중·결과 불명 포함) — 다시 보내지 않음"}
+    if c.get("scope_excluded") or not scope.included(finding or C._findings().get(nid)):
+        return {"nid": nid, "result": "refused", "detail": scope.OUTSIDE}
     if c["status"] != "승인":
         return {"nid": nid, "result": "refused", "detail": f"승인 상태가 아님({C.label(c)})"}
     miss = cfg.sender_missing()
@@ -773,6 +783,7 @@ def _approve_auto(store: C.Store, nid: str, v: dict, cfg: _config.Config, reason
         raise SendRejected(f"초안 재생성 실패 — 승인·발송하지 않음({type(e).__name__}: {e})") from None
     store.auto_approve(nid, reason=reason, docno=docno, letter_sha=letter_sha(nid))
     store.set(nid, letter_dir=p["dir"])
+    C.sync_draft_evidence(store, nid, Path(p["dir"]))
 
 
 REDIRECT_GRADES = ("A", "T", "S")  # 시험 전환 중 검토용으로 공문을 보내는 등급

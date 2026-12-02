@@ -72,7 +72,9 @@ def _now() -> str:
 
 
 def _norm(s: str) -> str:
-    return re.sub(r"\s+", "", s)
+    from .evidence import norm
+
+    return norm(s)
 
 
 SCHEMA = """
@@ -114,12 +116,15 @@ class Store:
             self.db.execute("ALTER TABLE cases ADD COLUMN auto_hold TEXT")
             self.db.commit()
         for col in ("kind", "opinion_deadline", "linked_nid", "priority", "priority_why",  # S-6, R-7
-                    "held", "letter_sha"):  # 감사 05 사람 보류, 15 승인한 초안 해시
+                    "held", "letter_sha", "latest_nid", "check_error", "reply_due", "scope_excluded", "scope_kind"):
             if col not in cols:
                 self.db.execute(f"ALTER TABLE cases ADD COLUMN {col} TEXT")
                 self.db.commit()
         if "provider_id" not in {r[1] for r in self.db.execute("PRAGMA table_info(sends)")}:  # S-3
             self.db.execute("ALTER TABLE sends ADD COLUMN provider_id TEXT")
+            self.db.commit()
+        if "detail" not in {r[1] for r in self.db.execute("PRAGMA table_info(checks)")}:
+            self.db.execute("ALTER TABLE checks ADD COLUMN detail TEXT")
             self.db.commit()
 
     def close(self):
@@ -146,13 +151,13 @@ class Store:
     def by_biz(self, biz_no: str) -> list[dict]:
         return [self._row(r) for r in self.db.execute("SELECT * FROM cases WHERE biz_no=?", (biz_no,))]
 
-    def list(self, status: str | tuple | None = None) -> list[dict]:
+    def list(self, status: str | tuple | None = None, *, include_excluded: bool = False) -> list[dict]:
         if status is None:
             rows = self.db.execute("SELECT * FROM cases ORDER BY created, nid")
         else:
             st = (status,) if isinstance(status, str) else tuple(status)
             rows = self.db.execute(f"SELECT * FROM cases WHERE status IN ({','.join('?' * len(st))}) ORDER BY created, nid", st)
-        return [self._row(r) for r in rows]
+        return [self._row(r) for r in rows if include_excluded or not r["scope_excluded"]]
 
     def history(self, nid: str) -> list[dict]:
         return [dict(r) for r in self.db.execute("SELECT * FROM history WHERE nid=? ORDER BY id", (nid,))]
@@ -161,7 +166,7 @@ class Store:
         return [dict(r) for r in self.db.execute("SELECT * FROM checks WHERE nid=? ORDER BY id", (nid,))]
 
     def counts(self) -> dict[str, int]:
-        return {r[0]: r[1] for r in self.db.execute("SELECT status, COUNT(*) FROM cases GROUP BY status")}
+        return {r[0]: r[1] for r in self.db.execute("SELECT status, COUNT(*) FROM cases WHERE COALESCE(scope_excluded, '')='' GROUP BY status")}
 
     # ---- 기록
     def _hist(self, nid, frm, to, action, actor, reason="", detail=None, at=None):
@@ -369,12 +374,24 @@ class Store:
         return self._move(nid, "송부", action="송부 기록", actor=actor, reason=note,
                           extra={"sent_at": _now(), "sent_via": via})
 
-    def add_check(self, nid: str, rows, verdict: str, diff=None):
+    def add_check(self, nid: str, rows, verdict: str, diff=None, *, result=None):
         with self.db:
-            self.db.execute("INSERT INTO checks(nid, at, rows, verdict, diff) VALUES (?,?,?,?,?)",
+            self.db.execute("INSERT INTO checks(nid, at, rows, verdict, diff, detail) VALUES (?,?,?,?,?,?)",
                             (nid, _now(), json.dumps(rows, ensure_ascii=False), verdict,
-                             json.dumps(diff, ensure_ascii=False) if diff else None))
-            self.db.execute("UPDATE cases SET last_check=?, last_verdict=? WHERE nid=?", (_now(), verdict, nid))
+                             json.dumps(diff, ensure_ascii=False) if diff else None,
+                             json.dumps(result, ensure_ascii=False) if result else None))
+            self.db.execute("UPDATE cases SET last_check=?, last_verdict=?, check_error=? WHERE nid=?",
+                            (_now(), verdict, (result or {}).get("error"), nid))
+
+    def reply(self, nid: str, *, actor: str, note: str, reference: str = ""):
+        c = self.get(nid)
+        if not c or c["status"] not in (*ACTIVE, "종결"):
+            raise TransitionError("송부 이후 사건에 회신을 기록할 수 있습니다.")
+        if not note.strip():
+            raise TransitionError("회신 내용을 적어야 합니다.")
+        with self.db:
+            self._hist(nid, c["status"], c["status"], "회신 기록", actor, note,
+                       detail={"reference": reference})
 
     def set(self, nid: str, **fields):
         if fields:
@@ -398,6 +415,8 @@ class Store:
 
 
 def label(c: dict) -> str:
+    if c.get("scope_excluded"):
+        return f"범위 제외(기존 상태: {c['status']})"
     return f"종결({c['outcome']})" if c["status"] == "종결" and c.get("outcome") else c["status"]
 
 
@@ -473,22 +492,9 @@ def get_docno(nid: str) -> str | None:
 
 
 def evidence_keys(v: dict) -> list[str]:
-    """수정 여부를 대조할 핵심 문자열: 브랜드 강제 문구 주변, 모델명."""
-    keys = []
-    hits = v["hits"]
-    req = [h for h in hits if h.get("role", "requirement") == "requirement"]  # 요구 규격으로 쓰인 언급만 대조(가격 출처·예시 등 제외)
-    for h in (req or hits):
-        if h["models"]:
-            keys += h["models"][:2]
-        elif h.get("mandate"):
-            i = h["snippet"].find(h["matched"])
-            keys.append(h["snippet"][max(0, i - 12) : i + len(h["matched"]) + 18])
-    out = []
-    for k in keys:
-        k = _norm(k)
-        if len(k) >= 5 and k not in out:
-            out.append(k)
-    return out[:8]
+    from .evidence import keys
+
+    return keys(v)
 
 
 def judge(case: dict, base_order: str, rows: list[dict], text: str | None) -> str:
@@ -524,8 +530,8 @@ def _norm_map(text: str) -> tuple[str, list[int]]:
     """공백을 뺀 문자열과, 각 글자의 원문 위치."""
     chars, idx = [], []
     for i, ch in enumerate(text):
-        if not ch.isspace():
-            chars.append(ch)
+        for normalized in _norm(ch):
+            chars.append(normalized)
             idx.append(i)
     return "".join(chars), idx
 
@@ -674,18 +680,27 @@ def assess(case: dict, rows: list[dict], new_text: str | None = None, prev_text:
     latest_row = max(rows, key=lambda r: r["order"]) if rows else None
     out = {"verdict": "확인불가", "close": None, "diff": None, "latest": latest_row["order"] if latest_row else None,
            "deadline_passed": passed}
+    changed_in_place = bool(new_text and prev_text and _norm(new_text) != _norm(prev_text))
     if not rows:
         out["verdict"] = "확인불가"
+    elif latest_row["order"] < base:
+        out["verdict"] = "확인불가(검색 결과가 기준 차수보다 오래됨)"
     elif "취소" in (latest_row.get("kind") or ""):
         out["verdict"], out["close"] = "취소됨", "취소됨"
-    elif latest_row["order"] <= base:
+    elif latest_row["order"] == base and not changed_in_place:
         out["verdict"] = "미수정 마감" if passed else "미수정"
         out["close"] = "미수정 마감" if passed else None
     elif new_text is None or len(_norm(new_text)) < MIN_TEXT:
         out["verdict"] = "확인불가(새 차수 텍스트 없음·비어 있음 — 첨부 읽기 확인)"
+    elif case.get("grade") == "M":
+        from . import detect, scope
+
+        current = {"direct_prod": [f"[최신 공고] {s}" for s in detect.find_direct_prod(new_text)]}
+        out["verdict"] = ("정정 추정(직접생산 확인 요구 추가 — 적용 품목·예외 사유 사람 확인)"
+                          if scope.direct_quotes(current) else "정정됨(직접생산 확인 요구 미확인 — 사람 확인)")
     elif not ev:
         out["verdict"] = "정정됨(대조 문구 없음)"
-    elif prev_text is not None and not any(k in _norm(prev_text) for k in ev):
+    elif not prev_text or not all(_norm(k) in _norm(prev_text) for k in ev):
         out["verdict"] = "확인불가(기준 차수에서 근거 문구를 찾지 못함)"
     else:
         t = _norm(new_text)
@@ -825,48 +840,48 @@ class Remote:
         return rows
 
     def fetch(self, biz_no: str, order: str) -> str | None:
-        """data/recheck/raw/<id>/ 로 받는다(수집 데이터 data/raw 를 건드리지 않음)."""
+        """이번 조회에서 완전히 받은 원문만 대조한다. 실패 시 이전 캐시로 성공을 가장하지 않는다."""
+        import shutil
+        import tempfile
+        from . import cli
+
         nid = f"{biz_no}-{order}"
         b = self.browser
-        old = (getattr(b, "RAW", None), getattr(b, "DETAIL", None))
-        b.RAW, b.DETAIL = RECHECK / "raw", RECHECK / "detail"
-        try:
-            self._wait()
-            r = self.g.fetch_notice(biz_no, order)
-            avail = sorted(str(x) for x in (r.get("available_orders") or []))
-            if r.get("error") and avail and avail[-1] != order:  # 요청 차수가 없고 더 최신 차수가 있다
-                print(f"  {nid}: 차수 {order} 없음 — 최신 차수 {avail[-1]} 를 받음")
-                order, nid = avail[-1], f"{biz_no}-{avail[-1]}"
+        RECHECK.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="fetch-", dir=RECHECK) as tmp:
+            root = Path(tmp)
+            old = b.RAW, b.DETAIL
+            b.RAW, b.DETAIL = root / "raw", root / "detail"
+            try:
                 self._wait()
                 r = self.g.fetch_notice(biz_no, order)
-        finally:
-            b.RAW, b.DETAIL = old
-        self.last_fetched = nid
-        if r.get("error") and not r.get("downloads"):
-            print(f"  {nid}: 받기 실패 {r.get('error')}")
-        # 검색 목록에는 최신 차수만 나와서, 이전 차수를 요청하면 최신 차수가 열린다 — 차수가 다르면 버린다
-        got = fetched_order(RECHECK / "detail" / f"{nid}.json")
-        if got and got != order:
-            import shutil
-
-            real = f"{biz_no}-{got}"
-            for base in (RECHECK / "raw", RECHECK / "detail"):
-                src = base / (nid if base.name == "raw" else f"{nid}.json")
-                dst = base / (real if base.name == "raw" else f"{real}.json")
-                if src.exists():
-                    if dst.exists():
-                        shutil.rmtree(src) if src.is_dir() else src.unlink()
-                    else:
-                        src.rename(dst)
-            print(f"  {nid}: 화면이 차수 {got} 를 열었습니다(이전 차수는 공개 검색으로 받을 수 없음) — {real} 로 저장")
-            return None
-        txt = local_text(nid)
-        if txt is not None:
-            (RECHECK / "text").mkdir(parents=True, exist_ok=True)
-            d = RECHECK / "text" / nid
-            d.mkdir(exist_ok=True)
-            (d / "all.txt").write_text(txt)
-        return txt
+            finally:
+                b.RAW, b.DETAIL = old
+            if r.get("error") or r.get("attach_complete") is not True:
+                raise RuntimeError(f"{nid}: 첨부 수집 불완전 — {r.get('error') or r.get('attach_note') or '완전성 미확인'}")
+            dp = root / "detail" / f"{nid}.json"
+            detail = json.loads(dp.read_text())
+            got_no, got_order = b.detail_identity(detail)
+            if got_no != biz_no or got_order != order:
+                raise RuntimeError(f"{nid}: 상세 공고번호·차수 확인 불가({got_no}-{got_order})")
+            docs, stats = cli._parse_folder(root / "raw" / nid, root / "text" / nid)
+            if stats.get("errors") or stats.get("partial"):
+                raise RuntimeError(f"{nid}: 첨부 읽기 불완전 — " + "; ".join((stats.get("errors") or []) + (stats.get("partial") or []))[:300])
+            txt = "\n\n".join(f"[{name}]\n{text}" for name, text in docs)
+            if len(_norm(txt)) < MIN_TEXT:
+                raise RuntimeError(f"{nid}: 대조할 원문 텍스트가 부족함")
+            for kind in ("raw", "text"):
+                dst = RECHECK / kind / nid
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                # 이 디렉터리는 재확인 전용 캐시다. 새 다운로드가 검증된 뒤에만 교체한다.
+                if dst.exists():
+                    shutil.rmtree(dst)
+                shutil.move(str(root / kind / nid), dst)
+            (RECHECK / "detail").mkdir(exist_ok=True)
+            shutil.copy2(dp, RECHECK / "detail" / dp.name)
+            self.last_fetched = nid
+            self.last_deadline = str((detail.get("dmItemMap") or {}).get("slprRcptDdlnDt") or "")
+            return txt
 
 
 def fetched_order(detail_path: Path) -> str | None:
@@ -889,17 +904,24 @@ def check_case(store: Store, c: dict, remote, *, now: datetime | None = None, re
         new_text = prev_text = None
         deadline = c.get("deadline") or local_deadline(nid)
         latest = max(rows, key=lambda r: r["order"]) if rows else None
-        if latest and latest["order"] > base and "취소" not in latest["kind"]:
+        if latest and latest["order"] >= base and "취소" not in latest["kind"]:
             lid = f"{no}-{latest['order']}"
-            new_text = local_text(lid)
-            if new_text is None:
-                new_text = remote.fetch(no, latest["order"])
-            prev_text = local_text(nid)
-            deadline = local_deadline(lid) or deadline
+            new_text = remote.fetch(no, latest["order"])
+            snapshot = Path(c["letter_dir"]) / "baseline.txt" if c.get("letter_dir") else None
+            prev_text = snapshot.read_text() if snapshot and snapshot.exists() else local_text(nid)
+            deadline = getattr(remote, "last_deadline", "") or local_deadline(lid) or deadline
+            if new_text is None or len(_norm(new_text)) < MIN_TEXT:
+                raise RuntimeError(f"{lid}: 최신 원문 확인 실패 — 이전 캐시로 시정 여부를 판단하지 않음")
         res = assess({**c, "deadline": deadline}, rows, new_text, prev_text, now=now, deadline=deadline)
+        res["deadline"] = deadline
+        if res["verdict"].startswith("확인불가"):
+            res["error"] = res["verdict"]
     res["applied"] = False
     if record:
-        store.add_check(nid, rows, res["verdict"], res.get("diff"))
+        if res.get("latest") and res["latest"] >= base:
+            store.set(nid, latest_nid=f"{no}-{res['latest']}")
+        if res.get("deadline"):
+            store.set(nid, deadline=res["deadline"])
         if c["status"] not in ACTIVE:
             res["note"] = (res.get("note") or "") + f"송부 전({c['status']}) — 확인 기록만 남김"
         if c["status"] == "송부":
@@ -909,6 +931,7 @@ def check_case(store: Store, c: dict, remote, *, now: datetime | None = None, re
             store.transition(nid, "종결", actor="verify", outcome=res["close"], reason=res["verdict"],
                              detail={"rows": rows, "note": res.get("note")})
             res["applied"] = True
+        store.add_check(nid, rows, res["verdict"], res.get("diff"), result=res)
     return res
 
 
@@ -916,7 +939,7 @@ def verify(store: Store, nids: list[str] | None = None, *, limit: int = 20, remo
     """송부·확인중 사건(또는 지정한 사건)을 재확인. remote 를 주면 그것을 쓴다(시험용)."""
     todo = [store.get(n) for n in nids] if nids else store.list(ACTIVE)
     # 한 번도 확인 안 한 사건 → 오래전에 확인한 사건 순(앞의 사건이 계속 차례를 막지 않게)
-    todo = sorted([c for c in todo if c], key=lambda c: (c.get("last_check") is not None, c.get("last_check") or ""))[:limit]
+    todo = sorted([c for c in todo if c and not c.get("scope_excluded")], key=lambda c: (c.get("last_check") is not None, c.get("last_check") or ""))[:limit]
     if not todo:
         return []
     own = remote is None
@@ -928,7 +951,7 @@ def verify(store: Store, nids: list[str] | None = None, *, limit: int = 20, remo
                 r = check_case(store, c, remote, now=now)
             except Exception as e:  # noqa: BLE001 — 한 건 실패가 나머지를 막지 않게
                 r = {"verdict": "확인불가", "error": f"{type(e).__name__}: {e}"}
-                store.set(c["nid"], last_check=_now(), last_verdict="확인불가")  # 실패해도 차례를 넘긴다
+                store.add_check(c["nid"], [], r["verdict"], result=r)  # 실패 사유도 이력으로 보존하고 다음 사건 진행
             r["nid"] = c["nid"]
             out.append(r)
     finally:
@@ -940,8 +963,11 @@ def verify(store: Store, nids: list[str] | None = None, *, limit: int = 20, remo
 # ---------------------------------------------------------------- 등록(파이프라인·수동 공용)
 
 
-def register(store: Store, nid: str, finding: dict, *, actor: str, make_letter: bool = True) -> dict:
+def register(store: Store, nid: str, finding: dict, *, actor: str, make_letter: bool = True, cfg=None) -> dict:
     """탐지 → (초안 생성) → 검토대기. 이미 있거나 같은 공고번호의 사건이 있으면 등록하지 않는다."""
+    from . import scope
+
+    scope.require(finding)
     no = nid.rsplit("-", 1)[0]
     if store.get(nid):
         return {"nid": nid, "registered": False, "reason": "이미 등록됨"}
@@ -960,16 +986,64 @@ def register(store: Store, nid: str, finding: dict, *, actor: str, make_letter: 
             else:
                 from . import letter
 
-                p = letter.write_letters(nid, finding, ("agency", "sme") if finding.get("grade") == "M" else ("agency",))
+                p = letter.write_letters(nid, finding, ("agency", "sme") if finding.get("grade") == "M" else ("agency",), cfg)
             letter_dir = p["dir"]
         except Exception as e:  # noqa: BLE001
             note = f"초안 생성 실패: {type(e).__name__}: {e}"
     if pre:
         note = (note + "; " if note else "") + "수동 등록 필요(나라장터 사전규격 의견란)"
     store.set(nid, letter_dir=letter_dir, note=note or None, kind=prespec.KIND if pre else "공문",
-              opinion_deadline=odl or None)
+              opinion_deadline=odl or None, scope_kind=scope.assess(finding)["kind"])
+    if letter_dir and not pre:
+        sync_draft_evidence(store, nid, Path(letter_dir))
     store.transition(nid, "검토대기", actor=actor, reason=note or "초안 생성")
     return {"nid": nid, "registered": True, "letter_dir": letter_dir, "note": note}
+
+
+def sync_draft_evidence(store: Store, nid: str, folder: Path):
+    """공문에 보존한 원문 근거와 사건의 대조 문구를 맞춘다."""
+    manifest = folder / "manifest.json"
+    if manifest.exists():
+        m = json.loads(manifest.read_text())
+        if "evidence_keys" in m:
+            store.set(nid, evidence=json.dumps(m["evidence_keys"], ensure_ascii=False))
+        if "reply_due" in m:
+            store.set(nid, reply_due=m["reply_due"] or None)
+
+
+def refresh_pending(store: Store, nid: str, finding: dict, *, cfg=None) -> dict:
+    """검토대기의 오래된 초안·생성 실패를 복구한다. 승인된 문서와 대조 기준은 보존한다."""
+    from . import config, letter, prespec, scope
+
+    if not scope.included(finding):
+        return {"nid": nid, "refreshed": False, "reason": scope.OUTSIDE}
+
+    cfg = cfg or config.load()
+
+    c = store.get(nid)
+    if not c or c["status"] != "검토대기" or c.get("kind") == prespec.KIND:
+        return {"nid": nid, "refreshed": False}
+    folder = Path(c["letter_dir"]) if c.get("letter_dir") else letter.OUT / nid
+    try:
+        manifest = json.loads((folder / "manifest.json").read_text())
+    except (OSError, ValueError):
+        manifest = {}
+    valid = (manifest.get("draft_fingerprint") == letter.draft_fingerprint(finding, cfg)
+             and manifest.get("letters") and all((folder / n).is_file() for n in manifest["letters"])
+             and (folder / "evidence.json").is_file() and (folder / "baseline.txt").is_file())
+    if valid:
+        return {"nid": nid, "refreshed": False}
+    try:
+        targets = ("agency", "sme") if finding.get("grade") == "M" else ("agency",)
+        p = letter.write_letters(nid, finding, targets, cfg, out_root=folder.parent)
+        store.set(nid, letter_dir=p["dir"], grade=finding.get("grade"), deadline=local_deadline(nid) or c.get("deadline"))
+        sync_draft_evidence(store, nid, Path(p["dir"]))
+        if (c.get("note") or "").startswith("초안 생성 실패:"):
+            store.set(nid, note=None)
+        store.note_event(nid, "초안 갱신", actor="pipeline", reason="원문 근거·붙임·시정 대조 기준 갱신")
+        return {"nid": nid, "refreshed": True}
+    except Exception as e:
+        return {"nid": nid, "refreshed": False, "error": f"{type(e).__name__}: {e}"}
 
 
 # ---------------------------------------------------------------- 명령
@@ -1027,11 +1101,31 @@ def cmd_show(a):
         print("\n이력:")
         for h in s.history(a.nid):
             print(f"  {h['at']} {h['from_status'] or '-'} → {h['to_status']} [{h['action']}] {h['actor']} {h['reason'] or ''}")
+            if h.get("detail") and h["action"] == "회신 기록":
+                print(f"    근거: {json.loads(h['detail']).get('reference') or '-'}")
         print("\n확인 기록:")
         for ch in s.checks(a.nid):
             print(f"  {ch['at']} {ch['verdict']} {ch['rows']}")
             if ch["diff"]:
                 print("\n".join("    " + x for x in format_diff(json.loads(ch["diff"]))))
+            if ch.get("detail") and json.loads(ch["detail"]).get("error"):
+                print("    오류: " + json.loads(ch["detail"])["error"])
+
+
+def cmd_monitor(a):
+    from . import config, monitor
+
+    with open_store() as s:
+        items = monitor.rows(s, reply_days=config.load().letter.reply_days)
+    print(json.dumps(items, ensure_ascii=False, indent=2) if a.json else "\n".join(monitor.markdown(items)))
+
+
+def cmd_reply(a):
+    import getpass
+
+    with open_store() as s:
+        s.reply(a.nid, actor=f"human:{getpass.getuser()}", note=a.note, reference=a.reference or "")
+    print(f"{a.nid} 회신 기록. 시정 종결은 원문 대조 후 cases close로 확정하세요.")
 
 
 def cmd_verify(a):
@@ -1065,7 +1159,7 @@ def cmd_diff(a):
 def _evidence_from_text(nid: str) -> list[str]:
     """사건·탐지 결과가 없는 차수: 받은 텍스트에 탐지기를 돌려 대조 문구를 만든다."""
     f = _findings().get(nid)
-    if f and f.get("hits"):
+    if f and evidence_keys(f):
         return evidence_keys(f)
     from dataclasses import asdict
 
@@ -1248,7 +1342,7 @@ def scan_revisions(*, max_search: int = 800, max_fetch: int = 30, out: Path | No
                 fetched += 1
             prev_text = local_text(base)
             f = findings.get(base) or {}
-            ev = evidence_keys(f) if f.get("hits") else []
+            ev = evidence_keys(f)
             nd = _detail(RECHECK / "detail" / f"{lid}.json") or _detail(DETAIL / f"{lid}.json")
             dl = str((nd.get("dmItemMap") or {}).get("slprRcptDdlnDt") or "") or local_deadline(base)
             res = assess({"evidence": ev, "base_order": "000", "deadline": dl}, [{"order": "000", "kind": "등록공고"}, latest],
@@ -1353,6 +1447,14 @@ def main():
     s = sub.add_parser("show")
     s.add_argument("nid")
     s.set_defaults(fn=cmd_show)
+    s = sub.add_parser("monitor", help="시정 확인·회신·다음 조치 조회(네트워크 없음)")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_monitor)
+    s = sub.add_parser("reply", help="기관 회신과 접수번호·근거 경로 기록")
+    s.add_argument("nid")
+    s.add_argument("--note", required=True)
+    s.add_argument("--reference", help="접수번호, 회신 문서 경로 또는 URL")
+    s.set_defaults(fn=cmd_reply)
     s = sub.add_parser("verify", help="송부·확인중 사건 재확인(나라장터 접속)")
     s.add_argument("--nid", nargs="+", help="지정한 사건만(송부 전 사건은 기록만 남기고 상태는 그대로)")
     s.add_argument("--max", type=int, default=20)
