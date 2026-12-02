@@ -49,5 +49,7 @@ log_keep_days = 30                    # data/logs/run-*.log 보존 기간(지난
 alert_fail_rate = 0.3                 # 상세·첨부 수집 실패율이 이 이상이면 '수집 이상'
 raw_warn_gb = 20                      # data/raw 가 이보다 크면 doctor 가 주의
 llm_max = 40                          # 하루 LLM 판정 상한(공고 건수 기준). 판정 1건 = 독립 호출 2회(G2B_LLM_VOTES) → 하루 최대 약 80회 호출
+screen_max = 300                      # 하루 LLM 선별(작은 모델) 호출 상한(사전 필터 통과분, 보통 하루 40~50건)
+llm_budget_min = 60                   # LLM 단계 시간 예산(분, 선별·판정 공유)
 prespec_max = 150                     # 사전규격 공개 수집 상한(시간 예산은 본 공고와 공유)
 open_report = false                   # 끝나면 일일 HTML 보고(data/daily/날짜.html)를 연다

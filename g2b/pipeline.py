@@ -191,18 +191,52 @@ def step_scan():
     return {"_message": f"공고 {len(f)}건, 판단 불가 {und}건", "notices": len(f), "by_grade": by, "attach": att, "undecidable": und}
 
 
-def step_llm(limit: int = 40, cached_only: bool = False):
+def step_screen(limit: int = 300, cached_only: bool = False, deadline: float | None = None):
+    """LLM 선별(재현율 보강): 규칙 등급 '-'·C 공고 → 사전 필터 → 작은 모델 선별 → 통과분을 S 후보(screened)로.
+    탐지가 findings 를 새로 쓰므로 매 실행 다시 적용(캐시). 2회 판정은 다음 LLM 판정 단계가 한다."""
+    from . import cli
+
+    r = cli.apply_screen(limit=limit, cached_only=cached_only, deadline=deadline)
+    st = r.pop("status")
+    if st != "적용":
+        return {"_status": st, "_message": r.pop("reason", ""), **r}
+    msg = (f"선별 {r.get('screened', 0)}건 → 통과 {r.get('passed', 0)}건"
+           f" (사전 필터 {r.get('prefilter', 0)}/{r.get('eligible', 0)}건, 캐시 {r.get('cached', 0)}, 새 호출 {r.get('called', 0)})"
+           + (f", 실패 {r['failed']}건" if r.get("failed") else "")
+           + (f", 하루 상한({limit}) 때문에 미룬 {r['skipped_cap']}건" if r.get("skipped_cap") else "")
+           + (f", 시간 예산 초과로 미룬 {r['skipped_budget']}건" if r.get("skipped_budget") else "")
+           + (f", 캐시 없어 건너뜀 {r['skipped_uncached']}건(--llm-cached-only)" if r.get("skipped_uncached") else ""))
+    return {"_status": "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
+
+
+def step_llm(limit: int = 40, cached_only: bool = False, deadline: float | None = None):
     """LLM 2차 판정: 하루 limit 건, 추천 가능성 높은 순, 캐시 재사용, 건당 실패는 건너뜀."""
     from . import cli
 
-    r = cli.apply_llm(limit=limit, cached_only=cached_only)
+    r = cli.apply_llm(limit=limit, cached_only=cached_only, deadline=deadline)
     st = r.pop("status")
     if st != "적용":
         return {"_status": st, "_message": r.pop("reason", ""), **r}
     msg = (f"판정 {r.get('judged', 0)}건(캐시 {r.get('cached', 0)}, 새 호출 {r.get('called', 0)}), 실패 {r.get('failed', 0)}건"
            + (f", 상한({limit}) 때문에 미룬 {r['skipped_cap']}건" if r.get("skipped_cap") else "")
-           + (f", 캐시 없어 건너뜀 {r['skipped_uncached']}건(--llm-cached-only)" if r.get("skipped_uncached") else ""))
+           + (f", 캐시 없어 건너뜀 {r['skipped_uncached']}건(--llm-cached-only)" if r.get("skipped_uncached") else "")
+           + (f", 시간 예산 초과로 미룬 {r['skipped_budget']}건" if r.get("skipped_budget") else ""))
     return {"_status": "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
+
+
+def screened_ok(v: dict) -> tuple[bool, str]:
+    """LLM 선별로 올라온 S 후보의 사건 등록 조건: LLM 2회 일치 '위반 가능성 높음' + 공공 True + 기관 근거 list/nara."""
+    from .priority import CONFIRMED, llm_agrees_high
+
+    llm = v.get("llm") or {}
+    inst = v.get("institution") or {}
+    if not llm_agrees_high(llm):
+        return False, f"LLM 선별 후보 — LLM 판정 {llm.get('verdict') or '없음'}{'' if llm.get('agree') is not False else '(엇갈림)'}"
+    if inst.get("public") is not True:
+        return False, f"LLM 선별 후보 — 공공기관 여부 {inst.get('public')}: {str(inst.get('reason', ''))[:80]}"
+    if inst.get("basis") not in CONFIRMED:
+        return False, f"LLM 선별 후보 — 공공 근거가 이름 추정({inst.get('basis')})"
+    return True, ""
 
 
 def select_candidates(findings: dict) -> tuple[list[str], list[dict]]:
@@ -217,6 +251,13 @@ def select_candidates(findings: dict) -> tuple[list[str], list[dict]]:
                 reg.append(nid)  # 사전규격 의견 사건
             elif g not in ("-", "B", "C"):
                 skipped.append({"nid": nid, "grade": g, "reason": "사전규격 단계 — A·T·S 만 의견 사건으로 등록"})
+            continue
+        if v.get("screened"):  # LLM 선별 후보: 엄격한 조건을 다 갖춘 것만 등록, 나머지는 요약의 참고 목록에만
+            ok, why = screened_ok(v)
+            if ok and g in G.AUTO_CASE:
+                reg.append(nid)
+            else:
+                skipped.append({"nid": nid, "grade": g, "reason": why or f"LLM 선별 후보 — 등급 {g}"})
             continue
         if g in G.AUTO_CASE:
             reg.append(nid)
@@ -512,11 +553,18 @@ def run(args) -> dict:
             steps[-1].message = "--no-scan"
         else:
             steps.append(run_step("탐지", step_scan))
+        llm_deadline = time.time() + float(getattr(run_cfg, "llm_budget_min", 60)) * 60  # 선별·판정 공유
+        cached_only = bool(getattr(args, "llm_cached_only", False))
+        if args.no_llm or getattr(args, "no_screen", False):
+            steps.append(Step("LLM 선별"))
+            steps[-1].message = "--no-llm" if args.no_llm else "--no-screen"
+        else:
+            steps.append(run_step("LLM 선별", step_screen, int(getattr(run_cfg, "screen_max", 300)), cached_only, llm_deadline))
         if args.no_llm:
             steps.append(Step("LLM 판정"))
             steps[-1].message = "--no-llm"
         else:
-            steps.append(run_step("LLM 판정", step_llm, int(run_cfg.llm_max), bool(getattr(args, "llm_cached_only", False))))
+            steps.append(run_step("LLM 판정", step_llm, int(run_cfg.llm_max), cached_only, llm_deadline))
         store = C.open_store(args.db) if getattr(args, "db", None) else C.open_store()
         try:
             steps.append(run_step("등록", step_register, store))
@@ -611,7 +659,8 @@ def add_args(ap: argparse.ArgumentParser):
     ap.add_argument("--since", default="1d", help="증분 수집 기간(예: 1d, 3d)")
     ap.add_argument("--no-collect", action="store_true", help="수집 단계를 건너뜀(시험·개발용)")
     ap.add_argument("--no-scan", action="store_true", help="탐지를 다시 돌리지 않고 기존 findings 사용")
-    ap.add_argument("--no-llm", action="store_true", help="LLM 판정 단계를 건너뜀")
+    ap.add_argument("--no-llm", action="store_true", help="LLM 판정 단계를 건너뜀(선별 포함)")
+    ap.add_argument("--no-screen", action="store_true", help="LLM 선별 단계를 건너뜀(규칙 후보만 판정)")
     ap.add_argument("--llm-cached-only", action="store_true", help="LLM 은 캐시에 있는 판정만 씀(새 호출 없음 — 시험·개발용)")
     ap.add_argument("--no-send", action="store_true", help="발송 단계를 건너뜀")
     ap.add_argument("--no-verify", action="store_true", help="나라장터 재확인을 건너뜀")

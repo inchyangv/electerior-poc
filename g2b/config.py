@@ -73,6 +73,8 @@ class RunCfg:
     raw_warn_gb: float = 20            # data/raw 가 이보다 크면 doctor 경고
     prespec_max: int = 150             # 사전규격 공개 새로 받을 상한(시간 예산은 본 공고와 공유)
     llm_max: int = 40                  # 하루 LLM 판정 상한 — 판정(공고) 건수 기준. 판정 1건 = 독립 호출 G2B_LLM_VOTES(기본 2)회
+    screen_max: int = 300              # 하루 LLM 선별(작은 모델) 호출 상한 — 규칙이 등급을 내지 않은 공고 중 사전 필터 통과분
+    llm_budget_min: float = 60         # LLM 단계 시간 예산(분) — 선별과 판정이 나눠 쓴다. 넘으면 남은 것은 다음 실행으로
     open_report: bool = False          # 실행이 끝나면 일일 HTML 보고를 연다(run_daily.sh)
 
 

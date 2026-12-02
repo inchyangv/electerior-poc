@@ -52,7 +52,7 @@ EQUIV = re.compile(r"동등\s*(?:품|이상|수준)|동급\s*(?:사양\s*)?이�
 # 브랜드 언급이 규격 지정이 아닌 문맥(참여 제한 안내, 호환 대상 기존 설비 등)
 BENIGN = re.compile(RULES["false_positive"]["benign"])
 # 브랜드를 강제하는 표현(모델명이 없어도 지정으로 본다)
-MANDATE = re.compile(r"반드시|정품|순정|에\s*한함|한하여|로\s*한정|지정\s*제품|제품으로\s*납품|제품을\s*사용|제품으로\s*사용")
+MANDATE = re.compile(r"반드시|정품|순정|에\s*한함|한하여|로\s*한정|지정\s*제품|제품으로\s*납품|제품을\s*사용|제품으로\s*사용|제품으로\s*한다")
 # 강제 표현을 부정하는 꼬리(감사 12): '한정하지 않는다', '사용할 필요가 없다', '한하지 아니한다'
 NEG_MANDATE = re.compile(r"(?:하지|되지|지)\s*(?:않|아니)|않는다|아니한다|아니함|아님|필요(?:가|는|성은)?\s*없|없다|없음|무관|불요|불필요")
 # 문서 전체에 '특정 상표를 지정하지 않는다'는 선언
@@ -73,6 +73,9 @@ SERVICE_TITLE = re.compile(r"부착|저감\s*장치|유지\s*보수|유지\s*관
 # 제조업체로 입찰을 제한한 공고(나라장터 상세의 '제조여부' 항목)
 MFG_ONLY = re.compile(r"제조물품으로\s*제한")
 COMPAT = re.compile(r"호환|연동|프로토콜|protocol|\bCommand\b|기존|기설치|기\s*설치|운영\s*중|사용\s*중|증설|확장")
+# 기존 설비를 가리키는 말(강제 표현의 호환 문맥이 정당 사유인지 가를 때)
+EXISTING = re.compile(r"기존|기설치|기\s*설치|기\s*장착|장착된|운영\s*중|사용\s*중|설치된|보유|증설|확장|교체|유지\s*보수")
+EXISTING_WINDOW = 300  # 기존 설비 문맥은 보통 앞뒤 문단에서 밝힌다(예: '가상화 서버(Dell R770)에 메모리 증설')
 
 WINDOW = 90
 
@@ -345,13 +348,17 @@ def find_brand_hits(text: str, source: str = "", agency: str = "") -> list[Hit]:
                     matched=m.group(0),
                     models=models[:4],
                     equiv=bool(EQUIV.search(ctx)),
-                    local_equiv=bool(EQUIV.search(ctx)),
+                    local_equiv=bool(EQUIV.search(seg)),  # 동등 이상은 그 상표가 나온 문장에 걸려야 한다(다른 품목·용량 문장 제외)
                     compat=bool(COMPAT.search(ctx)),
                     mandate=bool(MANDATE.search(text[max(0, m.start() - 30) : m.end() + 40])) and mandate_in(seg),
                     snippet=_snip(text, m.start(), m.end()),
                     source=source,
                 )
             )
+            h = hits[-1]
+            if h.mandate and h.compat and not EXISTING.search(text[max(0, m.start() - EXISTING_WINDOW) : m.end() + EXISTING_WINDOW]):
+                # 강제 문장의 '호환·연동'이 기존 설비가 아니라 요구 성능(예: 'PC통신 호환되어 중앙제어가 가능한 ○○ 제품으로 한다')이면 정당 사유가 아니다
+                h.compat = False
             n += 1
             if n >= 8:  # 브랜드당 상한
                 break
@@ -409,6 +416,22 @@ def grade(direct_prod: bool, hits: list[Hit]) -> str:
 BOILERPLATE_DOC = re.compile(r"운영규정|유의사항|특수조건|세부기준|입찰유의서|청렴|서약|안내문")
 # 특정 업체 제품을 전제로 한 계약(규격서의 브랜드는 그 업체의 구성품 표기)
 SKIP_TITLE = re.compile(r"우수조달물품|제3자단가|다수공급자|혁신제품|MAS")
+
+# 다품목 단가계약 품목표(의약품·치료재료·시약·식자재 등): 품목마다 제품·제조사가 다른 연간·그룹별 구매 목록이라
+# '한 품목의 상표 지정'이 아니다(week 표본: 수술재료 품목표 3건을 LLM 이 '높음'으로 냄). LLM 선별·판정에서 쓴다.
+ITEM_LIST_CAT = re.compile(r"의약품|약품|진료\s*재료|치료\s*재료|수술\s*재료|의료\s*소모품|진료\s*소모품|검사\s*재료|검사\s*시약|진단\s*시약|"
+                           r"시약(?!장)|식자재|식재료|급식\s*(?:재료|자재|식품)|부식|보충\s*식품|간식|농산물|수산물|축산물|가공\s*식품")
+ITEM_LIST_FORM = re.compile(r"단가|외\s*[\d,]+\s*(?:종|품목|건)|\d+\s*(?:군|그룹)|연간|\d{4}\s*(?:년|학년)\s*도?")
+ITEM_LIST_NOT = re.compile(r"장비|기기|기구|설비|시설|장치|분석기|냉장|냉동|세척기|가구|시스템|공사")
+
+
+def item_list_purchase(title: str) -> str | None:
+    """공고명이 다품목 단가계약 품목표(의약품·치료재료·시약·식자재 등)로 보이면 사유, 아니면 None."""
+    t = title or ""
+    m = ITEM_LIST_CAT.search(t)
+    if not m or ITEM_LIST_NOT.search(t) or not ITEM_LIST_FORM.search(t):
+        return None
+    return f"다품목 단가계약 품목표로 보임(공고명의 '{m.group(0)}' + 연간·그룹·단가 표지) — 품목별 구매 목록이지 한 품목의 상표 지정이 아님"
 # 문서 전체에 적용되는 동등 이상 허용 조항
 DOC_EQUIV = re.compile(
     r"(?:모델명?|제조사|상표|사양|내역서|시방서)[^.\n]{0,60}(?:참고용|동등\s*이상|동급\s*이상)|동등\s*(?:규격\s*)?이상[^.\n]{0,20}(?:납품|제품이어야|인정)"
@@ -610,7 +633,14 @@ M_EXEMPT = re.compile(r"우수제품|우수조달|성능인증|신제품\s*인�
                       # 수의계약 사유 게시·신기술·특허 제품(시행령 제7조제1항제1호·제4호, 제2항) — day1 이후 추가
                       r"|수의계약\s*사유\s*:|환경\s*신기술|신기술\s*보유자|특허\s*(?:장치|제품|공법)|특정\s*제품\s*선정\s*심사")
 # 중소기업자간 경쟁을 충족하는 다른 표현(판로지원법 시행령 제2조의2 소기업·소상공인 제한경쟁 등)
-SME_ONLY = re.compile(r"소기업\s*(?:또는|및|·|ㆍ|,)\s*소상공인[^.\n]{0,40}(?:업체|자|에\s*한|이어야|제한)|중소기업자?\s*(?:만|로)\s*(?:제한|한정)")
+SME_ONLY = re.compile(r"소기업\s*(?:또는|및|·|ㆍ|,)\s*소상공인[^.\n]{0,40}(?:업체|자|에\s*한|이어야|제한)|중소기업자?\s*(?:만|로)\s*(?:제한|한정)"
+                      # '소기업·소상공인확인서(…)를 소지한 업체' — 소액 수의견적 표준 자격 문구(week 표본 영광군 농기계 2건에서 놓침)
+                      r"|소기업\s*[·ㆍ,․]?\s*소상공인\s*확인서[^.\n]{0,80}소지"
+                      # '…에 따른 소기업 또는 「소상공인 보호 및 지원에 관한 법률」 제2조에 따른 소상공인으로' (돌봄교실 간식 2인견적)
+                      r"|소기업\s*또는\s*「?\s*소상공인\s*보호[^」]{0,30}」[^.\n]{0,30}소상공인")
+# M 이 아닌 구매 형태(공고명): 품목번호는 경쟁제품과 겹치지만 실제 구매 대상·계약 주체가 다른 경우 — week 표본에서 추가
+M_NOT_GOODS = re.compile(r"공급\s*인증서|(?<![A-Za-z])REC(?![A-Za-z])|배출권")  # 재생에너지 공급인증서 등 무형 권리
+M_PRIVATE_AGENT = re.compile(r"민간\s*대행|민간\s*보조|보조\s*사업자|(?:계약|입찰)\s*대행")  # 보조사업 대행: 실제 구매자는 민간
 M_MIN_PRICE = 10_000_000
 M_MIN_BODY = 5000
 
@@ -628,6 +658,13 @@ def m_candidate(f: Finding, comp: list[str], price: float, body: str, title: str
         return False, ""
     if SME_ONLY.search(body):
         return False, "소기업·소상공인(중소기업자) 제한경쟁 문구 있음"
+    if M_NOT_GOODS.search(title or ""):
+        return False, "물품이 아닌 권리(공급인증서 등) 구매 — 품목번호만 경쟁제품과 겹침"
+    if M_PRIVATE_AGENT.search(title or ""):
+        return False, "보조사업 민간대행·계약대행 — 실제 구매자는 민간 보조사업자"
+    il = item_list_purchase(title or "")
+    if il:
+        return False, "다품목 식자재·의약품 등 품목표 — 대표 품목번호만 경쟁제품(" + il[:40] + ")"
     if price < M_MIN_PRICE:
         return False, f"추정가격 {price:,.0f}원 < {M_MIN_PRICE:,}원"
     if len(body) < M_MIN_BODY:
