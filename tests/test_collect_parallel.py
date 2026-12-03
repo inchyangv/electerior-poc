@@ -161,14 +161,34 @@ def test_collect_nids_validates_and_shards(monkeypatch):
 
         def search(self, kw, s, e, limit=100, item_no="", biz_no=""):
             searched.append(biz_no)
-            return [{"bidPbancNo": biz_no, "bidPbancOrd": "000"}]
+            return [{"bizNo": biz_no, "bizOrd": "000"}]
 
     monkeypatch.setattr(browser, "G2B", FakeG2B)
     monkeypatch.setattr(browser, "_close_quietly", lambda g: None)
     monkeypatch.setattr(browser, "load_seen", lambda path=None: (set(), None))
-    monkeypatch.setattr(browser, "to_meta", lambda it, label: {"bidNtceNo": it["bidPbancNo"], "bidNtceOrd": "000",
-                                                               "bidNtceNm": ""})
     ids = [f"R26BK0{n:07d}-000" for n in range(20)]
     r = browser.collect(nids=ids, dry_run=True, shard=(1, 3))
     mine = [i.split("-")[0] for i in ids if browser.shard_of(i, 3) == 1]
     assert searched == mine and r["pending"] == len(mine)
+
+
+def test_collect_nids_old_order_is_not_replaced_by_latest(monkeypatch, tmp_path):
+    class FakeG2B:
+        def __init__(self, headless=True):
+            pass
+
+        def search(self, kw, s, e, limit=100, item_no="", biz_no=""):
+            return [{"bizNo": biz_no, "bizOrd": "001", "bizNm": "변경된 공고", "pbancSrchItm11": "변경공고"}]
+
+        def fetch_notice(self, no, ord_):
+            raise AssertionError("최신 차수로 대신 받으면 안 됨")
+
+    monkeypatch.setattr(browser, "G2B", FakeG2B)
+    monkeypatch.setattr(browser, "_close_quietly", lambda g: None)
+    monkeypatch.setattr(browser, "NOTICES", tmp_path / "notices.jsonl")
+    monkeypatch.setattr(browser, "DATA", tmp_path)
+    monkeypatch.setattr(browser, "_load_inst_cache", lambda: {})
+    r = browser.collect(nids=["R26BK01864495-000"], log=lambda *a, **k: None)
+    assert r["new"] == 0 and r["not_found"] == ["R26BK01864495-000"]
+    assert r["newer_order"] == {"R26BK01864495-000": "001 변경공고"}
+    assert not (tmp_path / "notices.jsonl").exists()

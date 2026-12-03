@@ -1228,8 +1228,18 @@ def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=No
                 summary["skipped"] += 1
                 continue
             if want:
-                found = g.search("", s, e, limit=100, biz_no=want.split("-")[0])
-                found = [it for it in found if "{bidNtceNo}-{bidNtceOrd}".format(**to_meta(it, label)) == want]
+                no, ord_ = want.split("-")
+                rows = g.search("", s, e, limit=100, biz_no=no)
+                found = [it for it in rows if f"{it.get('bizNo')}-{it.get('bizOrd')}" == want]
+                same = [it for it in rows if it.get("bizNo") == no]
+                if not found and same:
+                    # 검색은 최신 차수만 주고, 공개 화면은 예전 차수 상세를 열지 않는다(실측). 최신 차수로 대신 받지 않는다.
+                    latest = max(same, key=lambda it: str(it.get("bizOrd")))
+                    kind = clean(latest.get("pbancSrchItm11"))
+                    summary.setdefault("not_found", []).append(want)
+                    summary.setdefault("newer_order", {})[want] = f"{latest.get('bizOrd')} {kind}".strip()
+                    log(f"[{label}] 예전 차수는 공개 화면에서 열 수 없음 — 최신 차수 {latest.get('bizOrd')}({kind})", flush=True)
+                    continue
                 if not found:
                     summary.setdefault("not_found", []).append(want)
                     log(f"[{label}] 검색 결과 없음({s}~{e})", flush=True)
