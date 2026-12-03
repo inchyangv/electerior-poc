@@ -67,6 +67,7 @@ class SendCfg:
 class RunCfg:
     max_new: int = 1200                # 한 번 실행에서 새로 받을 공고 상한(넘으면 다음 실행이 이어받음)
     time_budget_min: float = 180       # 수집 시간 예산(분). 넘으면 멈추고 다음 실행이 이어받음
+    collect_workers: int = 1           # 입찰공고 동시 수집 브라우저 수(1~4). 2 이상이면 browser.collect_parallel
     max_backlog_days: int = 7          # 밀린 수집을 이어받을 때 검색 기간을 최대 며칠까지 넓힐지
     log_keep_days: int = 30            # data/logs/run-*.log 보존 기간
     alert_fail_rate: float = 0.3       # 상세·첨부 수집 실패율이 이 이상이면 '수집 이상'

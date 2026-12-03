@@ -14,6 +14,12 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import fcntl
+import os
+import subprocess
+import sys
+import tempfile
+import zlib
 import signal
 import threading
 import unicodedata
@@ -43,6 +49,7 @@ FETCH_MAX_BYTES = 50 * 1024 * 1024  # 응답 본문 상한
 DOWNLOAD_START_TIMEOUT_MS = 90_000  # 다운로드 시작 이벤트까지
 DOWNLOAD_DONE_TIMEOUT = 300         # 다운로드 시작 후 저장 완료까지(초)
 NOTICE_TIMEOUT = 600                # 공고(또는 사전규격) 1건 전체(초)
+MAX_WORKERS = 4                     # 병렬 수집 작업자 상한(나라장터 부하)
 
 
 class CollectTimeout(Exception):
@@ -1034,10 +1041,46 @@ def _load_inst_cache(path: Path | None = None) -> dict:
         return {}
 
 
-def _save_inst_cache(cache: dict, path: Path | None = None):
-    path = INST_CACHE if path is None else path
+@contextlib.contextmanager
+def _file_lock(path: Path):
+    """여러 수집 프로세스(--workers)가 같은 파일을 쓸 때 쓰는 배타 잠금(path + '.lock')."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(cache, ensure_ascii=False, indent=1))
+    with open(str(path) + ".lock", "a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _save_inst_cache(cache: dict, path: Path | None = None):
+    """디스크에 있는 캐시와 합쳐 저장한다(동시에 도는 다른 작업자가 넣은 기관을 지우지 않게)."""
+    path = INST_CACHE if path is None else path
+    with _file_lock(path):
+        merged = {**_load_inst_cache(path), **cache}
+        tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(merged, ensure_ascii=False, indent=1))
+        tmp.replace(path)
+
+
+def append_notice(meta: dict, path: Path | None = None):
+    """notices.jsonl 에 한 줄 추가. 병렬 수집에서 줄이 섞이지 않게 잠근다."""
+    path = NOTICES if path is None else path
+    line = json.dumps(meta, ensure_ascii=False) + "\n"
+    with _file_lock(path), path.open("a") as fh:
+        fh.write(line)
+
+
+def shard_of(nid: str, n: int) -> int:
+    """공고 id → 작업자 번호(0..n-1). 프로세스와 실행이 달라도 같은 값(crc32)."""
+    return zlib.crc32(nid.encode()) % n
+
+
+def parse_shard(s: str) -> tuple[int, int]:
+    m = re.fullmatch(r"(\d+)/(\d+)", s or "")
+    if not m or not (0 <= int(m.group(1)) < int(m.group(2))):
+        raise ValueError(f"--shard 는 k/n 형식(0 <= k < n): {s!r}")
+    return int(m.group(1)), int(m.group(2))
 
 
 def to_meta(it: dict, keyword: str) -> dict:
@@ -1134,10 +1177,12 @@ def _restart(g, headless=True):
 
 
 def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=None, limit=None,
-            headless=True, dry_run=False, log=print, stage="notice", prespec_nos=None, max_seconds=None) -> dict:
+            headless=True, dry_run=False, log=print, stage="notice", prespec_nos=None, max_seconds=None,
+            shard: tuple[int, int] | None = None) -> dict:
     """공고 검색 → 새 공고만 상세·첨부 수집 → data/notices.jsonl 에 한 줄씩 추가.
 
     max_seconds: 전체 실행 시간 상한(초). 넘으면 진행 중인 공고를 끊고 budget_hit=True 로 돌아온다.
+    shard: (k, n) 이면 shard_of(id, n) == k 인 공고만 받는다(collect_parallel 의 작업자 하나).
     반환: {"new", "failed", "skipped", "searched", "candidates", "attach_state", "kinds", "ids", "failed_ids", ...}
     """
     if stage == "prespec":
@@ -1151,7 +1196,7 @@ def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=No
     seen, _ = load_seen(NOTICES)
     DATA.mkdir(exist_ok=True)
     summary = {"period": [s, e], "queries": [q[0] for q in queries], "searched": 0, "candidates": 0,
-               "new": 0, "failed": 0, "skipped": 0, "skipped_cancel": 0, "pending": 0,
+               "new": 0, "failed": 0, "skipped": 0, "skipped_cancel": 0, "pending": 0, "other_shard": 0,
                "attach_state": Counter(), "kinds": Counter(), "ids": [], "failed_ids": [], "dry_run": dry_run}
     t_start = time.time()
     g = G2B(headless=headless)
@@ -1173,6 +1218,9 @@ def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=No
             for it in cands:
                 meta = to_meta(it, label)
                 nid = f"{meta['bidNtceNo']}-{meta['bidNtceOrd']}"
+                if shard and shard_of(nid, shard[1]) != shard[0]:
+                    summary["other_shard"] += 1
+                    continue
                 if nid in seen:
                     summary["skipped"] += 1
                     continue
@@ -1228,8 +1276,7 @@ def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=No
                 except Exception as ex:  # noqa: BLE001 — 기관 조회 실패가 수집을 막지 않게
                     log(f"  {nid} 기관 유형 조회 실패: {type(ex).__name__}: {str(ex)[:100]}", flush=True)
                 meta["fetch"] = r
-                with NOTICES.open("a") as fh:
-                    fh.write(json.dumps(meta, ensure_ascii=False) + "\n")
+                append_notice(meta)
                 seen.add(nid)
                 done += 1
                 total_fetched += 1
@@ -1258,6 +1305,117 @@ def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=No
     summary["kinds"] = dict(summary["kinds"])
     summary["elapsed_sec"] = round(time.time() - t_start, 1)
     return summary
+
+
+_SUM_KEYS = ("searched", "candidates", "new", "failed", "skipped", "skipped_cancel", "pending", "other_shard")
+
+
+def merge_summaries(parts: list[dict]) -> dict:
+    """작업자별 collect 요약을 하나로. 검색 건수는 작업자마다 같은 검색을 했으므로 최댓값을 쓴다."""
+    out = {"new": 0, "failed": 0, "skipped": 0, "pending": 0, "attach_state": Counter(), "kinds": Counter(),
+           "ids": [], "failed_ids": [], "workers": len(parts)}
+    for r in parts:
+        for k in ("new", "failed", "pending"):
+            out[k] += int(r.get(k) or 0)
+        for k in ("attach_state", "kinds"):
+            out[k].update(r.get(k) or {})
+        out["ids"] += r.get("ids") or []
+        out["failed_ids"] += r.get("failed_ids") or []
+        if r.get("budget_hit"):
+            out["budget_hit"] = True
+            out["note"] = r.get("note")
+        if r.get("period"):
+            out["period"] = r["period"]
+        if r.get("dry_run"):
+            out["dry_run"] = True
+    # 이미 받은 공고·취소공고·검색 수는 작업자 모두가 같은 목록을 보므로 작업자 수만큼 겹친다.
+    # 건너뜀은 자기 몫만 세므로 합하고, 나머지는 한 작업자 값을 쓴다.
+    out["skipped"] = sum(int(r.get("skipped") or 0) for r in parts)
+    for k in ("searched", "candidates", "skipped_cancel"):
+        out[k] = max((int(r.get(k) or 0) for r in parts), default=0)
+    out["attach_state"] = dict(out["attach_state"])
+    out["kinds"] = dict(out["kinds"])
+    out["errors"] = [r["error"] for r in parts if r.get("error")]
+    return out
+
+
+def collect_parallel(workers: int, since_days=None, keywords=None, items=None, months=3, per_keyword=None,
+                     limit=None, headless=True, dry_run=False, log=print, max_seconds=None, stage="notice",
+                     prespec_nos=None) -> dict:
+    """작업자(브라우저) workers 개로 나눠 수집한다. 공고 id 의 crc32 로 나누므로 작업자끼리 겹치지 않는다.
+
+    각 작업자는 별도 프로세스(python -m g2b collect --shard k/n)다. 사전규격(stage=prespec)과 workers<=1 은
+    기존 collect 로 한 번에 받는다. limit 는 작업자 수로 나눠(올림) 넘긴다. 반환 형식은 collect 와 같다.
+    """
+    if workers <= 1 or stage != "notice":
+        return collect(since_days=since_days, keywords=keywords, items=items, months=months, per_keyword=per_keyword,
+                       limit=limit, headless=headless, dry_run=dry_run, log=log, stage=stage,
+                       prespec_nos=prespec_nos, max_seconds=max_seconds)
+    t_start = time.time()
+    per_limit = None if limit is None else max(1, -(-int(limit) // workers))
+    per_kw = None if per_keyword is None else max(1, -(-int(per_keyword) // workers))
+    tmpdir = Path(tempfile.mkdtemp(prefix="g2b-collect-"))
+    procs = []
+    for k in range(workers):
+        out = tmpdir / f"w{k}.json"
+        cmd = [sys.executable, "-m", "g2b", "collect", "--shard", f"{k}/{workers}", "--summary-json", str(out)]
+        if since_days is not None:
+            cmd += ["--since", f"{int(since_days)}d"]
+        else:
+            cmd += ["--months", str(months)]
+        if keywords:
+            cmd += ["--keywords", *keywords]
+        if items:
+            cmd += ["--items", *items]
+        if per_kw is not None:
+            cmd += ["--per-keyword", str(per_kw)]
+        if per_limit is not None:
+            cmd += ["--limit", str(per_limit)]
+        if max_seconds:
+            cmd += ["--max-seconds", str(int(max_seconds))]
+        if dry_run:
+            cmd.append("--dry-run")
+        if not headless:
+            cmd.append("--headed")
+        p = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+                             env={**os.environ, "PYTHONUNBUFFERED": "1"})
+        procs.append((k, p, out))
+        time.sleep(2)  # 메인 화면 첫 접속을 조금씩 어긋나게
+
+    def pump(k, p):
+        for line in p.stdout:
+            try:
+                log(f"[w{k}] {line.rstrip()}", flush=True)
+            except Exception:  # noqa: BLE001 — 시간 예산 초과 등은 주 스레드가 처리
+                pass
+
+    threads = [threading.Thread(target=pump, args=(k, p), daemon=True) for k, p, _ in procs]
+    for t in threads:
+        t.start()
+    parts = []
+    try:
+        for k, p, out in procs:
+            rc = p.wait()
+            try:
+                parts.append(json.loads(out.read_text()))
+            except (OSError, json.JSONDecodeError):
+                parts.append({"error": f"작업자 {k} 요약 없음(종료 코드 {rc})"})
+    finally:
+        for _, p, _ in procs:
+            if p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+        for t in threads:
+            t.join(timeout=5)
+    r = merge_summaries(parts)
+    r["elapsed_sec"] = round(time.time() - t_start, 1)
+    r["dry_run"] = dry_run
+    for e in r["errors"]:
+        log(f"  {e}", flush=True)
+    return r
 
 
 def _dminstt_from_detail(nid: str) -> str:
@@ -1458,6 +1616,11 @@ def main(argv=None):
     ap.add_argument("--stage", choices=["notice", "prespec"], default="notice",
                     help="notice: 입찰공고(기본), prespec: 사전규격공개(물품)")
     ap.add_argument("--prespec-nos", nargs="+", help="--stage prespec 에서 받을 사전규격등록번호(예: R26BD00304393)")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="동시에 띄울 브라우저 수(입찰공고만). 2~4 권장. 나라장터 부하를 생각해 4를 넘기지 않는다")
+    ap.add_argument("--shard", help=argparse.SUPPRESS)          # 내부용: 작업자 k/n
+    ap.add_argument("--summary-json", help=argparse.SUPPRESS)   # 내부용: 요약을 파일로
+    ap.add_argument("--max-seconds", type=int, default=None, help="전체 실행 시간 상한(초)")
     ap.add_argument("--backfill-inst", action="store_true",
                     help="수집 없이, 기존 notices.jsonl 행에 기관 유형(instType)을 붙인 보정 줄만 덧붙인다")
     a = ap.parse_args(argv)
@@ -1478,8 +1641,21 @@ def main(argv=None):
     per = a.per_keyword
     if per is None and a.keywords and since is None and not a.items:
         per = 5  # 기존 동작
-    r = collect(since_days=since, keywords=a.keywords, items=a.items, months=a.months, per_keyword=per,
-                limit=a.limit, headless=not a.headed, dry_run=a.dry_run)
+    if a.workers > MAX_WORKERS:
+        ap.error(f"--workers 는 {MAX_WORKERS} 이하")
+    if a.shard:
+        try:
+            shard = parse_shard(a.shard)
+        except ValueError as e:
+            ap.error(str(e))
+        r = collect(since_days=since, keywords=a.keywords, items=a.items, months=a.months, per_keyword=per,
+                    limit=a.limit, headless=not a.headed, dry_run=a.dry_run, max_seconds=a.max_seconds, shard=shard)
+    else:
+        r = collect_parallel(a.workers, since_days=since, keywords=a.keywords, items=a.items, months=a.months,
+                             per_keyword=per, limit=a.limit, headless=not a.headed, dry_run=a.dry_run,
+                             max_seconds=a.max_seconds)
+    if a.summary_json:
+        Path(a.summary_json).write_text(json.dumps(r, ensure_ascii=False))
     print(f"요약: 신규 {r['new']} · 실패 {r['failed']} · 건너뜀(이미 받음) {r['skipped']} · "
           f"취소공고 제외 {r['skipped_cancel']} · 남음 {r['pending']} · 첨부 {r['attach_state']} · {r['elapsed_sec']}초")
     return r
