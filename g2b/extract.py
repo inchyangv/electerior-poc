@@ -10,7 +10,7 @@ from __future__ import annotations
 # 파싱 결과 캐시(data/parse_cache)의 버전. 추출 결과(텍스트·오류·skipped·partial)가 달라지는 수정을 하면
 # 이 값을 바꾼다. 바꾸면 다음 실행에서 공고 전체를 다시 파싱한다(수천 건이면 2시간 이상).
 # 로그·주석·성능처럼 결과가 같은 수정에는 바꾸지 않는다. g2b/ocr.py 의 OCR 결과 변경도 여기서 올린다.
-PARSER_VERSION = "2026-12-02"
+PARSER_VERSION = "2026-12-04"  # xlsb 인식·읽기, 기타 OOXML 을 압축으로 풀지 않음, xlsx XML 직접 읽기 대체
 
 import contextvars
 import io
@@ -95,8 +95,12 @@ def sniff(data: bytes, name: str = "") -> str:
             return "docx"
         if "xl/workbook.xml" in names:
             return "xlsx"
+        if "xl/workbook.bin" in names:
+            return "xlsb"  # 바이너리 엑셀. 압축으로 풀면 내부 부품마다 '미지원 형식'이 된다
         if any(n.startswith("ppt/slides/") for n in names):
             return "pptx"
+        if "[Content_Types].xml" in names:
+            return "ooxml"  # 그 밖의 오피스 문서(vsdx 등). 압축으로 풀지 않고 파일 하나로 센다
         return "zip"
     if data[:5] == b"%PDF-":
         return "pdf"
@@ -347,14 +351,79 @@ def xlsx_text(data: bytes) -> str:
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         for info in z.infolist():
             _charge(info.file_size, f"내부 문서 {info.filename}")
-    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        out = []
+        for ws in wb.worksheets:
+            out.append(f"[시트] {ws.title}")
+            for row in ws.iter_rows(values_only=True):
+                cells = [str(c).strip() for c in row if c is not None and str(c).strip()]
+                if cells:
+                    out.append("\t".join(cells))
+        return "\n".join(out)
+    except Exception:  # noqa: BLE001 — 비표준 파일. 시트 XML 을 직접 읽어 본다(그것도 실패하면 처음 오류)
+        try:
+            return _xlsx_xml_text(data)
+        except Exception:  # noqa: BLE001
+            pass
+        raise
+
+
+def _xlsx_xml_text(data: bytes) -> str:
+    """openpyxl 이 못 읽는 xlsx(비표준 속성·이름 정의 등): 공유 문자열과 시트 XML 의 셀 값만 직접 읽는다.
+    크기 예산은 xlsx_text 가 이미 차감했다."""
+    import xml.etree.ElementTree as ET
+
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names = z.namelist()
+        shared = []
+        if "xl/sharedStrings.xml" in names:
+            for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall("m:si", ns):
+                shared.append("".join(t.text or "" for t in si.iter(f"{{{ns['m']}}}t")))
+        sheets = sorted((n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
+                        key=lambda n: int(re.search(r"(\d+)", n.rsplit("/", 1)[1]).group(1)))
+        out = []
+        for n in sheets:
+            out.append(f"[시트] {n.rsplit('/', 1)[1][:-4]}")
+            for row in ET.fromstring(z.read(n)).iter(f"{{{ns['m']}}}row"):
+                cells = []
+                for c in row.findall("m:c", ns):
+                    t = c.get("t")
+                    if t == "inlineStr":
+                        v = "".join(x.text or "" for x in c.iter(f"{{{ns['m']}}}t"))
+                    else:
+                        ve = c.find("m:v", ns)
+                        v = ve.text if ve is not None else ""
+                        if t == "s" and v:
+                            try:
+                                v = shared[int(v)]
+                            except (ValueError, IndexError):
+                                v = ""
+                    if v and v.strip():
+                        cells.append(v.strip())
+                if cells:
+                    out.append("\t".join(cells))
+    if not sheets:
+        raise ValueError("xlsx 에 시트 XML 이 없음")
+    return "\n".join(out)
+
+
+def xlsb_text(data: bytes) -> str:
+    from pyxlsb import open_workbook
+
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            _charge(info.file_size, f"내부 문서 {info.filename}")
     out = []
-    for ws in wb.worksheets:
-        out.append(f"[시트] {ws.title}")
-        for row in ws.iter_rows(values_only=True):
-            cells = [str(c).strip() for c in row if c is not None and str(c).strip()]
-            if cells:
-                out.append("\t".join(cells))
+    with open_workbook(io.BytesIO(data)) as wb:
+        for name in wb.sheets:
+            out.append(f"[시트] {name}")
+            with wb.get_sheet(name) as sh:
+                for row in sh.rows():
+                    cells = [str(c.v).strip() for c in row if c.v is not None and str(c.v).strip()]
+                    if cells:
+                        out.append("\t".join(cells))
     return "\n".join(out)
 
 
@@ -589,7 +658,7 @@ def html_text(data: bytes) -> str:
 
 _HANDLERS = {
     "hwp": hwp_text, "hwpx": hwpx_text, "hml": hml_text, "pdf": pdf_text,
-    "doc": doc_text, "docx": docx_text, "pptx": pptx_text, "xlsx": xlsx_text, "xls": xls_text,
+    "doc": doc_text, "docx": docx_text, "pptx": pptx_text, "xlsx": xlsx_text, "xlsb": xlsb_text, "xls": xls_text,
     "txt": plain_text, "csv": plain_text, "html": html_text, "htm": html_text,
 }
 MAX_ZIP_MEMBER = 200 * 1024 * 1024  # 멤버 하나(ZIP 멤버, Office 내부 XML, HWP 압축 스트림 해제 결과)의 상한

@@ -6,6 +6,8 @@ xlrd
 playwright
 # 연계기관 원문(g2b/linked.py)
 requests
+# 바이너리 엑셀(.xlsb)
+pyxlsb
 pytest
 # 그림 크기로 대형 도면 스캔을 가려낸다(없으면 파일명 규칙만 사용)
 pillow
