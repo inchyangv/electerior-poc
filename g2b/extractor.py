@@ -321,7 +321,7 @@ def extract(nid: str, finding: dict, docs: list[tuple[str, str]], tier: str = "c
     be = llm_judge.backend() or ""
     key = llm_judge._cache_key(be, model, effort, prompt, SYSTEM, SCHEMA)
     cached = (llm_judge.CACHE / f"v2_{key}.json").exists()
-    if not cached and not _usage_ok(cap):
+    if not cached and not llm_judge.CACHE_ONLY and not _usage_ok(cap):
         return {"ok": False, "error": "하루 추출 호출 상한", "capped": True}
     raw, meta = llm_judge.call_structured(prompt, schema=SCHEMA, system=SYSTEM, model=model, effort=effort, tag="v2_",
                                           use_cache=use_cache)

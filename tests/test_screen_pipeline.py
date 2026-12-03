@@ -9,8 +9,9 @@ PUB = {"public": True, "basis": "list", "kind": "지자체", "reason": ""}
 
 
 def S(**kw):
-    v = {"grade": "S", "screened": True, "confidence": "low", "meta": {"bidNtceNm": "냉난방기 구입"},
-         "institution": PUB, "llm": HIGH}
+    v = {"direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "grade": "S", "screened": True, "confidence": "low", "meta": {"bidNtceNm": "냉난방기 구입"},
+         "institution": PUB, "llm": HIGH,
+         "screen": {"file": "규격서.hwp", "quote": "납품물품은 LG ABC123 제품으로 한다.", "quote_verified": True}}
     v.update(kw)
     return v
 
@@ -47,6 +48,8 @@ def _findings(tmp_path):
          "A4-000": {"grade": "-", "undecidable": "첨부 없음", "meta": {}},          # 판단 불가
          "PS-R1-000": {"grade": "-", "meta": {"bidNtceNm": "사전규격"}, "stage": "사전규격"},
          "A5-000": {"grade": "-", "meta": {"bidNtceNm": "탁자"}, "institution": PUB}}
+    for v in f.values():
+        v["direct_prod"] = ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"]
     fp = tmp_path / "f.json"
     fp.write_text(json.dumps(f, ensure_ascii=False))
     return fp
@@ -105,6 +108,24 @@ def test_apply_screen_cap_budget_and_failure_isolation(tmp_path, monkeypatch):
 def test_apply_screen_without_backend_is_not_applied(tmp_path, monkeypatch):
     monkeypatch.setattr(llm_judge, "available", lambda: False)
     assert cli.apply_screen(_findings(tmp_path))["status"] == "미적용"
+
+
+def test_cache_only_miss_does_not_consume_quota_or_wait_for_call_slot(tmp_path, monkeypatch):
+    monkeypatch.setattr(llm_judge, "CACHE", tmp_path)
+    monkeypatch.setattr(llm_judge, "backend", lambda: "claude-cli")
+    monkeypatch.setattr(screen, "_usage_ok", lambda *a: (_ for _ in ()).throw(AssertionError("호출 한도 차감")))
+    monkeypatch.setattr(llm_judge, "_acquire_slot", lambda: (_ for _ in ()).throw(AssertionError("호출 슬롯 대기")))
+    blocked = []
+    saved = cli._block_llm_calls(blocked)
+    try:
+        assert screen._peek_or_charge("uncached", cap=0)
+        raw, meta = llm_judge.call_structured("uncached", schema=screen.SCREEN_SCHEMA, system=screen.SCREEN_SYSTEM, model="test")
+        assert raw is None and "캐시 전용" in meta["error"] and blocked == [1]
+        assert not list(tmp_path.glob("*usage*.json"))
+    finally:
+        for name, original in saved.items():
+            setattr(llm_judge, name, original)
+    assert llm_judge.CACHE_ONLY is False
 
 
 def test_step_screen_message(monkeypatch):

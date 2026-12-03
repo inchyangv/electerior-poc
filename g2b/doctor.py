@@ -114,6 +114,9 @@ def check_settings(r: Report, cfg: _config.Config):
     else:
         r.add(WARN, "설정: .env", "없음 — cp .env.example .env")
     r.add(OK if cfg.path else WARN, "설정: config.toml", cfg.path or "없음 — 기본값 사용(발송 꺼짐)")
+    r.add(OK if cfg.run.verify else WARN, "설정: 시정 모니터링",
+          f"켜짐 · 실행당 {cfg.run.verify_max}건, 송부·확인중 사건 대상" if cfg.run.verify
+          else "꺼짐 — [run] verify = true로 송부 이후 추적을 켤 수 있음")
     sc = cfg.send
     from .send import channel_missing, testing_sender
     info = llm_backend()
@@ -140,6 +143,13 @@ def check_settings(r: Report, cfg: _config.Config):
 
 
 def check_last_run(r: Report):
+    from . import automation
+
+    state = automation.status(data=DATA, with_scheduler=False)
+    if state["state"] in ("failed", "interrupted"):
+        r.add(BAD, "실행: 최근 작업 중단", f"{state['state']} — {state['current'].get('phase', '?')}, 이전 완료 보고와 구분 필요")
+    elif state["running"]:
+        r.add(OK, "실행: 진행 단계", state["current"].get("phase", "준비"))
     p = DATA / "daily" / "last_run.json"
     if not p.exists():
         r.add(WARN, "실행: 마지막 실행", "기록 없음")

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- 나라장터 공고 점검 일일 실행(사용자 에이전트). scripts/install_launchd.sh 가 __ROOT__ 를 채워
-     ~/Library/LaunchAgents/com.electerior.g2b.daily.plist 로 설치한다. 이메일 발송은 config.toml [send] enabled=true 일 때만. -->
+     ~/Library/LaunchAgents/com.electerior.g2b.daily.plist 로 설치한다. 자동 실행은 공문 초안까지이며 외부 발송은 하지 않는다. -->
 <plist version="1.0">
 <dict>
 	<key>Label</key>
@@ -10,6 +10,9 @@
 	<array>
 		<string>/bin/bash</string>
 		<string>__ROOT__/scripts/run_daily.sh</string>
+		<string>--since</string>
+		<string>1d</string>
+		<string>--no-send</string>
 	</array>
 	<key>WorkingDirectory</key>
 	<string>__ROOT__</string>

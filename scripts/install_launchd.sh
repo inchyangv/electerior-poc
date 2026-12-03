@@ -28,6 +28,18 @@ if [ "${1:-}" = "--dry-run" ]; then
 fi
 
 mkdir -p "$DEST_DIR"
+# 재등록으로 진행 중인 수집을 끊지 않는다. 같은 설정이면 그대로 둔다.
+if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+  if cmp -s "$TMP" "$DEST"; then
+    launchctl enable "$DOMAIN/$LABEL"
+    echo "이미 같은 설정으로 등록됨: 매일 07:30"
+    exit 0
+  fi
+  if launchctl print "$DOMAIN/$LABEL" | /usr/bin/grep -q 'state = running'; then
+    echo "실행 중입니다. 완료 후 다시 설치하세요(진행 중인 작업은 중단하지 않음)." >&2
+    exit 75
+  fi
+fi
 # 이미 등록돼 있으면 내렸다가 다시 올린다
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
 cp "$TMP" "$DEST"

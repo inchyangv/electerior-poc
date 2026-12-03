@@ -59,7 +59,8 @@ def test_14_partial_nodes_are_counted(tmp_path, monkeypatch):
 
 
 def test_14_partial_holds_send_and_priority():
-    base = {"grade": "A", "institution": {"public": True, "basis": "list"}, "confidence": "high",
+    base = {"direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "grade": "A", "institution": {"public": True, "basis": "list"}, "confidence": "high",
+            "hits": [{"source": "규격서.hwp", "snippet": "납품물품은 LG ABC123 제품으로 한다."}],
             "llm": {"ok": True, "verdict": "위반 가능성 높음", "agree": True, "n_votes": 2, "legit_reasons": []}}
     case = {"nid": "X-000", "grade": "A", "deadline": (NOW + timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")}
     assert priority.compute(case, base, NOW)["level"] == "추천"
@@ -111,7 +112,8 @@ def _case():
 
 
 def _f(**llm):
-    return {"grade": "A", "institution": {"public": True, "basis": "list"},
+    return {"direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "grade": "A", "institution": {"public": True, "basis": "list"},
+            "hits": [{"source": "규격서.hwp", "snippet": "납품물품은 LG ABC123 제품으로 한다."}],
             "llm": {"ok": True, "verdict": "위반 가능성 높음", "legit_reasons": [], **llm}}
 
 
@@ -153,7 +155,7 @@ def test_cached_only_never_calls_llm_even_for_second_vote(tmp_path, monkeypatch)
     from g2b import llm_judge
 
     fp = tmp_path / "f.json"
-    fp.write_text(json.dumps({"N1-000": {"grade": "A", "evidence_hash": "h", "meta": {"bidNtceNm": "t"}}}))
+    fp.write_text(json.dumps({"N1-000": {"direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "grade": "A", "evidence_hash": "h", "meta": {"bidNtceNm": "t"}}}))
     monkeypatch.setattr(llm_judge, "available", lambda: True)
     monkeypatch.setattr(llm_judge, "backend", lambda: "claude-cli")
     monkeypatch.setattr(cli, "_docs_from_cache", lambda nid, **k: [("규격서.txt", "반드시 LG 제품을 사용")])
@@ -172,3 +174,21 @@ def test_cached_only_never_calls_llm_even_for_second_vote(tmp_path, monkeypatch)
     monkeypatch.setattr(llm_judge, "_call_api", lambda *a, **k: live.append(1) or ("{}", {}))
     r = cli.apply_llm(fp, limit=5, cached_only=True)
     assert live == [] and r["judged"] == 0 and r["skipped_uncached"] == 1 and r["failed"] == 0
+
+
+def test_parse_cache_signature_ignores_parser_mtime(tmp_path, monkeypatch):
+    # 결과가 같은 파서 수정(로그·주석)으로 캐시 전체가 무효가 되지 않게 버전으로만 판단한다
+    import os
+
+    from g2b import cli, extract
+
+    (tmp_path / "a.txt").write_text("x")
+    before = cli._folder_signature(tmp_path)
+    st = os.stat(extract.__file__)
+    os.utime(extract.__file__, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+    try:
+        assert cli._folder_signature(tmp_path) == before
+    finally:
+        os.utime(extract.__file__, ns=(st.st_atime_ns, st.st_mtime_ns))
+    monkeypatch.setattr(extract, "PARSER_VERSION", "changed")
+    assert cli._folder_signature(tmp_path) != before

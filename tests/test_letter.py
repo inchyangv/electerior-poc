@@ -94,11 +94,11 @@ def test_layout_follows_form():
     assert p["sign"] == "(발신 명의)" and p["foot"][-1].startswith("(연락처)")
     # send.py 는 '제목' 줄로 메일 제목을 만든다
     import re
-    assert re.search(r"^제목\s+(.+)$", t, re.M).group(1).startswith("입찰공고 규격 관련 시정 요청(")
+    assert re.search(r"^제목\s+(.+)$", t, re.M).group(1).startswith("입찰공고 직접생산 관련 확인 및 시정 요청(")
 
 
 def test_single_item_has_no_symbol_and_no_attachment_puts_end_on_body():
-    t = letter.build("R26BK00000001-000", {**V, "grade": "T"}, cfg=config.Config(), local=True,
+    t = letter.build("R26BK00000001-000", {**V, "grade": "T", "direct_prod": []}, cfg=config.Config(), local=True,
                      today=date(2026, 11, 30), n_attach=0)
     body = letter.parse_letter(t)["body"]
     k = body.index("4. 관계 법령")
@@ -314,7 +314,7 @@ def test_write_letters_layout(tmp_path, monkeypatch):
 
     assert len(p["docx"]) == 2
     body = "\n".join(par.text for par in docx.Document(str(d / "letter_agency.docx")).paragraphs)
-    assert "입찰공고 규격 관련 시정 요청" in body and letter.LAW["brand"][1] in body
+    assert "입찰공고 직접생산 관련 확인 및 시정 요청" in body and letter.LAW["brand"][1] in body
     # 붙임에는 실제로 복사한 파일만 적는다
     md = (d / "letter_agency.md").read_text()
     assert "붙임  1. 공고서.hwpx 사본 1부." in md and "2. 시방서.hwp 사본 1부.  끝." in md
@@ -342,11 +342,10 @@ def test_real_case_a_R26BK01744198(tmp_path):
 def test_real_case_t_R26BK01863166(tmp_path):
     f = json.loads(FINDINGS.read_text())
     v = f.get("R26BK01863166-000")
-    if not v or v.get("grade") != "T":
-        pytest.skip("탐지 결과가 바뀜")
-    p = letter.write_letters("R26BK01863166-000", v, ("agency",), config.Config(), out_root=tmp_path)
-    t = Path(p["letters"][0]).read_text()
-    assert "반드시 LG에서 개발된 분지관 세트" in t and letter.LAW["brand_local"][0] in t  # 지방계약
+    if not v:
+        pytest.skip("탐지 결과 없음")
+    with pytest.raises(ValueError, match="직접생산.*범위"):
+        letter.write_letters("R26BK01863166-000", v, ("agency",), config.Config(), out_root=tmp_path)
 
 
 def test_model_only_hit_citation():

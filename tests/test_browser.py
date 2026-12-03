@@ -524,3 +524,14 @@ def test_audit25_deadline_refires_if_swallowed():
                 pass
             _real_sleep(5)
     assert _time.time() - t0 < 3
+
+
+def test_clean_strips_bom_and_zero_width():
+    # 나라장터 제목 앞에 BOM 이 붙은 공고(R26BK01869594 등)가 목록 대기에서 시간 초과로 실패했다
+    assert b.clean("﻿차량 탑재용 산업용 카메라") == "차량 탑재용 산업용 카메라"
+    assert b.clean("A​B") == "AB"
+
+
+def test_match_key_agrees_with_js_whitespace_rule():
+    # JS /\s/ 는 U+FEFF 를 포함하지만 Python \s 는 포함하지 않는다 → 같은 키가 나와야 한다
+    assert b._match_key("﻿차량 탑재형 RTK") == "차량탑재형RTK"

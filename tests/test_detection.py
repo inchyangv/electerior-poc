@@ -325,3 +325,54 @@ def test_suui_info_legit_nongoods_small():
     assert detect.suui_info(meta, head("추정가격 2천만원 이하 소액"), 1.8e7)["small"]
     assert detect.suui_info(meta, head("재공고 입찰시 유찰", "수의시담"), 4.4e7)["one"]
     assert detect.suui_info({**meta, "bidNtceNm": "설계 소프트웨어 구매"}, head(""), 5e7)["nongoods"]
+
+
+def _m_finding():
+    return detect.Finding()
+
+
+def test_m_short_body_uses_structured_detail():
+    # 첨부 없는 경쟁제품 수의시담: 공고상세에 '제조 제한 없음'이 있으면 검토용 M 후보(recall 표본 7건, 2026-12-02)
+    pub = {"public": True, "kind": "지자체", "reason": ""}
+    no_lmt = {"dmItemMap": {"mnftrItemLmtYn": "N", "scsbdMthdNm": "수의시담"}}
+    ok, why = detect.m_candidate(_m_finding(), ["x(1)"], 5e7, "짧은 본문", "충전기 구매", pub, detail=no_lmt)
+    assert ok and "첨부 원문이 짧음" in why
+    # 구조 정보가 없거나 제조 제한이 걸려 있으면 예전처럼 판단 불가
+    assert detect.m_candidate(_m_finding(), ["x(1)"], 5e7, "짧은 본문", "t", pub)[1] == "첨부 본문이 짧아 판단 불가"
+    # 제조물품 등록 제한은 직접생산 확인이 아니다 — 짧은 본문이어도 M 후보
+    lmt = {"dmItemMap": {"mnftrItemLmtYn": "Y"}}
+    assert detect.m_candidate(_m_finding(), ["x(1)"], 5e7, "짧은 본문", "t", pub, detail=lmt)[0]
+
+
+def test_m_round2_rules():
+    pub = {"public": True, "kind": "지자체", "reason": ""}
+    d = {"dmItemMap": {"mnftrItemLmtYn": "N"}}
+    body = "가" * 6000
+    # 소액 수의 사유는 경쟁제품 예외가 아니다 / 특허·1인 생산 사유는 예외
+    assert detect.m_candidate(_m_finding(), ["x(1)"], 5e7, body + "\n수의계약 사유: 국가계약법시행령제26조제1항제5호", "t", pub, detail=d)[0]
+    ok, why = detect.m_candidate(_m_finding(), ["x(1)"], 5e7, body + "\n수의계약 사유: 특허 제품 구매", "t", pub, detail=d)
+    assert not ok and "예외" in why
+    # 시행령 제2조의2 소기업·소상공인, 제한경쟁(…중소기업자) 표현
+    for t in ("시행령｣ 제2조의2 제1항 제1호에 의한 소기업 또는 소상공인  ❍ 국가", "제한경쟁(지역제한, 중소기업자), 적격심사"):
+        ok, why = detect.m_candidate(_m_finding(), ["x(1)"], 5e7, body + t, "t", pub, detail=d)
+        assert not ok and "소기업" in why
+    # '27년도 … 식자재' 2자리 연도도 품목표
+    assert detect.item_list_purchase("GKL 서울드래곤시티점 27년도 직원식당 식자재 및 주방소모품 구매")
+
+
+def test_m_structured_sme_competition_excludes():
+    # 낙찰 세부기준이 중소기업자간 경쟁이면 첨부에 문구가 없어도 M 이 아니다
+    pub = {"public": True, "kind": "지자체", "reason": ""}
+    d = {"dmItemMap": {"mnftrItemLmtYn": "N", "scsbdMthdDtlsNm": "조달청 중소기업자간 경쟁물품에 대한 계약이행능력심사 세부기준"}}
+    ok, why = detect.m_candidate(_m_finding(), ["x(1)"], 5e7, "가" * 6000, "t", pub, detail=d)
+    assert not ok and "중소기업자간 경쟁" in why
+    # WTO 예외 사유 '중소기업제품을 제조·구매하는 경우'는 참가 제한이 아니다(라벨 M 5건)
+    d = {"dmItemMap": {"mnftrItemLmtYn": "N", "wtoBidRsnNm": "중소기업제품을 제조·구매하는 경우"}}
+    assert detect.m_candidate(_m_finding(), ["x(1)"], 5e7, "가" * 6000, "t", pub, detail=d)[0]
+
+
+def test_lighting_notice_not_classified_as_regulation():
+    # '보안등기구·가로등기구'의 '등기'가 규정 문서(법인등기)로 잘못 걸렸다(2026-12-02 LH 공고)
+    assert detect.classify_doc("붙임1. 전자입찰공고문(공원등-LED가로등 및 보안등기구).hwpx", "입찰공고") != "regulation"
+    assert detect.classify_doc("법인등기부등본.pdf", "x") == "regulation"
+    assert detect.SME_ONLY.search("○ 제한경쟁입찰(중소기업자 제한), 총액입찰")

@@ -78,8 +78,11 @@ class RunCfg:
     model: str = "v1"                  # 탐지 모델: v1(정규식 사전 필터 + 선별 + 2회 판정) | v2(구조화 추출 + 결정 규칙). G2B_MODEL 이 우선
     extract_max: int = 400             # v2: 하루 새 추출 호출 상한(1차 작은 모델 + 2차 큰 모델 2회 모두 셈)
     open_report: bool = False          # 실행이 끝나면 일일 HTML 보고를 연다(run_daily.sh)
-    send: bool = False                 # 발송 단계를 돌릴지(기본 끔: 지금 범위는 탐지와 공문 작성까지)
-    verify: bool = False               # 송부한 사건의 수정 확인 단계를 돌릴지(기본 끔)
+    send: bool = False                 # 외부 발송은 별도 설정
+    verify: bool = True                # 송부한 사건의 수정 확인(기본 켬)
+    verify_max: int = 20               # 한 번 실행에서 재확인할 사건 상한
+    linked_max: int = 60               # 연계기관 공고 원문(코레일·한수원·K-water·LH)을 한 번에 받을 상한(0 = 받지 않음)
+    linked_budget_min: float = 30      # 연계기관 원문 수집 시간 예산(분)
 
 
 @dataclass

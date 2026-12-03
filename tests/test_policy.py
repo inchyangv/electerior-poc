@@ -14,7 +14,7 @@ SPEC = "규격서.hwp"
 
 
 def finding(snippet: str, *, title: str = "냉난방기 구매", source: str = SPEC, grade: str = "T", **kw) -> dict:
-    v = {"grade": grade, "institution": {"public": True, "basis": "list"}, "llm": dict(HIGH), "price": 100_000_000,
+    v = {"direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"], "grade": grade, "institution": {"public": True, "basis": "list"}, "llm": dict(HIGH), "price": 100_000_000,
          "meta": {"bidNtceNm": title, "cntrctCnclsMthdNm": "일반경쟁"}, "evidence_hash": "h",
          "hits": [{"brand": "LG", "source": source, "snippet": snippet, "role": "requirement", "mandate": True, "models": []}]}
     v.update(kw)

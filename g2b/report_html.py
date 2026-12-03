@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from html import escape
+from urllib.parse import quote
 
 CSS = """
 :root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1b;--muted:#6b6b66;--line:#e3e2dc;--accent:#1f5fbf;--warn:#b54708;--warnbg:#fff4e5;
@@ -25,6 +26,7 @@ code{background:var(--code);border-radius:6px;padding:2px 6px;font-size:13px;wor
 .cmd{display:block;margin-top:8px;padding:8px 10px}table{border-collapse:collapse;width:100%;font-size:13px}
 td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500}
 details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}.none{color:var(--muted)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 """
 
 
@@ -48,18 +50,27 @@ def _card(c: dict) -> str:
     if c.get("counter"):
         parts.append(f'<div class="counter">반대 신호: {_e(" / ".join(map(str, c["counter"])))}</div>')
     parts.append(f'<div class="meta">초안: <code>{_e(c["draft"])}</code></div>')
+    if c["draft"].startswith("data/letters/"):
+        path = "../" + c["draft"][5:]
+        if path.endswith(".md"):
+            parts.append(f'<a href="{quote(path[:-3] + ".docx", safe="/")}">공문 DOCX 열기</a> · '
+                         f'<a href="{quote(path.rsplit("/", 1)[0] + "/review.md", safe="/")}">검토 메모</a>')
+            if c.get("has_attachments"):
+                parts.append(f' · <a href="{quote(path.rsplit("/", 1)[0] + "/attachments/", safe="/")}">근거 원본</a>')
     parts.append(f'<code class="cmd">{_e(c["cmd"])}</code></div>')
     return "\n".join(parts)
 
 
 def render(day: str, cards: list[dict], *, steps: list | None = None, alerts: list[str] | None = None,
-           stats: dict | None = None, upcoming: list[dict] | None = None, consecutive: int = 0) -> str:
+           stats: dict | None = None, upcoming: list[dict] | None = None, consecutive: int = 0,
+           monitoring: list[dict] | None = None) -> str:
     today = [c for c in cards if c["level"] == "추천"]
     review = [c for c in cards if c["level"] == "검토"]
     refer = [c for c in cards if c["level"] == "참고"]
     H = ["<!doctype html><html lang='ko'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>",
          f"<title>나라장터 점검 {_e(day)}</title><style>{CSS}</style></head><body><main>",
-         f"<h1>나라장터 공고 점검 {_e(day)}</h1>",
+         f"<h1>나라장터 직접생산 점검 {_e(day)}</h1>",
+         '<p class="sub">직접생산 요구와 규격의 충돌 · 경쟁제품의 직접생산 확인 요구 누락 의심</p>',
          f'<div class="sub">오늘 볼 것 {len(today)}건 · 검토 {len(review)}건 · 참고 {len(refer)}건</div>']
     for a in alerts or []:
         H.append(f'<div class="alert">수집 이상: {_e(a)}</div>')
@@ -77,11 +88,31 @@ def render(day: str, cards: list[dict], *, steps: list | None = None, alerts: li
         H += [f"<tr><td>[{_e(c['grade'])}] {_e(c['title'])}<br><span class='sub'>{_e(c['agency'])} · {_e(c['nid'])}</span></td>"
               f"<td>{_e(c['time_left'])}</td><td>{_e(' / '.join(c['missing']))}</td></tr>" for c in review]
         H.append("</table>")
+    for c in review:
+        H.append(f'<details><summary>{_e(c["nid"])} 근거·공문 보기</summary>{_card(c)}</details>')
     if refer:
         H.append(f"<details><summary>참고 {len(refer)}건(마감 지남·공공 아님·LLM 낮음 등) 펼치기</summary><table>")
         H += [f"<tr><td>[{_e(c['grade'])}] {_e(c['title'])}<br><span class='sub'>{_e(c['nid'])}</span></td>"
               f"<td>{_e(' / '.join(c['why']))}</td></tr>" for c in refer]
         H.append("</table></details>")
+    H.append(f"<h2>시정 모니터링 {len(monitoring or [])}건</h2>")
+    if not monitoring:
+        H.append('<p class="none">직접 보낸 공문을 cases sent로 기록하면 매일 최신 공고와 대조합니다.</p>')
+    for r in monitoring or []:
+        H += [f'<div class="card"><h3>{_e(r["title"])}</h3>',
+              f'<div class="meta">{_e(r["agency"])} · {_e(r["nid"])} · {_e(r["status"])}</div>',
+              f'<p><strong>{_e(r["verdict"])}</strong><br>{_e(r["action"])}</p>',
+              f'<div class="meta">송부 {_e(r["sent_at"] or "송부 전")} · 확인 {_e(r["checked_at"] or "없음")}<br>'
+              f'최신 차수 {_e(r["latest_nid"] or "미확인")} · 입찰 마감 {_e(r["deadline"] or "미상")}</div>']
+        if r["error"]:
+            H.append(f'<div class="alert">{_e(r["error"])}</div>')
+        if r["reply_due"]:
+            H.append(f'<p>회신 확인 예정일 {_e(r["reply_due"])}' + (' <span class="due">기한 경과</span>' if r["reply_overdue"] else '') + '</p>')
+        if r["reply"]:
+            H.append(f'<p>최근 회신: {_e(r["reply"])}</p>')
+        if r["diff"]:
+            H.append('<details><summary>변경 전후 근거</summary><pre>' + _e("\n".join(r["diff"])) + '</pre></details>')
+        H.append(f'<code class="cmd">{_e(r["cmd"])}</code></div>')
     H.append("<h2>실행</h2><table><tr><th>단계</th><th>결과</th><th>내용</th></tr>")
     for s in steps or []:
         H.append(f"<tr><td>{_e(s.name)}</td><td>{_e(s.status)}</td><td>{_e(s.message)}</td></tr>")

@@ -44,13 +44,11 @@ PARSE_CACHE = DATA / "parse_cache"
 
 
 def _folder_signature(folder: Path) -> list:
-    """첨부 파일 구성과 파서 코드가 그대로인지 판별하는 값."""
+    """첨부 파일 구성과 파서 버전(extract.PARSER_VERSION)이 그대로인지 판별하는 값."""
     sig = [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in sorted(folder.iterdir()) if p.is_file()]
-    code = [Path(extract.__file__).stat().st_mtime_ns]
-    ocr = Path(extract.__file__).with_name("ocr.py")
-    if ocr.exists():
-        code.append(ocr.stat().st_mtime_ns)
-    return [sig, code]
+    # 파일 수정 시각이 아니라 파서 버전으로 판단한다. 수정 시각을 쓰면 결과가 같은 수정(로그·주석)에도
+    # 캐시 전체가 무효가 되어 탐지가 2시간 이상 걸렸다(2026-12-02).
+    return [sig, [f"parser:{extract.PARSER_VERSION}"]]
 
 
 def _scan_folder(folder: Path, text_dir: Path):
@@ -110,6 +108,12 @@ def _parse_folder(folder: Path, text_dir: Path):
 
 
 def _write_report(rows: list[dict], findings: dict, out_csv: Path, out_json: Path):
+    from . import scope
+
+    for row in rows:
+        v = scope.apply(findings[row["공고번호"]])
+        row["등급"] = v["grade"]
+        row["탐지범위"] = v["detection_scope"]["reason"]
     rows.sort(key=lambda r: (G.order(r["등급"]), r["공고번호"]))
     with out_csv.open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
@@ -152,7 +156,37 @@ def competition_items(nid: str) -> tuple[list[str], float]:
         if no in _COMP:
             names.append(f"{_COMP[no]['name']}({no})")
     price = (d.get("dmItemMap") or {}).get("prspPrce") or 0
-    return sorted(set(names)), float(price or 0)
+    if not price:  # 연계기관 상세(_raw)의 추정가격
+        for r in d.get("_raw") or []:
+            m = ((r or {}).get("data") or {}).get("dlUntyBidPbancM") or {}
+            if m.get("bidPrspPrce"):
+                price = m["bidPrspPrce"]
+                break
+    try:
+        price = float(str(price or 0).replace(",", ""))
+    except ValueError:
+        price = 0.0
+    return sorted(set(names)), price
+
+
+_CODE10 = re.compile(r"(?<!\d)(\d{10})(?!\d)")
+_CODE_CUE = re.compile(r"세부\s*품명|품명\s*번호|분류\s*번호|물품\s*분류|G2B|식별")
+
+
+def competition_from_text(docs: list[tuple[str, str]]) -> list[str]:
+    """공고상세에 품목이 없는 공고(연계기관 원문 등): 문서에 적힌 10자리 세부품명번호를 경쟁제품 목록과 대조.
+    번호 앞 60자 안에 '세부품명·분류번호·G2B' 같은 말이 있을 때만 센다(전화·계좌번호 등 우연 일치 방지)."""
+    global _COMP
+    if _COMP is None:
+        p = DATA / "competition_products_2026.json"
+        _COMP = json.loads(p.read_text()) if p.exists() else {}
+    names = set()
+    for _, t in docs:
+        for m in _CODE10.finditer(t or ""):
+            no = m.group(1)
+            if no in _COMP and _CODE_CUE.search(t[max(0, m.start() - 60): m.start()]):
+                names.add(f"{_COMP[no]['name']}({no})")
+    return sorted(names)
 
 
 def _summary_md(rows, by, pall, perr, pskip=0, pocr=0, att=None, und=0) -> str:
@@ -329,11 +363,13 @@ def _scan(folders: list[Path], notices: dict, tag: str):
             f.confidence, f.confidence_score = "low", 0.0
             f.counter_signals = list(getattr(f, "counter_signals", []) or []) + [f"판단 불가: {undec}"]
         comp, price = competition_items(nid)
+        if not comp and str((meta.get("fetch") or {}).get("kind") or "").startswith("기관원문"):
+            comp = competition_from_text(docs)
         # M: 경쟁제품인데 중소기업자간 경쟁·직접생산 요구가 없음(규칙은 detect.m_candidate)
         body = " ".join(t for _, t in docs)
         title = meta.get("bidNtceNm", "") or ""
         inst = classify_institution(meta, detail)
-        is_m, m_reason = (False, "") if undec else detect.m_candidate(f, comp, price, body, title, inst)
+        is_m, m_reason = (False, "") if undec else detect.m_candidate(f, comp, price, body, title, inst, detail=detail)
         if is_m:
             f.grade = "M"
         f.m_reason = m_reason
@@ -441,7 +477,7 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
     - 건당 실패는 건너뛰고 센다.
     - deadline(time.time() 기준): LLM 단계 시간 예산(선별과 공유)을 넘으면 남은 것은 다음 실행으로(skipped_budget).
     반환: {"status", "reason", "judged", "cached", "called", "failed", "skipped_cap", "skipped_uncached", "skipped_budget"}"""
-    from . import llm_judge
+    from . import llm_judge, scope
 
     try:
         if not llm_judge.available():
@@ -452,20 +488,12 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
     findings = json.loads(fp.read_text())
     todo = [(nid, v) for nid, v in findings.items()
             if v.get("grade") in grades and (only is None or nid in only) and not v.get("undecidable")
+            and scope.included(v)
             and not ((v.get("llm") or {}).get("evidence_hash") and v["llm"]["evidence_hash"] == v.get("evidence_hash"))]
     todo.sort(key=lambda x: _llm_order(*x))
     st = {"judged": 0, "cached": 0, "called": 0, "failed": 0, "skipped_cap": 0, "skipped_uncached": 0, "skipped_budget": 0}
     blocked = []
-    saved = {}
-    if cached_only:  # 판정마다 캐시 키가 다르다(2회 판정의 둘째 판정 등) — 실제 호출 함수를 막아 어떤 호출도 나가지 않게
-        def _block(*a, **k):
-            blocked.append(1)
-            return None, {"error": "캐시 전용 모드 — 호출하지 않음"}
-
-        for fn in ("_call_cli", "_call_api"):
-            if hasattr(llm_judge, fn):
-                saved[fn] = getattr(llm_judge, fn)
-                setattr(llm_judge, fn, _block)
+    saved = _block_llm_calls(blocked) if cached_only else {}
     try:
         for nid, v in todo:
             if st["judged"] + st["failed"] >= limit:
@@ -512,6 +540,11 @@ def _block_llm_calls(blocked: list) -> dict:
         if hasattr(llm_judge, fn):
             saved[fn] = getattr(llm_judge, fn)
             setattr(llm_judge, fn, _block)
+    # 캐시 미스에서 실제 호출용 잠금·간격·클라이언트 생성도 건너뛴다.
+    saved["_with_lock"] = llm_judge._with_lock
+    saved["CACHE_ONLY"] = llm_judge.CACHE_ONLY
+    llm_judge._with_lock = lambda fn: _block()
+    llm_judge.CACHE_ONLY = True
     return saved
 
 
@@ -528,7 +561,7 @@ def apply_screen(findings_path: Path | None = None, limit: int = 300, cached_onl
     import time as _time
     from datetime import datetime
 
-    from . import llm_judge, prespec, screen
+    from . import llm_judge, prespec, screen, scope
     from .cases import local_deadline, parse_dt
 
     try:
@@ -541,6 +574,8 @@ def apply_screen(findings_path: Path | None = None, limit: int = 300, cached_onl
     now = datetime.now()
     todo = []
     for nid, v in findings.items():
+        if not scope.included(v):
+            continue
         if v.get("grade") not in ("-", "C") or v.get("undecidable") or v.get("screened"):
             continue
         if prespec.is_prespec(v.get("meta")) or v.get("stage") == prespec.STAGE:
@@ -585,7 +620,7 @@ def apply_screen(findings_path: Path | None = None, limit: int = 300, cached_onl
             st["cached" if sc.get("cached") else "called"] += 1
             if r.get("promote"):
                 findings[nid] = screen.promote(v, r)
-                findings[nid]["screen"] = {k: sc.get(k) for k in ("item", "brand", "model", "file", "quote")}
+                findings[nid]["screen"] = {k: sc.get(k) for k in ("item", "brand", "model", "file", "quote", "quote_verified")}
                 st["passed"] += 1
                 st["passed_ids"].append(nid)
     finally:
@@ -607,7 +642,7 @@ def apply_v2(findings_path: Path | None = None, limit: int = 400, cached_only: b
     import time as _time
     from datetime import datetime
 
-    from . import extractor, llm_judge, prespec, v2
+    from . import extractor, llm_judge, prespec, v2, scope
     from .cases import local_deadline, parse_dt
 
     try:
@@ -620,6 +655,8 @@ def apply_v2(findings_path: Path | None = None, limit: int = 400, cached_only: b
     now = datetime.now()
     todo = []
     for nid, v in findings.items():
+        if not scope.included(v):
+            continue
         if v.get("grade") == "M" or v.get("undecidable"):
             continue
         if prespec.is_prespec(v.get("meta")) or v.get("stage") == prespec.STAGE:

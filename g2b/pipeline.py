@@ -80,6 +80,9 @@ class Step:
 
 
 def run_step(name: str, fn, *args, **kw) -> Step:
+    from . import automation
+
+    automation.step(name)
     st = Step(name)
     t0 = time.time()
     try:
@@ -93,6 +96,7 @@ def run_step(name: str, fn, *args, **kw) -> Step:
         st.data = {"traceback": traceback.format_exc()[-2000:]}
     st.seconds = time.time() - t0
     print(f"[{name}] {st.status} {st.message}", flush=True)
+    automation.step(name, st.as_dict())
     return st
 
 
@@ -176,6 +180,25 @@ def step_collect(since_days: int | None, run_cfg=None, collect_fn=None, history=
     return {"_status": st, "_message": msg, **keep}
 
 
+def step_linked(run_cfg=None):
+    """연계기관 공고의 원문을 기관 사이트(코레일·한수원·K-water·LH)에서 받는다. KEPCO SRM·d2b 는 robots.txt 금지라 받지 않는다."""
+    import os
+
+    limit = int(getattr(run_cfg, "linked_max", 60) if run_cfg is not None else 60)
+    if limit <= 0 or os.environ.get("G2B_LINKED") == "0":
+        return {"_status": "건너뜀", "_message": "linked_max = 0" if limit <= 0 else "G2B_LINKED=0"}
+    from . import linked
+
+    budget = int(float(getattr(run_cfg, "linked_budget_min", 30) if run_cfg is not None else 30) * 60)
+    r = linked.run(limit=limit, max_seconds=budget)
+    sites = ", ".join(f"{k} {v['received']}" for k, v in r["by_site"].items())
+    msg = (f"받음 {r['received']}, 첨부 없음 {r['none']}, 실패 {r['failed']} (대상 {r['eligible']}"
+           + (f", 다음 실행으로 {r['skipped_cap'] + r['skipped_budget']}" if r["skipped_cap"] + r["skipped_budget"] else "")
+           + f"; robots 금지로 제외 {r['blocked']}, 미지원 {r['unsupported']})" + (f" — {sites}" if sites else ""))
+    st = "부분 실패" if r["failed"] and r["failed"] > r["received"] else "성공"
+    return {"_status": st, "_message": msg, **r}
+
+
 def step_scan():
     from . import cli
 
@@ -251,6 +274,54 @@ def step_policy():
     return {"_message": f"후보 {r['candidates']}건(새로 계산 {r['computed']}, 그대로 {r['kept']}) — 신호: {sig or '없음'}", **r}
 
 
+def step_scope():
+    import csv
+    from . import cli, scope
+
+    findings = C._findings()
+    for v in findings.values():
+        scope.apply(v)
+    C.FINDINGS.write_text(json.dumps(findings, ensure_ascii=False, indent=1))
+    report = C.FINDINGS.with_name("report_g2b.csv")
+    if report.exists():
+        with report.open(encoding="utf-8-sig", newline="") as fh:
+            rows = [row for row in csv.DictReader(fh) if row["공고번호"] in findings]
+        for row in rows:
+            for key in ("파일수", "파싱실패", "대상아님", "OCR"):
+                row[key] = int(row.get(key) or 0)
+        if rows:
+            cli._write_report(rows, findings, report, C.FINDINGS)
+    included = sum(scope.included(v) for v in findings.values())
+    return {"_message": f"직접생산 관련 {included}건 / 전체 {len(findings)}건(일반 상표 지정 제외)",
+            "total": len(findings), "included": included, "outside": len(findings) - included,
+            "candidates": sum(scope.included(v) and v.get("grade") in (*G.AUTO_CASE, *G.CASE_IF_PUBLIC) for v in findings.values())}
+
+
+def step_evidence():
+    from . import cli, evidence, scope
+
+    findings = C._findings()
+    checked, missing, failed = 0, [], []
+    for nid, v in findings.items():
+        if not scope.included(v) or v.get("grade") not in ("A", "T", "S", "B") or v.get("undecidable"):
+            continue
+        try:
+            docs = cli._docs_from_cache(nid, title=(v.get("meta") or {}).get("bidNtceNm") or "")
+            prepared = evidence.validate_ai(v, docs)
+            # 정책 신호도 공문과 같은 출처로 다시 계산하도록 한다.
+            if prepared.get("screen") != v.get("screen") or prepared.get("llm") != v.get("llm"):
+                prepared.pop("policy_signals", None)
+            findings[nid] = prepared
+            checked += 1
+            if not evidence.quotes(prepared):
+                missing.append(nid)
+        except Exception as e:
+            failed.append({"nid": nid, "error": f"{type(e).__name__}: {e}"})
+    C.FINDINGS.write_text(json.dumps(findings, ensure_ascii=False, indent=1))
+    return {"_status": "부분 실패" if failed else "성공", "_message": f"원문 대조 {checked}건, 인용 근거 없음 {len(missing)}건, 오류 {len(failed)}건",
+            "checked": checked, "missing": missing, "failed": failed}
+
+
 def v2_ok(v: dict) -> tuple[bool, str]:
     """v2 로 올린 후보의 사건 등록 조건: 2차 추출 2회 일치 위반 + 공공 True + 기관 근거 list/nara."""
     from .priority import CONFIRMED
@@ -282,10 +353,14 @@ def screened_ok(v: dict) -> tuple[bool, str]:
 def select_candidates(findings: dict) -> tuple[list[str], list[dict]]:
     """(등록할 공고, 등록하지 않은 후보와 사유)."""
     reg, skipped = [], []
-    from . import prespec
+    from . import prespec, scope
 
     for nid, v in sorted(findings.items()):
         g = v.get("grade", "-")
+        if not scope.included(v):
+            if g != "-" or v.get("grade_outside_scope"):
+                skipped.append({"nid": nid, "grade": g, "reason": scope.OUTSIDE})
+            continue
         if prespec.is_prespec(v.get("meta")) or v.get("stage") == prespec.STAGE:
             if g in prespec.GRADES:
                 reg.append(nid)  # 사전규격 의견 사건
@@ -323,18 +398,30 @@ def select_candidates(findings: dict) -> tuple[list[str], list[dict]]:
     return reg, skipped
 
 
-def step_register(store: C.Store):
+def step_register(store: C.Store, cfg=None):
+    from . import scope
+
     findings = C._findings()
+    scoped = scope.reconcile(store, findings)
     reg, skipped = select_candidates(findings)
-    new, existing = [], 0
+    new, existing, refreshed, errors = [], 0, [], []
     for nid in reg:
-        r = C.register(store, nid, findings[nid], actor="pipeline")
+        r = C.register(store, nid, findings[nid], actor="pipeline", cfg=cfg)
         if r["registered"]:
             new.append(r)
+            if (r.get("note") or "").startswith("초안 생성 실패"):
+                errors.append({"nid": nid, "error": r["note"]})
         else:
             existing += 1
-    return {"_message": f"신규 등록 {len(new)}건, 기존 {existing}건, 미등록 후보 {len(skipped)}건",
-            "new": new, "existing": existing, "skipped": skipped}
+            repaired = C.refresh_pending(store, nid, findings[nid], cfg=cfg)
+            if repaired.get("refreshed"):
+                refreshed.append(nid)
+            if repaired.get("error"):
+                errors.append(repaired)
+    return {"_status": "부분 실패" if errors else "성공",
+            "_message": f"신규 등록 {len(new)}건, 기존 {existing}건, 초안 갱신 {len(refreshed)}건, 초안 오류 {len(errors)}건, 미등록 후보 {len(skipped)}건",
+            "new": new, "existing": existing, "skipped": skipped, "refreshed": refreshed, "draft_errors": errors,
+            "scope": scoped}
 
 
 def step_send(store: C.Store, cfg=None, transport_factory=None):
@@ -562,6 +649,9 @@ def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args, 
             L.append(f"- {r['nid']}: {r.get('verdict')}" + (f" → 종결({r['close']})" if r.get("applied") else "") + (f" {r.get('error')}" if r.get("error") else ""))
             L += ["  " + x for x in C.format_diff(r.get("diff"))]
     cnt = store.counts()
+    from . import monitor
+
+    L += monitor.markdown(ops_info.get("monitoring") or [])
     L += ["", "## 사건 현황", "", " / ".join(f"{k} {v}" for k, v in cnt.items()) or "사건 없음"]
     pend = store.list("검토대기")
     if pend:
@@ -579,135 +669,163 @@ def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args, 
 
 
 def run(args) -> dict:
+    from . import automation
+
+    out = Path(args.out) if getattr(args, "out", None) else DAILY
+    with run_lock(Path(args.lock) if getattr(args, "lock", None) else LOCK):
+        with automation.track(out / "current_run.json", args) as progress:
+            result = _run(args)
+            progress.complete(result)
+            return result
+
+
+def _run(args) -> dict:
+    from . import automation
     day = datetime.now().strftime("%Y-%m-%d")
     started = datetime.now().strftime("%H:%M:%S")
     steps: list[Step] = []
-    with run_lock(Path(args.lock) if getattr(args, "lock", None) else LOCK):
-        from . import config as _config
-        from . import ops
+    from . import config as _config
+    from . import ops
 
-        full_cfg = _config.load(getattr(args, "config", None))
-        run_cfg = full_cfg.run
-        # 범위 설정: [run] send / verify 가 꺼져 있으면 해당 단계를 건너뛴다(명령줄 --no-send/--no-verify 와 같음)
-        scope = getattr(getattr(args, "send_cfg", None), "run", None) or run_cfg  # 시험이 넘긴 설정이 있으면 그것을 따른다
-        if not getattr(scope, "send", False):
-            args.no_send = True
-        if not getattr(scope, "verify", False):
-            args.no_verify = True
-        if getattr(args, "config", None) and getattr(args, "send_cfg", None) is None:
-            args.send_cfg = full_cfg
-        hist = ops.load_history(Path(args.history)) if getattr(args, "history", None) else ops.load_history()
-        if args.no_collect:
-            steps.append(Step("수집"))
-            steps[-1].message = "--no-collect"
-        else:
-            steps.append(run_step("수집", step_collect, parse_since(args.since), run_cfg,
-                                  getattr(args, "collect_fn", None), [h.get("collect") or {} for h in hist]))
-        if args.no_scan:
-            steps.append(Step("탐지"))
-            steps[-1].message = "--no-scan"
-        else:
-            steps.append(run_step("탐지", step_scan))
-        llm_deadline = time.time() + float(getattr(run_cfg, "llm_budget_min", 60)) * 60  # 선별·판정 공유
-        cached_only = bool(getattr(args, "llm_cached_only", False))
-        from . import v2 as _v2
+    full_cfg = _config.load(getattr(args, "config", None))
+    run_cfg = full_cfg.run
+    # 범위 설정: [run] send / verify 가 꺼져 있으면 해당 단계를 건너뛴다(명령줄 --no-send/--no-verify 와 같음)
+    scope = getattr(getattr(args, "send_cfg", None), "run", None) or run_cfg  # 시험이 넘긴 설정이 있으면 그것을 따른다
+    if not getattr(scope, "send", False):
+        args.no_send = True
+    if not getattr(scope, "verify", False):
+        args.no_verify = True
+    if getattr(args, "config", None) and getattr(args, "send_cfg", None) is None:
+        args.send_cfg = full_cfg
+    hist = ops.load_history(Path(args.history)) if getattr(args, "history", None) else ops.load_history()
+    if args.no_collect:
+        steps.append(Step("수집"))
+        steps[-1].message = "--no-collect"
+    else:
+        steps.append(run_step("수집", step_collect, parse_since(args.since), run_cfg,
+                              getattr(args, "collect_fn", None), [h.get("collect") or {} for h in hist]))
+    if args.no_collect:
+        steps.append(Step("연계기관 원문"))
+        steps[-1].message = "--no-collect"
+    else:
+        steps.append(run_step("연계기관 원문", step_linked, run_cfg))
+    if args.no_scan:
+        steps.append(Step("탐지"))
+        steps[-1].message = "--no-scan"
+    else:
+        steps.append(run_step("탐지", step_scan))
+    steps.append(run_step("탐지 범위", step_scope))
+    llm_deadline = time.time() + float(getattr(run_cfg, "llm_budget_min", 60)) * 60  # 선별·판정 공유
+    cached_only = bool(getattr(args, "llm_cached_only", False))
+    from . import v2 as _v2
 
-        use_v2 = _v2.active(full_cfg)
-        if use_v2:  # v2: 정규식 사전 필터·선별 대신 구조화 추출 + 결정 규칙(M 은 아래 LLM 판정이 v1 그대로)
-            if args.no_llm or getattr(args, "no_screen", False):
-                steps.append(Step("v2 추출"))
-                steps[-1].message = "--no-llm" if args.no_llm else "--no-screen"
-            else:
-                steps.append(run_step("v2 추출", step_v2, int(getattr(run_cfg, "extract_max", 400)), cached_only, llm_deadline))
-        elif args.no_llm or getattr(args, "no_screen", False):
-            steps.append(Step("LLM 선별"))
+    use_v2 = _v2.active(full_cfg)
+    if use_v2:  # v2: 정규식 사전 필터·선별 대신 구조화 추출 + 결정 규칙(M 은 아래 LLM 판정이 v1 그대로)
+        if args.no_llm or getattr(args, "no_screen", False):
+            steps.append(Step("v2 추출"))
             steps[-1].message = "--no-llm" if args.no_llm else "--no-screen"
         else:
-            steps.append(run_step("LLM 선별", step_screen, int(getattr(run_cfg, "screen_max", 300)), cached_only, llm_deadline))
-        if args.no_llm:
-            steps.append(Step("LLM 판정"))
-            steps[-1].message = "--no-llm"
+            steps.append(run_step("v2 추출", step_v2, int(getattr(run_cfg, "extract_max", 400)), cached_only, llm_deadline))
+    elif args.no_llm or getattr(args, "no_screen", False):
+        steps.append(Step("LLM 선별"))
+        steps[-1].message = "--no-llm" if args.no_llm else "--no-screen"
+    else:
+        steps.append(run_step("LLM 선별", step_screen, int(getattr(run_cfg, "screen_max", 300)), cached_only, llm_deadline))
+    if args.no_llm:
+        steps.append(Step("LLM 판정"))
+        steps[-1].message = "--no-llm"
+    else:
+        steps.append(run_step("LLM 판정", step_llm, int(run_cfg.llm_max), cached_only, llm_deadline,
+                              ("M",) if use_v2 else None))
+    steps.append(run_step("근거 확인", step_evidence))
+    steps.append(run_step("판정 기준", step_policy))
+    store = C.open_store(args.db) if getattr(args, "db", None) else C.open_store()
+    try:
+        steps.append(run_step("등록", step_register, store, full_cfg))
+        if getattr(args, "no_send", False):
+            steps.append(Step("발송"))
+            steps[-1].message = "--no-send"
         else:
-            steps.append(run_step("LLM 판정", step_llm, int(run_cfg.llm_max), cached_only, llm_deadline,
-                                  ("M",) if use_v2 else None))
-        steps.append(run_step("판정 기준", step_policy))
-        store = C.open_store(args.db) if getattr(args, "db", None) else C.open_store()
-        try:
-            steps.append(run_step("등록", step_register, store))
-            if getattr(args, "no_send", False):
-                steps.append(Step("발송"))
-                steps[-1].message = "--no-send"
-            else:
-                steps.append(run_step("발송", step_send, store, getattr(args, "send_cfg", None),
-                                      getattr(args, "transport_factory", None)))
-            if args.no_verify:
-                steps.append(Step("수정 확인"))
-                steps[-1].message = "--no-verify"
-            else:
-                steps.append(run_step("수정 확인", step_verify, store))
-            out_dir = Path(args.out) if getattr(args, "out", None) else DAILY
-            out_dir.mkdir(parents=True, exist_ok=True)
-            col = steps[0]
-            alerts = list(col.data.get("alerts") or []) if col.status not in ("건너뜀", "미적용") else []
-            if col.status == "실패":
-                alerts = ops.assess_collect(None, [], status="실패")
-            failed_now = [s.name for s in steps if s.status in ("실패", "부분 실패")]
-            consec = ops.consecutive_failures(hist + [{"failed": failed_now, "collect_alerts": alerts}])
-            llm_step = next((x for x in steps if x.name == "LLM 판정"), None)
-            llm_now = {k: (llm_step.data or {}).get(k) for k in ("judged", "failed")} if llm_step else {}
-            llm_streak = ops.llm_failure_streak(hist + [{"llm": llm_now}])
-            llm_alert = (f"LLM 판정 연속 실패 {llm_streak}회 — Claude 로그인 만료·API 키·네트워크 확인(doctor)"
-                         if llm_streak >= 2 else "")
-            pruned = []
-            if not getattr(args, "out", None):  # 시험(임시 출력)에서는 실제 로그를 건드리지 않는다
-                try:
-                    pruned = ops.prune_logs(int(run_cfg.log_keep_days))
-                except OSError:
-                    pruned = []
-            from . import prespec
-
-            from . import priority
-
-            ranked = priority.rank(store, C._findings())
-            priority.save(store, ranked)
-            send_cfg = getattr(args, "send_cfg", None) or full_cfg
-            ops_info = {"collect_alerts": alerts, "consecutive_failures": consec, "pruned_logs": pruned,
-                        "cards": [priority.card(r, send_cfg) for r in ranked], "llm_alert": llm_alert, "llm_now": llm_now,
-                        "prespec_upcoming": prespec.upcoming(store),
-                        "log_keep_days": run_cfg.log_keep_days, "stale": stale_pending(store, C._findings())}
-            if getattr(args, "no_send", False):
-                steps.append(Step("요약 메일"))
-                steps[-1].message = "--no-send"
-            else:
-                steps.append(run_step("요약 메일", step_digest, store, day, steps, ops_info, getattr(args, "send_cfg", None),
-                                      getattr(args, "transport_factory", None)))
-            md = summary_md(day, started, steps, store, args, ops_info)
-            path = out_dir / f"{day}.md"
-            path.write_text(md)
+            steps.append(run_step("발송", step_send, store, getattr(args, "send_cfg", None),
+                                  getattr(args, "transport_factory", None)))
+        if args.no_verify:
+            steps.append(Step("수정 확인"))
+            steps[-1].message = "--no-verify"
+        else:
+            steps.append(run_step("수정 확인", step_verify, store, limit=int(run_cfg.verify_max)))
+        out_dir = Path(args.out) if getattr(args, "out", None) else DAILY
+        out_dir.mkdir(parents=True, exist_ok=True)
+        col = steps[0]
+        alerts = list(col.data.get("alerts") or []) if col.status not in ("건너뜀", "미적용") else []
+        if col.status == "실패":
+            alerts = ops.assess_collect(None, [], status="실패")
+        failed_now = [s.name for s in steps if s.status in ("실패", "부분 실패")]
+        consec = ops.consecutive_failures(hist + [{"failed": failed_now, "collect_alerts": alerts}])
+        llm_step = next((x for x in steps if x.name == "LLM 판정"), None)
+        llm_now = {k: (llm_step.data or {}).get(k) for k in ("judged", "failed")} if llm_step else {}
+        llm_streak = ops.llm_failure_streak(hist + [{"llm": llm_now}])
+        llm_alert = (f"LLM 판정 연속 실패 {llm_streak}회 — Claude 로그인 만료·API 키·네트워크 확인(doctor)"
+                     if llm_streak >= 2 else "")
+        pruned = []
+        if not getattr(args, "out", None):  # 시험(임시 출력)에서는 실제 로그를 건드리지 않는다
             try:
-                from . import report_html
+                pruned = ops.prune_logs(int(run_cfg.log_keep_days))
+            except OSError:
+                pruned = []
+        from . import prespec
 
-                scan = next((x for x in steps if x.name == "탐지"), None)
-                stats = (scan.data.get("by_grade") if scan and scan.data else None) or {}
-                (out_dir / f"{day}.html").write_text(report_html.render(
-                    day, ops_info.get("cards") or [], steps=steps, alerts=ops_info.get("collect_alerts"),
-                    stats=stats, upcoming=ops_info.get("prespec_upcoming"), consecutive=ops_info.get("consecutive_failures", 0)))
-            except Exception as e:  # noqa: BLE001 — HTML 실패가 실행을 막지 않게
-                print(f"경고: HTML 보고 생성 실패 {type(e).__name__}: {e}")
-            pending = len(store.list("검토대기"))
-        finally:
-            store.close()
+        from . import priority
+        from . import monitor
+
+        ranked = priority.rank(store, C._findings())
+        priority.save(store, ranked)
+        send_cfg = getattr(args, "send_cfg", None) or full_cfg
+        ops_info = {"collect_alerts": alerts, "consecutive_failures": consec, "pruned_logs": pruned,
+                    "cards": [priority.card(r, send_cfg) for r in ranked], "llm_alert": llm_alert, "llm_now": llm_now,
+                    "prespec_upcoming": prespec.upcoming(store),
+                    "monitoring": monitor.rows(store, reply_days=full_cfg.letter.reply_days),
+                    "log_keep_days": run_cfg.log_keep_days, "stale": stale_pending(store, C._findings())}
+        if getattr(args, "no_send", False):
+            steps.append(Step("요약 메일"))
+            steps[-1].message = "--no-send"
+        else:
+            steps.append(run_step("요약 메일", step_digest, store, day, steps, ops_info, getattr(args, "send_cfg", None),
+                                  getattr(args, "transport_factory", None)))
+        automation.step("보고서")
+        md = summary_md(day, started, steps, store, args, ops_info)
+        path = out_dir / f"{day}.md"
+        path.write_text(md)
+        html_ok = False
+        try:
+            from . import report_html
+
+            scan = next((x for x in steps if x.name == "탐지"), None)
+            stats = (scan.data.get("by_grade") if scan and scan.data else None) or {}
+            (out_dir / f"{day}.html").write_text(report_html.render(
+                day, ops_info.get("cards") or [], steps=steps, alerts=ops_info.get("collect_alerts"),
+                monitoring=ops_info.get("monitoring"),
+                stats=stats, upcoming=ops_info.get("prespec_upcoming"), consecutive=ops_info.get("consecutive_failures", 0)))
+            html_ok = True
+        except Exception as e:  # noqa: BLE001 — HTML 실패가 실행을 막지 않게
+            print(f"경고: HTML 보고 생성 실패 {type(e).__name__}: {e}")
+            failure = Step("HTML 보고")
+            failure.status, failure.message = "실패", f"{type(e).__name__}: {e}"
+            steps.append(failure)
+        pending = len(store.list("검토대기"))
+    finally:
+        store.close()
     failed = [s.name for s in steps if s.status in ("실패", "부분 실패")]
     snd = next((s for s in steps if s.name == "발송"), None)
     sd_ = snd.data if snd else {}
-    last = {"day": day, "finished": datetime.now().isoformat(timespec="seconds"), "summary": str(path),
+    last = {"run_id": automation.run_id(), "day": day, "finished": datetime.now().isoformat(timespec="seconds"), "summary": str(path),
             "pending": pending, "failed": failed, "send_enabled": bool(sd_.get("enabled")),
             "send_redirect": bool(sd_.get("redirect")), "redirected": len(sd_.get("redirected") or []),
             "sent": len(sd_.get("sent") or []), "manual": len(sd_.get("manual") or []),
             "collect_alerts": ops_info["collect_alerts"], "consecutive_failures": ops_info["consecutive_failures"],
-            "report_html": str(out_dir / f"{day}.html"), "open_report": bool(run_cfg.open_report),
+            "report_html": str(out_dir / f"{day}.html") if html_ok else "", "open_report": bool(run_cfg.open_report),
             "llm_alert": ops_info.get("llm_alert") or "",
             "today_count": sum(1 for c in ops_info.get("cards") or [] if c["level"] == "추천"),
+            "review_count": sum(1 for c in ops_info.get("cards") or [] if c["level"] == "검토"),
             "steps": [s.as_dict() for s in steps]}
     hist_entry = {"day": day, "finished": last["finished"], "failed": failed, "collect_alerts": ops_info["collect_alerts"],
                   "collect": ops.collect_summary(steps[0].data if steps[0].status not in ("건너뜀", "미적용") else None),

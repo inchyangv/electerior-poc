@@ -468,6 +468,7 @@ def apply_all(findings_path: Path | None = None, docs_fn=None) -> dict:
     """후보마다 원문에서 신호를 뽑아 finding["policy_signals"] 에 저장한다(근거 해시가 같으면 다시 계산하지 않음).
     docs_fn(nid, title) → [(출처, 텍스트)] (기본: cli._docs_from_cache — 탐지와 같은 문서 목록)."""
     import json
+    from . import scope
 
     if docs_fn is None:
         from .cli import _docs_from_cache as docs_fn  # noqa: N813
@@ -482,7 +483,7 @@ def apply_all(findings_path: Path | None = None, docs_fn=None) -> dict:
     cfg = load()
     st = {"candidates": 0, "computed": 0, "kept": 0, "by_signal": {}}
     for nid, v in findings.items():
-        if not is_candidate(v):
+        if not scope.included(v) or not is_candidate(v):
             continue
         st["candidates"] += 1
         old = v.get("policy_signals") or {}
