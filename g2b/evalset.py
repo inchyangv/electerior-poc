@@ -84,15 +84,13 @@ def _detail(nid: str) -> dict | None:
         return None
 
 
-_COMP: dict | None = None
 
 
 def competition_items(detail: dict | None) -> tuple[list[str], float]:
     """세부품명번호를 경쟁제품 지정 목록과 대조(cli.competition_items 와 같은 규칙)."""
-    global _COMP
-    if _COMP is None:
-        p = DATA / "competition_products_2026.json"
-        _COMP = json.loads(p.read_text()) if p.exists() else {}
+    from . import competition
+
+    _COMP = competition.load()
     if not detail:
         return [], 0.0
     names = []

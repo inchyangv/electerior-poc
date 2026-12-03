@@ -106,6 +106,16 @@ def check_tools(r: Report):
           "있음" if shutil.which("pdftotext") else "없음 — pypdf 로 대신 읽음(brew install poppler 권장)")
 
 
+def check_refdata(r: Report):
+    from . import competition
+
+    c = competition.info()
+    if c["ok"]:
+        r.add(OK, "기준 자료: 경쟁제품 목록", f"{c['count']}개 · {c['updated']} · {c['path']}")
+    else:
+        r.add(BAD, "기준 자료: 경쟁제품 목록", c["error"] + " — 없으면 M 판정이 하나도 나오지 않는다")
+
+
 def check_settings(r: Report, cfg: _config.Config):
     env = _config.ENV_PATH
     if env.exists():
@@ -246,6 +256,7 @@ def main(argv=None) -> int:
     cfg = _config.load()
     r = Report()
     check_tools(r)
+    check_refdata(r)
     check_settings(r, cfg)
     check_last_run(r)
     check_launchd(r)
