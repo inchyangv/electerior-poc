@@ -27,9 +27,10 @@ def test_since_and_date_range():
 
 
 def test_queries():
-    assert b._queries(1, None, None) == [("since:1d", "", "")]
-    assert b._queries(None, ["전자칠판"], None) == [("전자칠판", "전자칠판", "")]
-    assert b._queries(None, None, ["4010180601"]) == [("품명:4010180601", "", "4010180601")]
+    assert b._queries(1, None, None) == [("since:1d", "", "", "")]
+    assert b._queries(None, ["전자칠판"], None) == [("전자칠판", "전자칠판", "", "")]
+    assert b._queries(None, None, ["4010180601"]) == [("품명:4010180601", "", "4010180601", "")]
+    assert b._queries(1, None, None, ["R26BK01864924-001"]) == [("공고:R26BK01864924-001", "", "", "R26BK01864924-001")]
     assert len(b._queries(1, ["a", "b"], ["1", "2"])) == 4
     with pytest.raises(ValueError):
         b._queries(None, None, None)

@@ -465,12 +465,13 @@ class G2B:
         return json.loads(text)
 
     # ---- 검색
-    def search(self, keyword: str, start: str, end: str, limit: int = 100, item_no: str = "") -> list[dict]:
+    def search(self, keyword: str, start: str, end: str, limit: int = 100, item_no: str = "",
+               biz_no: str = "") -> list[dict]:
         if not self.page.url.startswith(HOME):
             self._home()
         out, page, rows = [], 1, 100
         while len(out) < limit:
-            payload = _search_payload(keyword, start, end, page, rows, item_no=item_no)
+            payload = _search_payload(keyword, start, end, page, rows, biz_no=biz_no, item_no=item_no)
             self._pace()
             data = self._post_json(SEARCH_URL, payload, SEARCH_MENU, "totalSrchList")
             items = data.get("dlTotalSrchL") or []
@@ -1146,8 +1147,17 @@ def save_prespec(nid: str, meta: dict, detail: dict, row: dict):
     (dest / "00_공고상세.txt").write_text("\n".join(lines))
 
 
-def _queries(since_days, keywords, items) -> list[tuple[str, str, str]]:
-    """(라벨, 검색어, 세부품명번호) 목록."""
+NID_RE = re.compile(r"[A-Z0-9]{8,}-\d{3}")
+
+
+def _queries(since_days, keywords, items, nids=None) -> list[tuple[str, str, str, str]]:
+    """(라벨, 검색어, 세부품명번호, 공고 id) 목록. nids 가 있으면 공고 id 하나당 공고번호 검색 하나."""
+    if nids:
+        return [(f"공고:{n}", "", "", n) for n in nids]
+    return [(*q, "") for q in _queries_kw(since_days, keywords, items)]
+
+
+def _queries_kw(since_days, keywords, items) -> list[tuple[str, str, str]]:
     keywords, items = list(keywords or []), list(items or [])
     if keywords and items:
         return [(f"{k}+품명:{i}", k, i) for k in keywords for i in items]
@@ -1178,11 +1188,12 @@ def _restart(g, headless=True):
 
 def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=None, limit=None,
             headless=True, dry_run=False, log=print, stage="notice", prespec_nos=None, max_seconds=None,
-            shard: tuple[int, int] | None = None) -> dict:
+            shard: tuple[int, int] | None = None, nids: list[str] | None = None) -> dict:
     """공고 검색 → 새 공고만 상세·첨부 수집 → data/notices.jsonl 에 한 줄씩 추가.
 
     max_seconds: 전체 실행 시간 상한(초). 넘으면 진행 중인 공고를 끊고 budget_hit=True 로 돌아온다.
     shard: (k, n) 이면 shard_of(id, n) == k 인 공고만 받는다(collect_parallel 의 작업자 하나).
+    nids: 공고 id(공고번호-차수) 목록. 공고번호로 검색해 그 차수만 받는다(평가셋 원문 복원 등). 기간은 months.
     반환: {"new", "failed", "skipped", "searched", "candidates", "attach_state", "kinds", "ids", "failed_ids", ...}
     """
     if stage == "prespec":
@@ -1191,8 +1202,13 @@ def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=No
     for it in items or []:
         if not re.fullmatch(r"\d{10}", str(it)):
             raise ValueError(f"세부품명번호는 10자리 숫자: {it!r}")
-    queries = _queries(since_days, keywords, items)
-    s, e = date_range(since_days, months)
+    for n in nids or []:
+        if not NID_RE.fullmatch(str(n)):
+            raise ValueError(f"공고 id 는 공고번호-차수(예: R26BK01864924-000): {n!r}")
+    if nids and shard:  # 자기 몫만 검색한다
+        nids = [n for n in nids if shard_of(n, shard[1]) == shard[0]]
+    queries = _queries(since_days, keywords, items, nids)
+    s, e = date_range(None if nids else since_days, months)
     seen, _ = load_seen(NOTICES)
     DATA.mkdir(exist_ok=True)
     summary = {"period": [s, e], "queries": [q[0] for q in queries], "searched": 0, "candidates": 0,
@@ -1205,15 +1221,27 @@ def collect(since_days=None, keywords=None, items=None, months=3, per_keyword=No
     run_limit = contextlib.ExitStack()
     try:
         run_limit.enter_context(deadline(max_seconds, "실행"))
-        for label, kw, item in queries:
+        for label, kw, item, want in queries:
             if limit is not None and total_fetched >= limit:
                 break
-            found = g.search(kw, s, e, limit=300 if kw else 5000, item_no=item)
-            cands = [it for it in found if "취소" not in clean(it.get("pbancSrchItm11"))]
+            if want and want in seen:
+                summary["skipped"] += 1
+                continue
+            if want:
+                found = g.search("", s, e, limit=100, biz_no=want.split("-")[0])
+                found = [it for it in found if "{bidNtceNo}-{bidNtceOrd}".format(**to_meta(it, label)) == want]
+                if not found:
+                    summary.setdefault("not_found", []).append(want)
+                    log(f"[{label}] 검색 결과 없음({s}~{e})", flush=True)
+                    continue
+            else:
+                found = g.search(kw, s, e, limit=300 if kw else 5000, item_no=item)
+            cands = [it for it in found if want or "취소" not in clean(it.get("pbancSrchItm11"))]
             summary["searched"] += len(found)
             summary["skipped_cancel"] += len(found) - len(cands)
             summary["candidates"] += len(cands)
-            log(f"[{label}] {s}~{e} 검색 {len(found)}건, 후보 {len(cands)}건", flush=True)
+            if not want:
+                log(f"[{label}] {s}~{e} 검색 {len(found)}건, 후보 {len(cands)}건", flush=True)
             done = 0
             for it in cands:
                 meta = to_meta(it, label)
@@ -1320,6 +1348,8 @@ def merge_summaries(parts: list[dict]) -> dict:
         for k in ("attach_state", "kinds"):
             out[k].update(r.get(k) or {})
         out["ids"] += r.get("ids") or []
+        if r.get("not_found"):
+            out.setdefault("not_found", []).extend(r["not_found"])
         out["failed_ids"] += r.get("failed_ids") or []
         if r.get("budget_hit"):
             out["budget_hit"] = True
@@ -1341,7 +1371,7 @@ def merge_summaries(parts: list[dict]) -> dict:
 
 def collect_parallel(workers: int, since_days=None, keywords=None, items=None, months=3, per_keyword=None,
                      limit=None, headless=True, dry_run=False, log=print, max_seconds=None, stage="notice",
-                     prespec_nos=None) -> dict:
+                     prespec_nos=None, nids=None) -> dict:
     """작업자(브라우저) workers 개로 나눠 수집한다. 공고 id 의 crc32 로 나누므로 작업자끼리 겹치지 않는다.
 
     각 작업자는 별도 프로세스(python -m g2b collect --shard k/n)다. 사전규격(stage=prespec)과 workers<=1 은
@@ -1350,16 +1380,22 @@ def collect_parallel(workers: int, since_days=None, keywords=None, items=None, m
     if workers <= 1 or stage != "notice":
         return collect(since_days=since_days, keywords=keywords, items=items, months=months, per_keyword=per_keyword,
                        limit=limit, headless=headless, dry_run=dry_run, log=log, stage=stage,
-                       prespec_nos=prespec_nos, max_seconds=max_seconds)
+                       prespec_nos=prespec_nos, max_seconds=max_seconds, nids=nids)
     t_start = time.time()
     per_limit = None if limit is None else max(1, -(-int(limit) // workers))
     per_kw = None if per_keyword is None else max(1, -(-int(per_keyword) // workers))
     tmpdir = Path(tempfile.mkdtemp(prefix="g2b-collect-"))
+    nid_file = None
+    if nids:
+        nid_file = tmpdir / "nids.txt"
+        nid_file.write_text("\n".join(nids) + "\n")
     procs = []
     for k in range(workers):
         out = tmpdir / f"w{k}.json"
         cmd = [sys.executable, "-m", "g2b", "collect", "--shard", f"{k}/{workers}", "--summary-json", str(out)]
-        if since_days is not None:
+        if nid_file:
+            cmd += ["--nids-file", str(nid_file), "--months", str(months)]
+        elif since_days is not None:
             cmd += ["--since", f"{int(since_days)}d"]
         else:
             cmd += ["--months", str(months)]
@@ -1618,6 +1654,8 @@ def main(argv=None):
     ap.add_argument("--prespec-nos", nargs="+", help="--stage prespec 에서 받을 사전규격등록번호(예: R26BD00304393)")
     ap.add_argument("--workers", type=int, default=1,
                     help="동시에 띄울 브라우저 수(입찰공고만). 2~4 권장. 나라장터 부하를 생각해 4를 넘기지 않는다")
+    ap.add_argument("--nids", nargs="+", help="공고 id(공고번호-차수) 목록만 받는다. 기간은 --months(기본 3, 넓히려면 12)")
+    ap.add_argument("--nids-file", help="공고 id 를 한 줄에 하나씩 적은 파일")
     ap.add_argument("--shard", help=argparse.SUPPRESS)          # 내부용: 작업자 k/n
     ap.add_argument("--summary-json", help=argparse.SUPPRESS)   # 내부용: 요약을 파일로
     ap.add_argument("--max-seconds", type=int, default=None, help="전체 실행 시간 상한(초)")
@@ -1633,8 +1671,15 @@ def main(argv=None):
         print(f"요약(사전규격): 신규 {r['new']} · 실패 {r['failed']} · 건너뜀(이미 받음) {r['skipped']} · 남음 {r['pending']}"
               f" · 첨부 {r['attach_state']} · 마감 불일치 {len(r['deadline_mismatch'])} · {r['elapsed_sec']}초")
         return r
-    if since is None and not a.keywords and not a.items:
-        ap.error("--since, --keywords, --items 중 하나는 필요하다")
+    nids = list(a.nids or [])
+    if a.nids_file:
+        nids += [x.strip() for x in Path(a.nids_file).read_text().splitlines() if x.strip()]
+    nids = list(dict.fromkeys(nids))
+    bad_n = [n for n in nids if not NID_RE.fullmatch(n)]
+    if bad_n:
+        ap.error(f"공고 id 는 공고번호-차수(예: R26BK01864924-000): {bad_n[:3]}")
+    if since is None and not a.keywords and not a.items and not nids:
+        ap.error("--since, --keywords, --items, --nids 중 하나는 필요하다")
     bad = [i for i in a.items or [] if not re.fullmatch(r"\d{10}", i)]
     if bad:
         ap.error(f"세부품명번호는 10자리 숫자(8자리 분류번호는 검색되지 않음): {bad}")
@@ -1649,15 +1694,17 @@ def main(argv=None):
         except ValueError as e:
             ap.error(str(e))
         r = collect(since_days=since, keywords=a.keywords, items=a.items, months=a.months, per_keyword=per,
-                    limit=a.limit, headless=not a.headed, dry_run=a.dry_run, max_seconds=a.max_seconds, shard=shard)
+                    limit=a.limit, headless=not a.headed, dry_run=a.dry_run, max_seconds=a.max_seconds, shard=shard,
+                    nids=nids or None)
     else:
         r = collect_parallel(a.workers, since_days=since, keywords=a.keywords, items=a.items, months=a.months,
                              per_keyword=per, limit=a.limit, headless=not a.headed, dry_run=a.dry_run,
-                             max_seconds=a.max_seconds)
+                             max_seconds=a.max_seconds, nids=nids or None)
     if a.summary_json:
         Path(a.summary_json).write_text(json.dumps(r, ensure_ascii=False))
     print(f"요약: 신규 {r['new']} · 실패 {r['failed']} · 건너뜀(이미 받음) {r['skipped']} · "
-          f"취소공고 제외 {r['skipped_cancel']} · 남음 {r['pending']} · 첨부 {r['attach_state']} · {r['elapsed_sec']}초")
+          f"취소공고 제외 {r['skipped_cancel']} · 남음 {r['pending']} · 첨부 {r['attach_state']} · {r['elapsed_sec']}초"
+          + (f" · 검색 안 됨 {len(r['not_found'])}" if r.get("not_found") else ""))
     return r
 
 

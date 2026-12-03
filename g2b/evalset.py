@@ -591,6 +591,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         rows = scan([lab["id"] for lab in labels], load_detector(a.detector))
         out["source"] = a.detector or "현재 규칙"
+        missing = sorted(k for k, v in rows.items() if v.get("error") == "원문 폴더 없음")
+        if missing:
+            OUT.mkdir(parents=True, exist_ok=True)
+            mp = OUT / "missing_raw.txt"
+            mp.write_text("\n".join(missing) + "\n")
+            print(f"!! 원문이 없는 라벨 {len(missing)}/{len(labels)}건은 채점에서 뺀다(0점으로 세지 않음). 목록: {mp}\n"
+                  f"   받기: .venv/bin/python -m g2b collect --nids-file {mp} --workers 3 --months 12")
+            out["missing_raw"] = missing
+            labels = [lab for lab in labels if lab["id"] not in set(missing)]
+            if not labels:
+                print("!! 채점할 라벨이 없다 — 위 명령으로 원문을 받은 뒤 다시 실행")
+                return 2
     pred = {k: v.get("grade") for k, v in rows.items()}
     conf = {k: v.get("confidence") for k, v in rows.items() if v.get("confidence")}
     inst = {k: v["institution"] for k, v in rows.items() if v.get("institution")}
