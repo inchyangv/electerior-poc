@@ -79,7 +79,7 @@ def test_llm_eval_metrics(tmp_path, monkeypatch):
 
 
 def test_every_label_has_split():
-    assert {lab["split"] for lab in LABELS} <= {"dev", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "fresh", "blind1202"}
+    assert {lab["split"] for lab in LABELS} <= {"dev", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "fresh", "blind1202", "blind1204"}
 
 
 def test_recall_labels_have_half_and_stratum():

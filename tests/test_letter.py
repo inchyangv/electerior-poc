@@ -355,3 +355,15 @@ def test_model_only_hit_citation():
     t = letter.build("R26BK00000001-000", {**V, "grade": "T", "hits": [h]}, cfg=config.Config(), local=False)
     assert "(모델 지정 ZR310KCE)" in t and "(모델단독)" not in t
     assert letter.hit_tag(V["hits"][0]) == "LG E-8007"
+
+
+@pytest.mark.parametrize("agency,want", [
+    ("서울특별시 도시기반시설본부", ("서울지방중소벤처기업청장", "성장지원과장")),
+    ("강원특별자치도 강릉시", ("강원지방중소벤처기업청장", "지역정책과장")),
+    ("전남광주통합특별시 나주시", ("광주전남지방중소벤처기업청장", "성장지원과장")),
+    ("경상북도교육청", ("대구경북지방중소벤처기업청장", "성장지원과장")),
+    ("세종특별자치시", ("대전세종지방중소벤처기업청장", "지역정책과장")),
+    ("경기도 수원시", ("경기지방중소벤처기업청장", "성장지원과장")),
+    ("충남대학교", None), ("한국환경공단", None), ("제주특별자치도 제주시", None)])
+def test_sme_office_by_agency_region(agency, want):
+    assert letter.sme_office(agency) == want

@@ -40,7 +40,7 @@ DATA = ROOT / "data"
 LABELS = ROOT / "tests" / "eval" / "labels.json"
 OUT = DATA / "eval"
 PRE_IDS = OUT / "pre_holdout_ids.txt"  # holdout 수집 전에 있던 공고(= 개발에 쓴 공고)
-SPLITS = ("dev", "holdout", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "recall_a", "recall_b", "fresh", "blind1202")
+SPLITS = ("dev", "holdout", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "recall_a", "recall_b", "fresh", "blind1202", "blind1204")
 POSITIVE = ("A", "T")
 
 
