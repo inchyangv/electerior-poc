@@ -91,7 +91,8 @@ def cmd_sample(a):
         raise SystemExit(f"{out} 가 이미 있다(--force 로 덮어쓰기)")
     F = json.loads((ROOT / "data" / "findings_g2b.json").read_text())
     have = {x["id"] for x in json.loads(LABELS.read_text())["labels"]}
-    ids = [n for n in _run_ids(a.run_id) if n in F and n not in have]
+    src = (Path(a.ids_file).read_text().split() if a.ids_file else _run_ids(a.run_id))
+    ids = [n for n in dict.fromkeys(src) if n in F and n not in have]
     groups: dict[str, list[str]] = {}
     for n in ids:
         groups.setdefault(_stratum(F[n]), []).append(n)
@@ -118,7 +119,7 @@ def cmd_sample(a):
         (out / f"batch{b + 1}.txt").write_text("\n".join(names[b * k:(b + 1) * k]) + "\n")
     shutil.copy(ROOT / "scripts" / "blind" / "GUIDE.md", out / "GUIDE.md")
     (out / "sample.json").write_text(json.dumps({"population": {k2: len(v) for k2, v in groups.items()}, "sample": sample,
-                                                 "seed": a.seed, "run_id": a.run_id}, ensure_ascii=False, indent=1))
+                                                 "seed": a.seed, "run_id": a.run_id, "ids_file": a.ids_file}, ensure_ascii=False, indent=1))
     print(f"모집단 {len(ids)}건 {dict((k2, len(v)) for k2, v in groups.items())} → 표본 {len(order)}건 "
           f"(cand {len(sample['cand'])}, related {len(sample['related'])}, other {len(sample['other'])})")
     print(f"→ {out}  라벨러에게 GUIDE.md 와 batch*.txt 를 주고 out<번호>.jsonl 을 받는다")
@@ -206,6 +207,7 @@ def main():
     s = sub.add_parser("sample")
     s.add_argument("--name", required=True)
     s.add_argument("--run-id")
+    s.add_argument("--ids-file", help="모집단 공고 id 목록 파일(실행 로그 대신). 따로 돌린 collect 로 받은 공고를 잴 때")
     s.add_argument("--related", type=int, default=60)
     s.add_argument("--other", type=int, default=30)
     s.add_argument("--batches", type=int, default=4)
