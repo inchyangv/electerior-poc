@@ -10,7 +10,7 @@ from __future__ import annotations
 # 파싱 결과 캐시(data/parse_cache)의 버전. 추출 결과(텍스트·오류·skipped·partial)가 달라지는 수정을 하면
 # 이 값을 바꾼다. 바꾸면 다음 실행에서 공고 전체를 다시 파싱한다(수천 건이면 2시간 이상).
 # 로그·주석·성능처럼 결과가 같은 수정에는 바꾸지 않는다. g2b/ocr.py 의 OCR 결과 변경도 여기서 올린다.
-PARSER_VERSION = "2026-12-06"  # 7z·rar 압축(bsdtar) 풀기 — 12-04: xlsb·기타 OOXML·xlsx XML 대체
+PARSER_VERSION = "2026-12-06b"  # 압축 멤버 이름 NFC — 12-06: 7z·rar 압축(bsdtar) 풀기, 12-04: xlsb·기타 OOXML·xlsx XML 대체
 
 import contextvars
 import io
@@ -689,7 +689,19 @@ def _zread(z: zipfile.ZipFile, name: str) -> bytes:
     return z.read(info)
 
 
+def _nfc(name: str) -> str:
+    """압축 멤버 이름을 NFC 로. macOS 에서 만든 ZIP·bsdtar 로 푼 7z 는 한글이 자모로 나뉜 NFD 이름이라
+    문서 이름으로 판단하는 규칙('일반조건'·'규정_' 등 detect.GENERIC_RULE_DOC)이 맞지 않았다(2026-12-06)."""
+    import unicodedata
+
+    return unicodedata.normalize("NFC", name)
+
+
 def _zip_name(info: zipfile.ZipInfo) -> str:
+    return _nfc(_zip_name_raw(info))
+
+
+def _zip_name_raw(info: zipfile.ZipInfo) -> str:
     # 한국 관공서 ZIP은 파일명이 CP949인 경우가 많다(UTF-8 플래그 없음).
     if info.flag_bits & 0x800:
         return info.filename
@@ -722,7 +734,7 @@ def _bsdtar_members(data: bytes, kind: str) -> tuple[list[tuple[str, bytes]], bo
         files = sorted(p for p in out.rglob("*") if p.is_file())
         if r.returncode != 0 and not files:
             raise ValueError(f"{kind} 풀기 실패: {r.stderr.decode(errors='replace').strip()[:200]}")
-        return [(str(p.relative_to(out)), p.read_bytes()) for p in files], r.returncode != 0
+        return [(_nfc(str(p.relative_to(out))), p.read_bytes()) for p in files], r.returncode != 0
 
 
 def extract_bytes(data: bytes, name: str = "", depth: int = 0) -> ExtractResult:

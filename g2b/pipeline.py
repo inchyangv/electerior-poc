@@ -38,15 +38,22 @@ class Locked(Exception):
 
 
 @contextmanager
-def run_lock(path: Path = LOCK):
+def run_lock(path: Path = LOCK, wait: float = 0):
+    """실행 잠금. wait 초 동안 잠금이 풀리기를 기다린다(0이면 바로 Locked).
+    정기 실행은 기다린다: 대시보드의 승인·기록이나 상태 확인이 잠깐 잡은 잠금 때문에 그날 실행을 건너뛰지 않게."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fh = open(path, "a+")
     try:
-        try:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            fh.seek(0)
-            raise Locked(f"다른 실행이 진행 중입니다({path}: {fh.read().strip()})")
+        t_end = time.time() + max(0.0, float(wait))
+        while True:
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() >= t_end:
+                    fh.seek(0)
+                    raise Locked(f"다른 실행이 진행 중입니다({path}: {fh.read().strip()})")
+                time.sleep(min(0.5, max(0.05, t_end - time.time())))
         fh.seek(0)
         fh.truncate()
         fh.write(f"pid={os.getpid()} started={datetime.now():%Y-%m-%d %H:%M:%S}\n")
@@ -685,7 +692,7 @@ def run(args) -> dict:
     from . import automation
 
     out = Path(args.out) if getattr(args, "out", None) else DAILY
-    with run_lock(Path(args.lock) if getattr(args, "lock", None) else LOCK):
+    with run_lock(Path(args.lock) if getattr(args, "lock", None) else LOCK, wait=float(getattr(args, "lock_wait", 0) or 0)):
         with automation.track(out / "current_run.json", args) as progress:
             result = _run(args)
             progress.complete(result)
@@ -873,6 +880,8 @@ def add_args(ap: argparse.ArgumentParser):
     ap.add_argument("--out", help=argparse.SUPPRESS)
     ap.add_argument("--db", help=argparse.SUPPRESS)
     ap.add_argument("--lock", help=argparse.SUPPRESS)
+    ap.add_argument("--lock-wait", type=float, default=0,
+                    help="다른 작업(대시보드 승인·기록 등)이 실행 잠금을 잡고 있으면 이 초만큼 기다림(정기 실행은 300)")
     ap.add_argument("--history", help=argparse.SUPPRESS)
     ap.add_argument("--config", help="config.toml 경로(기본: 저장소 루트)")
 

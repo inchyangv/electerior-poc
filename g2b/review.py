@@ -83,8 +83,21 @@ def describe(c: dict, v: dict | None, p: dict | None = None) -> list[str]:
     return L
 
 
+def approved_document_hashes(nid: str, folder: Path | None = None) -> dict:
+    """승인 시점의 공문·신고서·의견·검토 메모 해시(대시보드 DRAFTS 와 같은 목록). 링크·폴더는 넣지 않는다."""
+    import hashlib
+
+    from .dashboard import DRAFTS
+
+    d = folder or (letter.OUT / nid)
+    return {name: hashlib.sha256((d / name).read_bytes()).hexdigest() for name in sorted(DRAFTS)
+            if (d / name).is_file() and not (d / name).is_symlink()}
+
+
 def approve(store: C.Store, nid: str, *, reviewer: str, reason: str = "", cfg: _config.Config | None = None,
-            findings: dict | None = None) -> dict:
+            findings: dict | None = None, stamp: bool = True) -> dict:
+    """stamp: 승인한 문서 전체의 해시를 '승인 문서 확인' 이력으로 남긴다. 대시보드는 자체 검사 뒤 직접 남기므로 False.
+    이 기록이 있어야 CLI 로 승인한 사건(사전규격 의견처럼 기관 공문이 없는 사건 포함)도 대시보드에서 송부 기록을 남길 수 있다."""
     cfg = cfg if cfg is not None else _config.load()
     c = store.get(nid)
     if not c:
@@ -110,6 +123,12 @@ def approve(store: C.Store, nid: str, *, reviewer: str, reason: str = "", cfg: _
 
     # 승인한 초안의 해시를 남긴다 — 발송 직전에 대조해 승인 뒤 바뀐 초안은 보내지 않는다
     store.approve(nid, reviewer=reviewer, reason=reason, docno=docno, letter_sha=letter_sha(nid))
+    if stamp:
+        files = approved_document_hashes(nid)
+        if files:
+            with store.db:
+                store._hist(nid, "승인", "승인", "승인 문서 확인", f"review:{reviewer}",
+                            "승인한 공문·검토 자료의 내용을 기록했습니다.", detail={"files": files})
     return store.get(nid)
 
 

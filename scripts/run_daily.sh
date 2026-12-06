@@ -14,10 +14,11 @@ export PYTHONUNBUFFERED=1
 
 echo "===== $(date '+%Y-%m-%d %H:%M:%S') 시작 ($G2B_RUN_ID) =====" >>"$LOG"
 # 작업 중 유휴 잠자기를 방지한다. 전원이 꺼진 Mac을 깨우는 기능은 아니다.
+# --lock-wait: 대시보드 승인·기록이 잠깐 잡은 실행 잠금 때문에 그날 실행을 건너뛰지 않도록 최대 5분 기다린다.
 if [ -x /usr/bin/caffeinate ]; then
-  /usr/bin/caffeinate -i "$PY" -m g2b run --since 1d --no-send "$@" >>"$LOG" 2>&1
+  /usr/bin/caffeinate -i "$PY" -m g2b run --since 1d --no-send --lock-wait 300 "$@" >>"$LOG" 2>&1
 else
-  "$PY" -m g2b run --since 1d --no-send "$@" >>"$LOG" 2>&1
+  "$PY" -m g2b run --since 1d --no-send --lock-wait 300 "$@" >>"$LOG" 2>&1
 fi
 RC=$?
 echo "===== $(date '+%Y-%m-%d %H:%M:%S') 끝 (종료 코드 $RC) =====" >>"$LOG"

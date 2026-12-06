@@ -13,6 +13,7 @@
   python -m g2b recipients [--coverage | --nid ID | --unverified]     # 수신 이메일 결정 근거·확보율
   python -m g2b sme-batch [--list | --mark-sent DIR --via 문서24]   # 지방중기청 주간 일괄 신고(M, 승인 건)
   python -m g2b doctor                                                # 운영 점검(도구·설정·마지막 실행·launchd·디스크)
+  python -m g2b dashboard [--port 8765]                               # 로컬 운영 대시보드
 
 이메일 발송은 config.toml [send] enabled=true 일 때만 한다. 꺼져 있으면 사람이 review 에서 승인하고
 직접 보낸 뒤 `cases sent` 로 기록한다.
@@ -20,7 +21,7 @@
 import argparse
 import sys
 
-DELEGATED = ("collect", "letter", "cases", "review", "run", "eval", "send", "settings", "recipients", "doctor", "automation", "sme-batch")
+DELEGATED = ("collect", "letter", "cases", "review", "run", "eval", "send", "settings", "recipients", "doctor", "automation", "sme-batch", "dashboard")
 
 
 def main():
@@ -28,6 +29,9 @@ def main():
     load_dotenv()  # 저장소 루트 .env(이미 설정된 환경변수가 우선) — launchd 실행에서도 같다
     argv = sys.argv[1:]
     cmd = argv[0] if argv else ""
+    if cmd == "dashboard":
+        from . import dashboard
+        return dashboard.main(argv[1:])
     if cmd == "automation":
         from . import automation
         return automation.main(argv[1:])

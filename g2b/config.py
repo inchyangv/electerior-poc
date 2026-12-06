@@ -85,6 +85,7 @@ class RunCfg:
     verify_max: int = 20               # 한 번 실행에서 재확인할 사건 상한
     linked_max: int = 60               # 연계기관 공고 원문(코레일·한수원·K-water·LH)을 한 번에 받을 상한(0 = 받지 않음)
     linked_budget_min: float = 30      # 연계기관 원문 수집 시간 예산(분)
+    parse_workers: int = 4             # 첨부 파싱을 병렬로 처리할 프로세스 수(1이면 순차). 파서 버전이 바뀐 뒤 전체 재파싱 시간을 줄인다
 
 
 @dataclass

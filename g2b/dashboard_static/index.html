@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>직접생산 점검 · 운영 대시보드</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 이동</a>
+  <aside class="sidebar">
+    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">직</span><span>직접생산 점검<small>나라장터 운영 도구</small></span></a>
+    <div class="nav-label">워크스페이스</div>
+    <nav aria-label="주요 메뉴">
+      <a href="#overview" data-nav="overview"><span aria-hidden="true">▦</span> 운영 현황</a>
+      <a href="#cases" data-nav="cases"><span aria-hidden="true">▤</span> 검토 대기열 <span id="nav-count" class="nav-count"></span></a>
+      <a href="#coverage" data-nav="coverage"><span aria-hidden="true">◉</span> 수집·판단 불가</a>
+      <a href="#monitor" data-nav="monitor"><span aria-hidden="true">◎</span> 시정 추적</a>
+      <a href="#reports" data-nav="reports"><span aria-hidden="true">▣</span> 일일 보고</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="local-tag"><i></i> 로컬 워크스페이스</span><p>직접생산 관련 공고를 검토하고<br>시정 여부를 확인합니다.</p><span class="sidebar-note">공문은 사람이 검토하는 초안입니다.</span></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><div><span class="breadcrumb">워크스페이스</span><span class="divider">/</span><span id="breadcrumb">운영 현황</span></div><div class="top-actions"><span id="sync-time" class="muted">데이터를 불러오는 중입니다.</span><button id="refresh" type="button">새로고침</button></div></header>
+    <main id="main" tabindex="-1">
+      <div id="connection-error" class="error-box" role="alert" hidden></div>
+      <div id="action-toast" class="notice" role="status" hidden></div>
+      <div class="page-heading"><div><p class="eyebrow">직접생산 공고 점검</p><h1 id="page-title">운영 현황</h1><p id="page-description" class="muted">검토할 공고와 실행 상태를 함께 확인하세요.</p></div><span id="today" class="today"></span></div>
+      <div id="loading" class="empty panel">운영 데이터를 불러오고 있습니다.</div>
+      <div id="content" hidden>
+        <section id="view-overview" class="view">
+          <div id="run-banner" class="run-banner" aria-live="polite"></div>
+          <div id="metrics" class="metrics"></div>
+          <div class="overview-columns">
+            <section class="panel"><div class="section-head"><div><h2>우선 확인할 공고</h2><p class="muted">현재 우선순위와 마감 시간을 기준으로 정렬합니다.</p></div><a href="#cases" class="text-link">대기열 보기</a></div><div id="priority-list"></div></section>
+            <section class="panel coverage-panel"><div class="section-head"><div><h2>탐지 범위</h2><p class="muted">저장된 전체 공고 기준입니다.</p></div></div><div id="coverage-summary"></div><p class="scope-note">직접생산 요구와 규격의 충돌, 경쟁제품의 확인 요구 누락 의심 건을 검토합니다.</p><a href="#coverage" class="text-link">판단 불가 사유 보기</a></section>
+          </div>
+          <section class="panel execution-panel"><div class="section-head"><div><h2>실행 단계</h2><p id="run-period" class="muted"></p></div><span id="schedule" class="subtle-chip"></span></div><div id="steps"></div></section>
+        </section>
+        <section id="view-cases" class="view" hidden>
+          <div class="notice">직접생산 확인 요구 누락(M)은 적용 대상과 예외 사유를 확인할 검토 건입니다. 문구가 없다는 이유만으로 위반을 확정하지 않습니다.</div>
+          <section class="panel"><div class="filters"><label class="search-label"><span class="sr-only">공고 검색</span><input id="case-search" type="search" placeholder="공고명, 기관명, 공고번호로 검색"></label><label><span class="sr-only">우선순위</span><select id="level-filter"><option value="">전체 우선순위</option>추천</option><option>검토</option><option>참고</option></select></label><label><span class="sr-only">사건 상태</span><select id="status-filter"><option value="queue">검토대기·승인</option value="">전체 상태</option>검토대기</option><option>승인</option><option>기각</option><option>송부</option><option>확인중</option><option>종결</option></select></label><label><span class="sr-only">유형</span><select id="grade-filter"><option value="">전체 유형</option value="M">M · 요구 누락 의심</option value="A">A</option><option value="T">T</option><option value="S">S</option></select></label></div><div id="case-table"></div><div id="case-pagination" class="pagination"></div></section>
+        </section>
+        <section id="view-coverage" class="view" hidden>
+          <div class="notice">원문이 부족한 공고는 판단 불가로 분리합니다. 이 목록은 위반 의심 목록이 아닙니다.</div>
+          <div id="reason-cards" class="reason-cards"></div>
+          <section class="panel"><div class="section-head"><div><h2>판단 불가 공고</h2><p class="muted">원문 확보 여부와 수집 경로를 확인할 목록입니다.</p></div></div><div class="filters"><label class="search-label"><span class="sr-only">판단 불가 공고 검색</span><input id="coverage-search" type="search" placeholder="공고명, 기관명, 사유로 검색"></label></div><div id="coverage-table"></div><div id="coverage-pagination" class="pagination"></div></section>
+        </section>
+        <section id="view-monitor" class="view" hidden><div id="monitor-list"></div></section>
+        <section id="view-reports" class="view" hidden><div class="notice">일일 보고는 작성 시점의 기록입니다. 현재 실행의 완료 여부와 실시간 대기열은 운영 현황에서 확인하세요.</div><section class="panel"><div class="section-head"><div><h2>저장된 일일 보고</h2><p class="muted">추천·검토 결과, 실행 단계와 시정 확인 기록을 확인합니다.</p></div></div><div id="report-list"></div></section></section>
+      </div>
+      <footer>직접생산 점검 <span>·</span> 운영 데이터는 이 컴퓨터에서 조회합니다. <span>·</span> 30초마다 갱신합니다.</footer>
+    </main>
+  </div>
+  <dialog id="case-dialog" aria-labelledby="detail-title"><div class="dialog-toolbar"><span class="eyebrow">공고 검토</span><button id="close-dialog" type="button" aria-label="공고 상세 닫기">닫기</button></div><div id="case-detail"></div></dialog>
+</body>
+</html>

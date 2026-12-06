@@ -663,3 +663,126 @@ def test_config_error_pattern():
 
     assert llm_judge.CONFIG_ERROR.search("CLI 오류: success API Error: 400 Claude Code 2.1.278 does not support this model")
     assert not llm_judge.CONFIG_ERROR.search("시간 초과(600초)")
+
+
+def test_prewarm_parse_cache_matches_sequential(tmp_path, monkeypatch):
+    """병렬로 미리 채운 파싱 캐시는 순차 파싱과 같고, 그 뒤 탐지는 캐시만 읽는다."""
+    from g2b import cli
+
+    monkeypatch.setattr(cli, "PARSE_CACHE", tmp_path / "pc")
+    monkeypatch.setattr(cli, "TEXT", tmp_path / "text")
+    folders = []
+    for i in range(9):
+        f = tmp_path / "raw" / f"R26BK0000{i:04d}-000"
+        f.mkdir(parents=True)
+        (f / "규격서.txt").write_text(f"삼성 LS27A600 모니터 {i}")
+        folders.append(f)
+    r = cli.prewarm_parse_cache(folders, "g2b", workers=2, log=lambda *_: None)
+    assert r["stale"] == 9 and r["errors"] == []
+    assert all(cli._cache_fresh(f, tmp_path / "text" / "g2b" / f.name) for f in folders)
+    cached = [cli._scan_folder(f, tmp_path / "text" / "g2b" / f.name) for f in folders]
+    monkeypatch.setattr(cli, "PARSE_CACHE", tmp_path / "pc2")
+    fresh = [cli._scan_folder(f, tmp_path / "text2" / f.name) for f in folders]
+    assert cached == fresh
+    # 이미 최신이면 다시 파싱하지 않는다
+    monkeypatch.setattr(cli, "PARSE_CACHE", tmp_path / "pc")
+    assert cli.prewarm_parse_cache(folders, "g2b", workers=2, log=lambda *_: None)["stale"] == 0
+
+
+def test_detail_deadline_reads_linked_notice_raw():
+    """연계기관 공고는 마감이 dmItemMap 이 아니라 _raw 의 연계기관 상세 응답에 있다."""
+    from g2b import cases, linked
+
+    assert cases.detail_deadline({"dmItemMap": {"slprRcptDdlnDt": "2026-12-09 10:00"}}) == "2026-12-09 10:00"
+    linked_detail = {"_raw": [{"url": "x/selectLinkInstBidPbancDtl.do",
+                               "data": {"ErrorMsg": "ok", "dlUntyBidPbancM": {"slprRcptDdlnDt": "2026/12/09 10:00"}}}]}
+    assert cases.detail_deadline(linked_detail) == "2026/12/09 10:00"
+    assert cases.detail_deadline({"_raw": [{"data": None}, "x"]}) == ""
+    assert cases.detail_deadline(None) == ""
+    assert linked._closed({"_raw": [{"data": {"m": {"slprRcptDdlnDt": "2000/01/01 10:00"}}}]}) is True
+    assert linked._closed({}) is False
+
+
+def test_parallel_scan_matches_sequential(tmp_path, monkeypatch):
+    """탐지를 프로세스 풀로 나눠도 순차 탐지와 보고서 행·findings 가 같다."""
+    from g2b import cli
+
+    for name, sub in (("DATA", "data"), ("RAW", "data/raw"), ("TEXT", "text"), ("PARSE_CACHE", "pc")):
+        monkeypatch.setattr(cli, name, tmp_path / sub)
+    folders, notices = [], {}
+    for i in range(52):
+        nid = f"R26BK0001{i:04d}-000"
+        f = tmp_path / "data" / "raw" / nid
+        f.mkdir(parents=True)
+        (f / "규격서.txt").write_text("직접생산 확인 증명서를 제출하여야 한다. 삼성 LS27A600 모니터 납품" if i % 3 else "일반 사무용품")
+        folders.append(f)
+        notices[nid] = {"bidNtceNm": f"모니터 구매 {i}", "dminsttNm": "서울특별시"}
+    cap = {}
+    monkeypatch.setattr(cli, "_write_report", lambda rows, fs, a, b: cap.update(rows=rows, findings=fs))
+    monkeypatch.setenv("G2B_PARSE_WORKERS", "1")
+    cli._scan(folders, notices, "g2b")
+    seq = (cap["rows"], cap["findings"])
+    monkeypatch.setenv("G2B_PARSE_WORKERS", "2")
+    par = cli._analyze_all(folders, notices, "g2b", workers=2, log=lambda *_: None)
+    assert len(par) == 52
+    cli._scan(folders, notices, "g2b")
+    assert (cap["rows"], cap["findings"]) == seq
+    assert any(v["hits"] for v in seq[1].values())  # 탐지 근거가 있는 공고도 같게 나온다
+
+
+def test_run_lock_waits_for_short_holder(tmp_path):
+    """정기 실행은 대시보드가 잠깐 잡은 잠금이 풀릴 때까지 기다리고, 기다리지 않으면 바로 Locked."""
+    import threading
+    import time as _t
+
+    from g2b import pipeline
+
+    lock = tmp_path / "run.lock"
+    held, release = threading.Event(), threading.Event()
+
+    def holder():
+        with pipeline.run_lock(lock):
+            held.set()
+            release.wait(5)
+
+    th = threading.Thread(target=holder)
+    th.start()
+    held.wait(5)
+    with pytest.raises(pipeline.Locked):
+        with pipeline.run_lock(lock):
+            pass
+    threading.Timer(0.3, release.set).start()
+    t0 = _t.time()
+    with pipeline.run_lock(lock, wait=5):
+        assert _t.time() - t0 >= 0.2
+    th.join(5)
+
+
+def test_archive_member_names_are_nfc():
+    """macOS 에서 만든 ZIP(NFD 이름)도 문서 이름 규칙(공통 규정 문서 제외 등)이 맞도록 NFC 로 읽는다."""
+    import io
+    import unicodedata
+    import zipfile
+
+    from g2b import detect, extract
+
+    nfd = unicodedata.normalize("NFD", "물품구매계약 일반조건.txt")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(zipfile.ZipInfo(nfd), "우수제품 성능인증 일반론")
+    res = extract.extract_bytes(buf.getvalue(), "관련규정.zip")
+    names = [c.name for c in res.children]
+    assert names == ["물품구매계약 일반조건.txt"]
+    assert detect.GENERIC_RULE_DOC.search(names[0])
+
+
+def test_rule_bundle_name_gives_exemption_but_its_body_does_not():
+    """'관련규정_…_수의(우수)_…' 묶음은 이름의 사유만 예외 신호로 쓰고, 묶음 안 지침 본문의 일반론은 예외로 보지 않는다."""
+    from g2b import detect
+
+    body_doc = "관련규정_국가계약법_수의(자활용사촌)_시운전_국가/3_품질관리 특수조건(조달청지침).hwp"
+    assert detect.GENERIC_RULE_DOC.search(body_doc)
+    assert detect.rule_bundle_exemption([(body_doc, "다만, 성능보험가입 제품의 성능인증 내용")]) == ""
+    good = "관련규정_지방계약법_수의(우수)_시운전_지방/4_추가특수조건(조달청공고).hwp"
+    assert detect.rule_bundle_exemption([("공고문.hwp", ""), (good, "")]) == "우수"
+    assert detect.rule_bundle_exemption([("규격서.hwp", "관련규정_지방계약법_수의(우수)")]) == ""

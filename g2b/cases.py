@@ -790,14 +790,29 @@ def local_text(nid: str) -> str | None:
     return None
 
 
+def detail_deadline(detail: dict | None) -> str:
+    """상세 정보의 입찰 마감(slprRcptDdlnDt). 일반 공고는 dmItemMap, 연계기관 공고는 _raw 의
+    selectLinkInstBidPbancDtl 응답(dlUntyBidPbancM)에 있다. 없으면 ""."""
+    d = detail or {}
+    m = d.get("dmItemMap") or {}
+    if m.get("slprRcptDdlnDt"):
+        return str(m["slprRcptDdlnDt"])
+    for item in d.get("_raw") or []:
+        data = (item or {}).get("data") if isinstance(item, dict) else None
+        for v in (data or {}).values() if isinstance(data, dict) else ():
+            if isinstance(v, dict) and v.get("slprRcptDdlnDt"):
+                return str(v["slprRcptDdlnDt"])
+    return ""
+
+
 def local_deadline(nid: str) -> str:
     for d in (DETAIL, RECHECK / "detail"):
         p = d / f"{nid}.json"
         if p.exists():
             try:
-                m = json.loads(p.read_text()).get("dmItemMap") or {}
-                if m.get("slprRcptDdlnDt"):
-                    return str(m["slprRcptDdlnDt"])
+                dl = detail_deadline(json.loads(p.read_text()))
+                if dl:
+                    return dl
             except (OSError, json.JSONDecodeError):
                 pass
     return ""
@@ -891,7 +906,7 @@ class Remote:
             (RECHECK / "detail").mkdir(exist_ok=True)
             shutil.copy2(dp, RECHECK / "detail" / dp.name)
             self.last_fetched = nid
-            self.last_deadline = str((detail.get("dmItemMap") or {}).get("slprRcptDdlnDt") or "")
+            self.last_deadline = detail_deadline(detail)
             return txt
 
 
@@ -1381,7 +1396,7 @@ def scan_revisions(*, max_search: int = 800, max_fetch: int = 30, out: Path | No
             f = findings.get(base) or {}
             ev = evidence_keys(f)
             nd = _detail(RECHECK / "detail" / f"{lid}.json") or _detail(DETAIL / f"{lid}.json")
-            dl = str((nd.get("dmItemMap") or {}).get("slprRcptDdlnDt") or "") or local_deadline(base)
+            dl = detail_deadline(nd) or local_deadline(base)
             res = assess({"evidence": ev, "base_order": "000", "deadline": dl}, [{"order": "000", "kind": "등록공고"}, latest],
                          new_text, prev_text, deadline=dl) if new_text is not None and prev_text is not None else None
             cls = classify_change(_detail(DETAIL / f"{base}.json"), nd, (res or {}).get("diff"))

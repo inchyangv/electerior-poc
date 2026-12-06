@@ -308,11 +308,24 @@ def targets(notices: dict | None = None, nids: list[str] | None = None) -> list[
             continue
         if not nids and not needs_fetch(meta, tries.get(nid, 0)):
             continue
-        link = link_of(load_detail(nid))
+        detail = load_detail(nid)
+        link = link_of(detail)
         site, blocked = site_of(link)
-        out.append({"nid": nid, "meta": meta, "link": link, "site": site, "blocked": blocked})
+        out.append({"nid": nid, "meta": meta, "link": link, "site": site, "blocked": blocked,
+                    "closed": _closed(detail)})
     out.sort(key=lambda x: str(x["meta"].get("bidNtceDt") or ""), reverse=True)
+    out.sort(key=lambda x: x["closed"])  # 마감이 지난 공고는 상한을 차지하지 않게 뒤로(안정 정렬이라 그 안에서는 최근 게시 순)
     return out
+
+
+def _closed(detail: dict | None) -> bool:
+    """입찰 마감(slprRcptDdlnDt)이 이미 지났는지. 모르면 False(앞에 둔다)."""
+    from datetime import datetime
+
+    from .cases import detail_deadline, parse_dt
+
+    d = parse_dt(detail_deadline(detail))
+    return bool(d and d < datetime.now())
 
 
 def fetch_one(t: dict, session=None) -> dict:
