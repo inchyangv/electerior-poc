@@ -393,6 +393,17 @@ class Store:
             self._hist(nid, c["status"], c["status"], "회신 기록", actor, note,
                        detail={"reference": reference})
 
+    def filed(self, nid: str, *, actor: str, via: str, ref: str = ""):
+        """공식 접수 경로(문서24·등기우편·국민신문고 등) 송부 기록 — 이메일과 따로 남긴다. 상태는 바꾸지 않는다."""
+        c = self.get(nid)
+        if not c or c["status"] not in (*ACTIVE, "종결"):
+            raise TransitionError(f"{nid}: 송부 이후 사건에만 공식 접수를 기록할 수 있습니다(승인 상태면 `cases sent --via 문서24`).")
+        if not via:
+            raise TransitionError("경로(--via)를 적어야 합니다.")
+        with self.db:
+            self._hist(nid, c["status"], c["status"], "공식 접수 기록", actor, f"{via} {ref}".strip(),
+                       detail={"via": via, "ref": ref})
+
     def set(self, nid: str, **fields):
         if fields:
             with self.db:
@@ -1437,6 +1448,14 @@ def cmd_scan_revisions(a):
     print(f"→ {DATA / 'eval' / 'revision_pairs.md'} (검색 {len(st['checked'])}건, 쌍 {len(st['pairs'])}건)")
 
 
+def cmd_filed(a):
+    import getpass
+
+    with open_store() as s:
+        s.filed(a.nid, actor=f"human:{getpass.getuser()}", via=a.via, ref=a.ref)
+    print(f"{a.nid} 공식 접수 기록({a.via} {a.ref}).")
+
+
 def cmd_remind(a):
     from . import config, follow
 
@@ -1522,6 +1541,11 @@ def main():
     s.add_argument("--max-search", type=int, default=800)
     s.add_argument("--max-fetch", type=int, default=30)
     s.set_defaults(fn=cmd_scan_revisions)
+    s = sub.add_parser("filed", help="이메일로 보낸 사건을 문서24 등 공식 경로로도 보낸 뒤 기록(접수번호)")
+    s.add_argument("nid")
+    s.add_argument("--via", required=True, help="문서24, 국민신문고, 등기우편 등")
+    s.add_argument("--ref", default="", help="접수번호·신청번호")
+    s.set_defaults(fn=cmd_filed)
     s = sub.add_parser("remind", help="재요청(리마인드) 대상 보기 — --run 이면 초안 작성·발송(발송 설정을 따름)")
     s.add_argument("--run", action="store_true")
     s.set_defaults(fn=cmd_remind)

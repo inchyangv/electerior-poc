@@ -19,6 +19,11 @@ def rows(store: C.Store, *, now: datetime | None = None, reply_days: int = 14) -
         hist = store.history(c["nid"])
         replies = [h for h in hist if h["action"] == "회신 기록"]
         reminders = [h["action"] for h in hist if (h["action"] or "").startswith("리마인드")]
+        filed = [h["reason"] for h in hist if h["action"] == "공식 접수 기록"]
+        via = c.get("sent_via") or ""
+        if via and not via.startswith("email:"):
+            filed = [via] + filed  # 직접 송부(문서24·우편 등)로 기록한 경우
+        email_only = bool(via.startswith("email:") and not filed)
         sent = C.parse_dt(c.get("sent_at"))
         written_due = C.parse_dt(c.get("reply_due"))
         due = (written_due + timedelta(days=1, microseconds=-1) if written_due else
@@ -33,6 +38,8 @@ def rows(store: C.Store, *, now: datetime | None = None, reply_days: int = 14) -
             action = "변경 전후 원문 대조 후 시정 여부 확정"
         elif "문구 유지" in verdict:
             action = "문제 문구 유지 — 기관 회신 확인 및 추가 시정 요청 검토"
+        elif email_only and c["status"] in C.ACTIVE:
+            action = f"이메일만 보냄 — 문서24로 공식 송부 후 `cases filed {c['nid']} --via 문서24 --ref 접수번호`"
         elif reminders and reminders[-1].endswith("초안(수동 송부 필요)"):
             action = f"{reminders[-1].split(' 초안')[0]} 초안을 직접 보내고 `cases remind-sent {c['nid']} --via …`"
         elif overdue:
@@ -47,7 +54,7 @@ def rows(store: C.Store, *, now: datetime | None = None, reply_days: int = 14) -
                     "checked_at": c.get("last_check") or "", "verdict": verdict, "error": c.get("check_error") or "",
                     "reply_due": due.strftime("%Y-%m-%d") if due else "", "reply_overdue": overdue,
                     "reply": replies[-1]["reason"] if replies else "", "reply_count": len(replies),
-                    "reminders": reminders,
+                    "reminders": reminders, "filed": filed, "email_only": email_only,
                     "diff": C.format_diff(diff), "action": action,
                     "cmd": f"python -m g2b cases show {c['nid']}"})
     out.sort(key=lambda r: (r["status"].startswith("종결"), not bool(r["error"] or r["reply_overdue"] or "정정 추정" in r["verdict"]),
@@ -70,6 +77,7 @@ def markdown(items: list[dict]) -> list[str]:
             lines.append(f"- 회신 확인 예정일: {r['reply_due']}" + (" (기한 경과)" if r["reply_overdue"] else ""))
         if r["reply"]:
             lines.append(f"- 최근 회신: {r['reply']}")
+        lines.append(f"- 공식 접수: {' / '.join(r['filed']) if r.get('filed') else '기록 없음'}")
         if r.get("reminders"):
             lines.append(f"- 재요청: {' → '.join(r['reminders'])}")
         lines += [f"  {line}" for line in r["diff"]]

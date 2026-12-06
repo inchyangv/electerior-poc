@@ -248,8 +248,9 @@ def step_llm(limit: int = 40, cached_only: bool = False, deadline: float | None 
            + (f", 상한({limit}) 때문에 미룬 {r['skipped_cap']}건" if r.get("skipped_cap") else "")
            + (f"(오늘 새 호출 {r['day_used']}건으로 하루 상한 도달)" if r.get("day_used") is not None else "")
            + (f", 캐시 없어 건너뜀 {r['skipped_uncached']}건(--llm-cached-only)" if r.get("skipped_uncached") else "")
-           + (f", 시간 예산 초과로 미룬 {r['skipped_budget']}건" if r.get("skipped_budget") else ""))
-    return {"_status": "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
+           + (f", 시간 예산 초과로 미룬 {r['skipped_budget']}건" if r.get("skipped_budget") else "")
+           + (f" — {r['aborted']}" if r.get("aborted") else ""))
+    return {"_status": "실패" if r.get("aborted") else "부분 실패" if r.get("failed") else "성공", "_message": msg, **r}
 
 
 def step_v2(limit: int = 400, cached_only: bool = False, deadline: float | None = None):
