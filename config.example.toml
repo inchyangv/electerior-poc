@@ -59,3 +59,12 @@ send = false                          # 외부 발송은 별도 설정
 verify = true                         # 송부한 사건의 시정 확인(기본 켬, 대상이 없으면 접속하지 않음)
 verify_max = 20                       # 실행당 재확인 상한. 처음 확인하거나 오래된 사건부터 순환
 open_report = false                   # 끝나면 일일 HTML 보고(data/daily/날짜.html)를 연다
+
+[follow]                              # 송부 뒤 후속 조치
+remind = true                         # 미수정이면 재요청 공문(리마인드). 발송이 켜져 있고 처음 공문을 이메일로 보냈으면 같은 주소로 보낸다
+remind_after_days = 7                 # 송부 뒤 며칠 지나도 미수정이면 1차 재요청
+remind_interval_days = 7
+remind_max = 2
+remind_min_hours = 48                 # 입찰 마감이 이보다 가까우면 재요청 대신 지방중기청 신고 검토로 표시
+skip_if_reply = true                  # 기관 회신이 기록된 사건은 자동 재요청하지 않음
+auto_close = true                     # 시정이 분명하면(문구 삭제·직접생산 요구 추가) 자동 종결

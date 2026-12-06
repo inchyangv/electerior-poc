@@ -308,20 +308,23 @@ def _subject(body: str, nid: str) -> str:
 
 
 def build_message(nid: str, cfg: _config.Config, to: str, *, folder: Path | None = None,
-                  subject_prefix: str = "", bcc: str | None = None) -> tuple[EmailMessage, str, list[str]]:
+                  subject_prefix: str = "", bcc: str | None = None, md_name: str = "letter_agency.md",
+                  docx_name: str = "letter_agency.docx", extra: tuple = (),
+                  evidence_files: bool = True) -> tuple[EmailMessage, str, list[str]]:
     """(메시지, 내용 해시, 용량 때문에 뺀 파일). 본문은 공문 텍스트, 첨부는 DOCX + attachments/.
 
     시험 수신 전환 중이면 to·bcc 를 무시하고 전환 주소로만 보내는 메시지를 만든다(원래 수신자는 본문 맨 위와 X-Original-To)."""
     redirect = redirect_of(cfg)
     folder = folder or (letter.OUT / nid)
-    md = folder / "letter_agency.md"
+    md = folder / md_name
     if not md.exists():
         raise SendError(f"{nid}: 공문 초안 없음({md})")
     body = md.read_text()
-    letter_docx = folder / "letter_agency.docx"
+    letter_docx = folder / docx_name
     required = [letter_docx] if letter_docx.exists() else []
+    required += [folder / n for n in extra if (folder / n).is_file()]  # 재요청: 당초 공문 DOCX 등
     att_dir = folder / "attachments"
-    names = current_attachments(folder)  # 이번 초안이 인용한 첨부만(옛 사본 제외)
+    names = current_attachments(folder) if evidence_files else []  # 이번 초안이 인용한 첨부만(옛 사본 제외)
     evidence = [att_dir / n for n in names if (att_dir / n).is_file()]
     cap_mb = float(cfg.send.max_attach_mb)
     if cfg.send.channel == "resend":

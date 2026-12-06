@@ -892,10 +892,27 @@ def fetched_order(detail_path: Path) -> str | None:
     return m.get("bidPbancOrd")
 
 
-def check_case(store: Store, c: dict, remote, *, now: datetime | None = None, record: bool = True) -> dict:
-    """사건 하나를 재확인. 송부·확인중이면 상태를 옮기고, 그 밖의 상태면 확인 기록만 남긴다."""
+# 시정이 분명한 판정(자동 종결 대상): 문제 문구가 빠지고 다른 상표·모델 지정이 없음, 또는 M 공고에 직접생산 확인 요구가 추가됨.
+# '다른 지정이 있음'·'동등 이상이 붙음'·'요구 미확인'은 사람이 본다.
+CLEAR_FIX = ("정정 추정(문구 삭제 확인", "정정 추정(직접생산 확인 요구 추가")
+
+
+MODEL_TOKEN = re.compile(r"(?<![A-Za-z0-9])[A-Z]{1,6}[-_ ]?\d{2,}[A-Z0-9-]*(?![A-Za-z0-9])")
+
+
+def new_model_tokens(prev_text: str, new_text: str) -> list[str]:
+    """새 차수에만 있는 모델 번호 같은 표기(다른 상표·모델로 바꿔 지정했을 수 있음 — 자동 종결하지 않는다)."""
+    old = set(MODEL_TOKEN.findall(prev_text or ""))
+    return sorted({t for t in MODEL_TOKEN.findall(new_text or "") if t not in old})
+
+
+def check_case(store: Store, c: dict, remote, *, now: datetime | None = None, record: bool = True,
+               auto_close: bool = False) -> dict:
+    """사건 하나를 재확인. 송부·확인중이면 상태를 옮기고, 그 밖의 상태면 확인 기록만 남긴다.
+    auto_close: 시정이 분명하면(CLEAR_FIX) '정정됨'으로 자동 종결(follow.auto_close)."""
     nid = c["nid"]
     no, base = c["biz_no"], c["base_order"]
+    new_text = prev_text = None
     rows = remote.orders(no)
     if rows is None:
         res = {"verdict": "확인불가", "close": None, "diff": None, "latest": None, "error": "검색 실패"}
@@ -927,6 +944,13 @@ def check_case(store: Store, c: dict, remote, *, now: datetime | None = None, re
         if c["status"] == "송부":
             store.transition(nid, "확인중", actor="verify", reason="첫 재확인")
             c = store.get(nid)
+        if auto_close and not res.get("close") and res.get("verdict", "").startswith(CLEAR_FIX):
+            fresh = new_model_tokens(prev_text or "", new_text or "")
+            if fresh:
+                res["note"] = (res.get("note") or "") + f"자동 종결 안 함: 새 차수에 새 모델 표기({', '.join(fresh[:3])}) — 사람 확인"
+            else:
+                res["close"] = "정정됨"
+                res["note"] = (res.get("note") or "") + "자동 종결: 시정 확인(follow.auto_close)"
         if c["status"] == "확인중" and res.get("close"):
             store.transition(nid, "종결", actor="verify", outcome=res["close"], reason=res["verdict"],
                              detail={"rows": rows, "note": res.get("note")})
@@ -935,7 +959,8 @@ def check_case(store: Store, c: dict, remote, *, now: datetime | None = None, re
     return res
 
 
-def verify(store: Store, nids: list[str] | None = None, *, limit: int = 20, remote=None, now=None) -> list[dict]:
+def verify(store: Store, nids: list[str] | None = None, *, limit: int = 20, remote=None, now=None,
+           auto_close: bool = False) -> list[dict]:
     """송부·확인중 사건(또는 지정한 사건)을 재확인. remote 를 주면 그것을 쓴다(시험용)."""
     todo = [store.get(n) for n in nids] if nids else store.list(ACTIVE)
     # 한 번도 확인 안 한 사건 → 오래전에 확인한 사건 순(앞의 사건이 계속 차례를 막지 않게)
@@ -948,7 +973,7 @@ def verify(store: Store, nids: list[str] | None = None, *, limit: int = 20, remo
     try:
         for c in todo:
             try:
-                r = check_case(store, c, remote, now=now)
+                r = check_case(store, c, remote, now=now, auto_close=auto_close)
             except Exception as e:  # noqa: BLE001 — 한 건 실패가 나머지를 막지 않게
                 r = {"verdict": "확인불가", "error": f"{type(e).__name__}: {e}"}
                 store.add_check(c["nid"], [], r["verdict"], result=r)  # 실패 사유도 이력으로 보존하고 다음 사건 진행
@@ -1130,7 +1155,9 @@ def cmd_reply(a):
 
 def cmd_verify(a):
     with open_store() as s:
-        res = verify(s, a.nid or None, limit=a.max)
+        from . import config
+
+        res = verify(s, a.nid or None, limit=a.max, auto_close=bool(config.load().follow.auto_close))
         if not res:
             print("확인할 사건이 없습니다.")
         for r in res:
@@ -1410,6 +1437,29 @@ def cmd_scan_revisions(a):
     print(f"→ {DATA / 'eval' / 'revision_pairs.md'} (검색 {len(st['checked'])}건, 쌍 {len(st['pairs'])}건)")
 
 
+def cmd_remind(a):
+    from . import config, follow
+
+    cfg = config.load()
+    with open_store() as s:
+        r = follow.run(s, cfg) if a.run else follow.plan(s, cfg)
+    if a.run:
+        print(r["_message"])
+    print("\n".join(follow.markdown(r)[2:]) or "재요청할 사건 없음")
+    for x in r.get("skipped") or []:
+        print(f"  건너뜀 {x['nid']}: {x['why']}")
+
+
+def cmd_remind_sent(a):
+    import getpass
+
+    from . import follow
+
+    with open_store() as s:
+        n = follow.mark_sent(s, a.nid, actor=f"human:{getpass.getuser()}", via=a.via)
+    print(f"{a.nid} 재요청 {n}차 송부 기록({a.via or '경로 미기재'}).")
+
+
 def cmd_close(a):
     import getpass
 
@@ -1472,6 +1522,13 @@ def main():
     s.add_argument("--max-search", type=int, default=800)
     s.add_argument("--max-fetch", type=int, default=30)
     s.set_defaults(fn=cmd_scan_revisions)
+    s = sub.add_parser("remind", help="재요청(리마인드) 대상 보기 — --run 이면 초안 작성·발송(발송 설정을 따름)")
+    s.add_argument("--run", action="store_true")
+    s.set_defaults(fn=cmd_remind)
+    s = sub.add_parser("remind-sent", help="직접 보낸 재요청 공문 기록")
+    s.add_argument("nid")
+    s.add_argument("--via", default="")
+    s.set_defaults(fn=cmd_remind_sent)
     s = sub.add_parser("close", help="정정 추정·문구 유지 사건을 사람이 확인하고 종결")
     s.add_argument("nid")
     s.add_argument("--outcome", required=True, choices=OUTCOMES)

@@ -16,7 +16,9 @@ def rows(store: C.Store, *, now: datetime | None = None, reply_days: int = 14) -
         checks = store.checks(c["nid"])
         check = checks[-1] if checks else {}
         diff = json.loads(check["diff"]) if check.get("diff") else None
-        replies = [h for h in store.history(c["nid"]) if h["action"] == "회신 기록"]
+        hist = store.history(c["nid"])
+        replies = [h for h in hist if h["action"] == "회신 기록"]
+        reminders = [h["action"] for h in hist if (h["action"] or "").startswith("리마인드")]
         sent = C.parse_dt(c.get("sent_at"))
         written_due = C.parse_dt(c.get("reply_due"))
         due = (written_due + timedelta(days=1, microseconds=-1) if written_due else
@@ -31,6 +33,8 @@ def rows(store: C.Store, *, now: datetime | None = None, reply_days: int = 14) -
             action = "변경 전후 원문 대조 후 시정 여부 확정"
         elif "문구 유지" in verdict:
             action = "문제 문구 유지 — 기관 회신 확인 및 추가 시정 요청 검토"
+        elif reminders and reminders[-1].endswith("초안(수동 송부 필요)"):
+            action = f"{reminders[-1].split(' 초안')[0]} 초안을 직접 보내고 `cases remind-sent {c['nid']} --via …`"
         elif overdue:
             action = "회신 기한 경과 — 기관 회신 확인"
         elif c["status"] not in C.ACTIVE:
@@ -43,6 +47,7 @@ def rows(store: C.Store, *, now: datetime | None = None, reply_days: int = 14) -
                     "checked_at": c.get("last_check") or "", "verdict": verdict, "error": c.get("check_error") or "",
                     "reply_due": due.strftime("%Y-%m-%d") if due else "", "reply_overdue": overdue,
                     "reply": replies[-1]["reason"] if replies else "", "reply_count": len(replies),
+                    "reminders": reminders,
                     "diff": C.format_diff(diff), "action": action,
                     "cmd": f"python -m g2b cases show {c['nid']}"})
     out.sort(key=lambda r: (r["status"].startswith("종결"), not bool(r["error"] or r["reply_overdue"] or "정정 추정" in r["verdict"]),
@@ -65,6 +70,8 @@ def markdown(items: list[dict]) -> list[str]:
             lines.append(f"- 회신 확인 예정일: {r['reply_due']}" + (" (기한 경과)" if r["reply_overdue"] else ""))
         if r["reply"]:
             lines.append(f"- 최근 회신: {r['reply']}")
+        if r.get("reminders"):
+            lines.append(f"- 재요청: {' → '.join(r['reminders'])}")
         lines += [f"  {line}" for line in r["diff"]]
         lines += [f"- 이력·근거: `{r['cmd']}`", ""]
     return lines

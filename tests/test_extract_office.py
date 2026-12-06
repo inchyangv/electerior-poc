@@ -1,4 +1,5 @@
 """오피스 형식 판별과 엑셀 읽기: xlsb, 기타 OOXML, openpyxl 이 못 읽는 xlsx."""
+import pytest
 import io
 import zipfile
 
@@ -52,3 +53,17 @@ def test_xlsx_fallback_failure_raises_original():
         assert "시트 XML" not in str(e)  # 대체 경로의 오류가 아니라 처음 오류를 낸다
     else:
         raise AssertionError("실패해야 함")
+
+
+@pytest.mark.skipif(not __import__("shutil").which("bsdtar"), reason="bsdtar 없음")
+def test_7z_archive_members_are_read(tmp_path):
+    import subprocess
+
+    from g2b import extract
+
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "규격서.txt").write_text("직접생산확인증명서를 소지한 자\n삼성전자 LS27A600")
+    arc = tmp_path / "a.7z"
+    subprocess.run(["bsdtar", "--format", "7zip", "-cf", str(arc), "-C", str(tmp_path / "in"), "규격서.txt"], check=True)
+    r = extract.extract_bytes(arc.read_bytes(), "첨부.7z")
+    assert r.kind == "7z" and not r.partial and "LS27A600" in r.all_text()
