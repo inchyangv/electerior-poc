@@ -517,16 +517,18 @@ def step_digest(store: C.Store, day: str, steps: list, ops_info: dict, cfg=None,
     return {"_status": st, "_message": f"{r['detail']} — {subject}", "subject": subject, "result": r["result"]}
 
 
-def step_verify(store: C.Store, limit: int = 20):
+def step_verify(store: C.Store, limit: int = 20, auto_close: bool = False):
     from . import prespec
 
     pre = prespec.verify(store)  # 사전규격 의견 ↔ 본 공고(로컬 데이터만)
     active = [c for c in store.list(C.ACTIVE) if c.get("kind") != prespec.KIND]
     if not active:
         return {"_message": f"확인할 사건 없음(사전규격 의견 {len(pre)}건 점검)", "results": [], "prespec": pre}
-    res = C.verify(store, [c["nid"] for c in active], limit=limit)
+    res = C.verify(store, [c["nid"] for c in active], limit=limit, auto_close=auto_close)
     bad = [r for r in res if r.get("error")]
-    return {"_status": "부분 실패" if bad else "성공", "_message": f"{len(res)}건 확인, 오류 {len(bad)}건", "results": res,
+    closed = [r for r in res if r.get("applied")]
+    return {"_status": "부분 실패" if bad else "성공",
+            "_message": f"{len(res)}건 확인, 종결 {len(closed)}건, 오류 {len(bad)}건", "results": res, "closed": closed,
             "prespec": pre}
 
 
@@ -653,6 +655,11 @@ def summary_md(day: str, started: str, steps: list[Step], store: C.Store, args, 
         for r in ver.data["results"]:
             L.append(f"- {r['nid']}: {r.get('verdict')}" + (f" → 종결({r['close']})" if r.get("applied") else "") + (f" {r.get('error')}" if r.get("error") else ""))
             L += ["  " + x for x in C.format_diff(r.get("diff"))]
+    rem = sd.get("재요청")
+    if rem and rem.data:
+        from . import follow
+
+        L += follow.markdown(rem.data)
     cnt = store.counts()
     from . import monitor
 
@@ -757,7 +764,13 @@ def _run(args) -> dict:
             steps.append(Step("수정 확인"))
             steps[-1].message = "--no-verify"
         else:
-            steps.append(run_step("수정 확인", step_verify, store, limit=int(run_cfg.verify_max)))
+            steps.append(run_step("수정 확인", step_verify, store, limit=int(run_cfg.verify_max),
+                                  auto_close=bool(full_cfg.follow.auto_close)))
+        from . import follow
+
+        steps.append(run_step("재요청", follow.run, store, getattr(args, "send_cfg", None) or full_cfg,
+                              transport_factory=getattr(args, "transport_factory", None),
+                              send_ok=not getattr(args, "no_send", False)))
         out_dir = Path(args.out) if getattr(args, "out", None) else DAILY
         out_dir.mkdir(parents=True, exist_ok=True)
         col = steps[0]

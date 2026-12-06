@@ -87,11 +87,24 @@ class RunCfg:
 
 
 @dataclass
+class FollowCfg:
+    """송부 뒤 후속 조치: 시정되지 않으면 재요청(리마인드), 시정이 분명하면 자동 종결."""
+    remind: bool = True                # 리마인드 초안을 만들고, 발송이 켜져 있고 처음 공문을 이메일로 보냈으면 같은 주소로 보낸다
+    remind_after_days: int = 7         # 송부 뒤 며칠 지나도 미수정이면 1차 재요청
+    remind_interval_days: int = 7      # 재요청 사이 간격
+    remind_max: int = 2                # 재요청 최대 횟수
+    remind_min_hours: float = 48       # 입찰 마감까지 남은 시간이 이보다 짧으면 재요청하지 않는다(지방중기청 신고 검토로)
+    skip_if_reply: bool = True         # 기관 회신이 기록된 사건은 자동 재요청하지 않는다(사람이 판단)
+    auto_close: bool = True            # 수정 확인에서 시정이 분명하면(문구 삭제·직접생산 요구 추가, 다른 지정 없음) 자동 종결
+
+
+@dataclass
 class Config:
     sender: Sender = field(default_factory=Sender)
     letter: LetterCfg = field(default_factory=LetterCfg)
     send: SendCfg = field(default_factory=SendCfg)
     run: RunCfg = field(default_factory=RunCfg)
+    follow: FollowCfg = field(default_factory=FollowCfg)
     path: str = ""
 
     def sender_missing(self) -> list[str]:
@@ -247,7 +260,7 @@ def load(path: str | Path | None = None, env: dict | None = None) -> Config:
             send.agency_domains = {str(k): ([str(x).lower() for x in v] if isinstance(v, list) else [str(v).lower()])
                                    for k, v in (sd.get("agency_domains") or {}).items()}
             cfg = Config(sender=_pick(Sender, raw.get("sender")), letter=_pick(LetterCfg, raw.get("letter")),
-                         send=send, run=_pick(RunCfg, raw.get("run")), path=str(p))
+                         send=send, run=_pick(RunCfg, raw.get("run")), follow=_pick(FollowCfg, raw.get("follow")), path=str(p))
     _apply_env(cfg, os.environ if env is None else env)
     cfg.send.channel = (cfg.send.channel or "resend").strip().lower()
     cfg.send.env_error = ENV_ERROR

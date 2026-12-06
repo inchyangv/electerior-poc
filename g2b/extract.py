@@ -10,7 +10,7 @@ from __future__ import annotations
 # 파싱 결과 캐시(data/parse_cache)의 버전. 추출 결과(텍스트·오류·skipped·partial)가 달라지는 수정을 하면
 # 이 값을 바꾼다. 바꾸면 다음 실행에서 공고 전체를 다시 파싱한다(수천 건이면 2시간 이상).
 # 로그·주석·성능처럼 결과가 같은 수정에는 바꾸지 않는다. g2b/ocr.py 의 OCR 결과 변경도 여기서 올린다.
-PARSER_VERSION = "2026-12-04"  # xlsb 인식·읽기, 기타 OOXML 을 압축으로 풀지 않음, xlsx XML 직접 읽기 대체
+PARSER_VERSION = "2026-12-06"  # 7z·rar 압축(bsdtar) 풀기 — 12-04: xlsb·기타 OOXML·xlsx XML 대체
 
 import contextvars
 import io
@@ -102,6 +102,9 @@ def sniff(data: bytes, name: str = "") -> str:
         if "[Content_Types].xml" in names:
             return "ooxml"  # 그 밖의 오피스 문서(vsdx 등). 압축으로 풀지 않고 파일 하나로 센다
         return "zip"
+    for magic, kind in ARCHIVE_MAGIC:
+        if data.startswith(magic):
+            return kind
     if data[:5] == b"%PDF-":
         return "pdf"
     for magic, kind in _IMAGE_MAGIC:
@@ -702,6 +705,26 @@ def _zip_name(info: zipfile.ZipInfo) -> str:
     return info.filename
 
 
+ARCHIVE_MAGIC = ((b"7z\xbc\xaf\x27\x1c", "7z"), (b"Rar!\x1a\x07", "rar"))
+
+
+def _bsdtar_members(data: bytes, kind: str) -> tuple[list[tuple[str, bytes]], bool]:
+    """7z·rar 를 bsdtar(libarchive, macOS 기본 포함)로 임시 폴더에 풀어 (이름, 바이트) 목록과 일부 실패 여부를 돌려준다.
+    bsdtar 는 기본값으로 절대 경로·'..' 경로를 풀지 않는다(경로 탈출 방지)."""
+    tool = shutil.which("bsdtar")
+    if not tool:
+        raise ValueError(f"{kind} 압축을 풀 도구(bsdtar)가 없음")
+    with tempfile.TemporaryDirectory() as td:
+        arc, out = Path(td) / f"a.{kind}", Path(td) / "x"
+        arc.write_bytes(data)
+        out.mkdir()
+        r = subprocess.run([tool, "-xf", str(arc), "-C", str(out)], capture_output=True, timeout=180)
+        files = sorted(p for p in out.rglob("*") if p.is_file())
+        if r.returncode != 0 and not files:
+            raise ValueError(f"{kind} 풀기 실패: {r.stderr.decode(errors='replace').strip()[:200]}")
+        return [(str(p.relative_to(out)), p.read_bytes()) for p in files], r.returncode != 0
+
+
 def extract_bytes(data: bytes, name: str = "", depth: int = 0) -> ExtractResult:
     if depth == 0 or _BUDGET.get() is None:
         token = _BUDGET.set({"bytes": 0, "members": 0})
@@ -738,6 +761,27 @@ def _extract_bytes(data: bytes, name: str = "", depth: int = 0) -> ExtractResult
                         continue
                     res.children.append(extract_bytes(z.read(info), mname, depth + 1))
             if any(c.partial or c.error for c in res.children):
+                res.partial = True
+                res.note = (res.note + " " if res.note else "") + "일부 멤버를 읽지 못함"
+        elif res.kind in ("7z", "rar"):
+            if depth >= MAX_DEPTH:
+                raise ValueError("압축 중첩 한도 초과")
+            budget = _BUDGET.get()
+            members, broken = _bsdtar_members(data, res.kind)
+            for mname, mdata in members:
+                budget["members"] += 1
+                if budget["members"] > MAX_MEMBERS:
+                    res.partial = True
+                    res.children.append(ExtractResult(name=mname, error=f"멤버 수 상한({MAX_MEMBERS})을 넘어 읽지 않음"))
+                    continue
+                try:
+                    _charge(len(mdata), f"{res.kind} 멤버 {mname}")
+                except ValueError as e:
+                    res.partial = True
+                    res.children.append(ExtractResult(name=mname, error=str(e)))
+                    continue
+                res.children.append(extract_bytes(mdata, mname, depth + 1))
+            if broken or any(c.partial or c.error for c in res.children):
                 res.partial = True
                 res.note = (res.note + " " if res.note else "") + "일부 멤버를 읽지 못함"
         elif res.kind in DRAWING_EXT:
