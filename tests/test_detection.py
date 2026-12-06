@@ -376,3 +376,29 @@ def test_lighting_notice_not_classified_as_regulation():
     assert detect.classify_doc("붙임1. 전자입찰공고문(공원등-LED가로등 및 보안등기구).hwpx", "입찰공고") != "regulation"
     assert detect.classify_doc("법인등기부등본.pdf", "x") == "regulation"
     assert detect.SME_ONLY.search("○ 제한경쟁입찰(중소기업자 제한), 총액입찰")
+
+
+def test_m_blind1204_sme_disabled_and_title_exceptions():
+    pub = {"public": True, "kind": "지방자치단체", "reason": ""}
+    for body in ["소기업·소상공인 지원을 위한 특별조치법 제2조에 따른 소기업(소상공인) 확인서를 소지한 업체",
+                 "수의계약 사유: 추정가격 2천만원초과 1억원이하(소기업, 소상공인)계약",
+                 "다.「중소기업기본법」제2조2항에 따른 소기업 또는「소상공인기본법」제2조에 따른 소상공인",
+                 "계약방법 1인 견적 수의계약(장애인생산품판매시설 계약 대행)"]:
+        assert not _m(pub, body=body + " " + "가" * 6000)[0], body
+    for title in ["태양광발전장치(PV) 구입 납품 대상 업체 선정을 위한 가상입찰 공고",
+                  "[의료기기] 환자감시장치 구매(중기간 제한 완화)"]:
+        f = detect.Finding()
+        assert not detect.m_candidate(f, ["x(1)"], 1e8, "가" * 6000, title, pub)[0], title
+
+
+def test_training_institution_is_not_public():
+    from g2b import institution
+    r = institution.classify({"dminsttNm": "강사용기관"})
+    assert r["public"] is False and "모의" in r["kind"]
+
+
+@pytest.mark.parametrize("reason", ["지방계약법 시행령 제25조제1항제6호 나목 농공단지 직접생산 수의계약", "농공단지 직접생산",
+                                    "국가계약법시행령 제26조제1항제3호 가목", "지방자치단체를 당사자로 하는 계약에 관한 법률 시행령 제25조제1항제6호나목"])
+def test_m_other_law_suui_reasons_are_exceptions(reason):
+    assert detect.suui_exception("수의계약 사유: " + reason)
+    assert not detect.suui_exception("수의계약 사유: 추정가격 2천만원 이하 소액(제26조제1항제5호)")

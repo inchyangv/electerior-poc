@@ -286,6 +286,9 @@ def _decide(name: str, meta: dict) -> tuple[bool | None, str | None, str, list[s
     nara = NARA_TYPES.get(it) or meta.get("instTypeNm") or ""
     if nara:
         R.append(f"나라장터 소관구분: {nara}({it})")
+    # 나라장터 교육·실습용 모의 기관(공고번호 T 로 시작). 실제 구매가 아니다 — 2026-12-04 블라인드 표본 오탐 3건
+    if re.fullmatch(r"강사용\s*기관|교육용\s*기관|실습용\s*기관", name or ""):
+        return False, "기타", "교육용 모의 기관", R + ["나라장터 교육·실습용 모의 공고 — 실제 수요기관 아님"], "name"
     if re.fullmatch(r"각\s*수요기관", name or ""):
         return None, None, "다수 수요기관", R + ["조달청 단가계약 등 수요기관 미특정"], "name"
     hit = match_list(name)

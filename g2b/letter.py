@@ -354,9 +354,38 @@ def dept_head(dept: str) -> str:
     return "계약업무담당과장"
 
 
+# 지방중소벤처기업청: 발주기관 소재지 관할(공공구매제도 운영요령 제14조의2제2항·제37조의2제1항).
+# 공공구매제도 위반 시정요구 사무는 성장지원과(1급지 청), 성장지원과가 없는 2급지 청은 지역정책과
+# (중소벤처기업부와 그 소속기관 직제 시행규칙 제13조제3항·제4항제15호, 별표 1). 2026-12-04 law.go.kr 현행본 확인.
+# 제주 소재 기관은 어느 청 관할에도 없다 — 중기부 판로정책과에 확인한다.
+_SME_REGIONS = [  # (기관명 앞 지역명, 청 이름, 1급지)
+    (r"서울", "서울", True), (r"부산", "부산", True), (r"대구|경상북도|경북", "대구경북", True),
+    (r"광주|전라남도|전남", "광주전남", True), (r"경기", "경기", True), (r"인천", "인천", False),
+    (r"대전|세종", "대전세종", False), (r"울산", "울산", False), (r"강원", "강원", False),
+    (r"충청북도|충북", "충북", False), (r"충청남도|충남", "충남", False), (r"전라북도|전북", "전북", False),
+    (r"경상남도|경남", "경남", False),
+]
+_REGION_TAIL = r"(?:특별시|광역시|특별자치시|특별자치도|통합특별시|도|교육청|\s|$)"
+
+
+def sme_office(agency: str) -> tuple[str, str] | None:
+    """(수신자명, 처리 과장) 또는 None(소재지를 이름으로 정할 수 없음). 기관명이 시·도 이름으로 시작할 때만 정한다
+    — '충남대학교'(대전 소재)처럼 지역명이 학교·법인 이름의 일부인 경우는 추정하지 않는다."""
+    a = re.sub(r"^\s+", "", agency or "")
+    if re.match(r"제주" + _REGION_TAIL, a):
+        return None
+    if re.match(r"전남광주통합특별시", a):
+        return "광주전남지방중소벤처기업청장", "성장지원과장"
+    for pat, office, first in _SME_REGIONS:
+        if re.match(rf"(?:{pat}){_REGION_TAIL}", a):
+            return f"{office}지방중소벤처기업청장", "성장지원과장" if first else "지역정책과장"
+    return None
+
+
 def _recipient(to: str, agency: str, ci: dict, opts: dict) -> str:
     if to == "sme":
-        return "관할 지방중소벤처기업청장(공공구매업무담당과장)"
+        hit = sme_office(agency)
+        return f"{hit[0]}({hit[1]})" if hit else "관할 지방중소벤처기업청장(공공구매업무담당과장)"
     dept = opts["letter"]["recipient_dept"]
     if not dept:
         same = not ci.get("inst") or ci.get("inst") == agency
@@ -587,6 +616,13 @@ def review_memo(nid: str, v: dict, *, local: bool, basis: str, contact_info: dic
     agency = m.get("dminsttNm") or m.get("ntceInsttNm") or ""
     L.append(f"- [ ] 수신란 '{_recipient('agency', agency, contact_info, opts)}' — 기관장 직위와 처리 부서를 기관 누리집에서 확인한다"
              " (기관명에서 규칙으로 만든 것. 고정하려면 [letter] recipient_dept).")
+    so = sme_office(agency)
+    L.append("- [ ] 지방중기청 신고(--to sme) 수신: "
+             + (f"{so[0]}({so[1]}) — 수요기관명의 시·도로 정했다. 실제 소재지가 다르면 고친다."
+                if so else "수요기관명으로 소재지를 정하지 못했다. 소재지 관할 지방중기청(1급지 성장지원과, 2급지 지역정책과)을 찾아 적는다"
+                           " — 제주 소재면 중기부 판로정책과에 확인.")
+             + " 상표 지정 자체는 판로지원법 위반이 아니므로 지방중기청에는 경쟁제품(M) 건을 보내고,"
+               " 상표 지정은 수요기관 시정 요청이나 조달청 '수요기관 불법부당 신고센터'로 보낸다.")
     refs = [x.split("  ", 1)[1] for x in contact_lines(contact_info)]
     L.append(f"- [ ] 수신처 담당: {' / '.join(refs) or '(상세 응답에 없음 — 기관 누리집에서 확인)'}")
     if recipient is not None:
