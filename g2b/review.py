@@ -101,8 +101,7 @@ def approve(store: C.Store, nid: str, *, reviewer: str, reason: str = "", cfg: _
         raise C.TransitionError(scope.OUTSIDE)
     if v and v.get("grade") in letter.TYPE_BY_GRADE and c.get("kind") != "사전규격 의견":
         try:  # 문서번호·회신 기한과 현재 근거를 넣는다. 실패한 초안은 승인하지 않는다.
-            targets = ("agency", "sme") if v.get("grade") == "M" else ("agency",)
-            p = letter.write_letters(nid, v, targets, cfg, docno=docno)
+            p = letter.write_letters(nid, v, letter.targets_for(v.get("grade"), cfg), cfg, docno=docno)
             store.set(nid, letter_dir=p["dir"])
             C.sync_draft_evidence(store, nid, Path(p["dir"]))
         except Exception as e:  # noqa: BLE001
@@ -180,6 +179,15 @@ def approve_and_maybe_send(store: C.Store, nid: str, *, reviewer: str, cfg: _con
     opts = send_options(store, nid, cfg, findings)
     c2 = approve(store, nid, reviewer=reviewer, reason=reason, cfg=cfg, findings=findings)
     L = [f"  → 승인. 문서번호 {c2.get('docno') or '(빈칸)'}"]
+    if getattr(cfg.letter, "route", "report") == "report" and not send_now:
+        folder = c2.get("letter_dir") or f"data/letters/{nid}"
+        L += [f"  다음(신고 경로): ① 조달청 신고센터(자체조달 불법사항, 본인인증)에 {folder}/report_pps.txt 내용을 붙여 넣고 "
+              "letter_pps.docx·근거 파일 첨부",
+              f"     ② 신고 후 기록: python -m g2b cases sent {nid} --via 조달청신고 --yes"]
+        if c2.get("grade") == "M":
+            L.append("     ③ M 건은 월요일 지방중기청 묶음 신고서에 자동 포함(python -m g2b sme-batch --list)")
+        L.append(f"     (기관에 직접 보내려면 python -m g2b send --nid {nid} 또는 letter_agency.docx 를 문서24로)")
+        return L
     if send_now and opts["can_send"]:
         if opts["redirect"]:
             L.append(f"  ※ 시험 수신 전환 중: 실제로는 {_config.mask('to', opts['redirect'])} 로만 가고 사건 상태는 '승인' 그대로입니다.")

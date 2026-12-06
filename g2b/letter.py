@@ -48,6 +48,11 @@ LAW = {
         "공공기관의 장은 중소기업자간 경쟁의 방법으로 제품조달계약을 체결하려면 그 중소기업자의 직접생산 여부를 확인하여야 합니다. "
         "직접생산 확인을 받은 중소기업이 타사 완제품을 납품하면 같은 법 제11조제2항제3호에 따라 직접생산 확인이 취소됩니다.",
     ),
+    "pps": (
+        "「전자조달의 이용 및 촉진에 관한 법률」 제13조제2항",
+        "조달청장은 전자조달시스템 또는 자체전자조달시스템을 이용한 수요기관의 입찰 공고 또는 계약 사항에 관계 법령 해석의 오류 등 "
+        "잘못이 있음을 인지한 경우 해당 수요기관의 장 또는 계약담당자에게 이에 대한 수정 또는 변경을 요청할 수 있습니다.",
+    ),
     "compete": (
         "「중소기업제품 구매촉진 및 판로지원에 관한 법률」 제7조제1항",
         "공공기관의 장은 경쟁제품에 대하여는 대통령령으로 정하는 특별한 사유가 없으면 중소기업자만을 대상으로 하는 제한경쟁 또는 "
@@ -292,6 +297,39 @@ def fmt_date(d: date) -> str:
     return f"{d.year}. {d.month}. {d.day}."
 
 
+def targets_for(grade: str, cfg: _config.Config | None = None) -> tuple:
+    """만들 초안 종류. report(기본): 조달청 신고서 + 기관 공문(선택용) + M 이면 지방중기청 신고서."""
+    route = getattr(getattr(cfg, "letter", None), "route", "report") if cfg is not None else "report"
+    base = ("pps", "agency") if route == "report" else ("agency",)
+    return base + (("sme",) if grade == "M" else ())
+
+
+def pps_form(nid: str, v: dict, cfg: _config.Config, letter_text: str) -> str:
+    """조달청 수요기관 불법부당 신고센터(자체조달 불법사항 신고) 웹 양식에 붙여 넣을 평문.
+    양식: https://cocp.g2b.go.kr:8643/unfair/dclrt2/dclrtIndvdlInfoCheck.do?srchDecType=0006&srchUnfairTyCd=4002
+    (휴대전화·공동인증서 본인인증 뒤 입력 — 자동 제출하지 않는다)"""
+    m = v.get("meta") or {}
+    no, order = nid.rsplit("-", 1)
+    body = letter_text.split(RULE, 1)[1] if RULE in letter_text else letter_text
+    body = body.split("  끝.")[0].strip() + "  끝."
+    s = cfg.sender
+    return "\n".join([
+        "■ 조달청 수요기관 불법부당 신고센터 — 자체조달 불법사항 신고(실명)",
+        "  양식: https://cocp.g2b.go.kr:8643/unfair/dclrt2/dclrtIndvdlInfoCheck.do?srchDecType=0006&srchUnfairTyCd=4002",
+        "  본인인증(휴대전화·범용공동인증서) 뒤 아래 내용을 붙여 넣고, 증거로 letter_pps.docx 와 attachments/ 의 근거 파일을 첨부한다.",
+        "  우편·방문: 대전광역시 서구 청사로 189 3동 조달청 구매협력과장(정해진 서식 사용), 문의 070-4056-7692",
+        "",
+        f"[신고인] {s.org or '(기관·단체명)'} / {s.name or '(대표자)'} / 담당 {s.person or '(성명)'} / {s.phone or '(전화)'} / {s.email or '(이메일)'} / {s.address or '(주소)'}",
+        f"[신고 대상 기관] {m.get('dminsttNm') or ''} (공고기관: {m.get('ntceInsttNm') or ''})",
+        f"[공고번호] {no} (차수 {order})",
+        f"[공고명] {m.get('bidNtceNm') or ''}",
+        f"[제목] 수요기관 자체조달 불법사항 신고 — {m.get('bidNtceNm') or ''}",
+        "[신고 내용]",
+        body,
+        "",
+    ])
+
+
 def draft_fingerprint(v: dict, cfg: _config.Config) -> str:
     from dataclasses import asdict
     from . import evidence
@@ -365,6 +403,13 @@ _SME_REGIONS = [  # (기관명 앞 지역명, 청 이름, 1급지)
     (r"충청북도|충북", "충북", False), (r"충청남도|충남", "충남", False), (r"전라북도|전북", "전북", False),
     (r"경상남도|경남", "경남", False),
 ]
+_SME_CITIES = [  # 지사·사무소 이름에 흔한 시(소재 도로 연결)
+    (r"수원|성남|분당|고양|용인|부천|안산|안양|화성|평택|의정부|파주|김포|시흥|광명|남양주|하남|이천", "경기", True),
+    (r"춘천|원주|강릉|속초|동해|삼척", "강원", False), (r"청주|충주|제천", "충북", False),
+    (r"천안|아산|논산|공주|보령|서산|당진", "충남", False), (r"전주|군산|익산|정읍|남원|김제|새만금", "전북", False),
+    (r"목포|여수|순천|나주|광양", "광주전남", True), (r"포항|경주|구미|안동|김천|영주|상주", "대구경북", True),
+    (r"창원|진주|김해|양산|통영|거제|사천", "경남", False),
+]
 _REGION_TAIL = r"(?:특별시|광역시|특별자치시|특별자치도|통합특별시|도|교육청|\s|$)"
 
 
@@ -379,10 +424,24 @@ def sme_office(agency: str) -> tuple[str, str] | None:
     for pat, office, first in _SME_REGIONS:
         if re.match(rf"(?:{pat}){_REGION_TAIL}", a):
             return f"{office}지방중소벤처기업청장", "성장지원과장" if first else "지역정책과장"
+    # 공공기관 지사·본부: '한국농어촌공사 충남지역본부 논산지사'처럼 지역명(시·도 또는 주요 시)이 본부·지사 표지와 붙은 경우.
+    # 낱말마다 걸리는 지역을 보고, 가장 뒤(가장 하위 조직) 낱말이 한 지역만 가리키면 그 지역으로 본다. '부산울산경남'처럼
+    # 한 낱말에 여러 지역이 걸리면 추정하지 않는다.
+    tail = r"(?=(?:지역|지방)?(?:본부|지사|지원|지청|사무소|센터|지부|사업단|분원|관리청|국토관리|공항|박물관|도시)|\s|$)"
+    for word in reversed(a.split()):
+        hits = {(office, first) for pat, office, first in _SME_REGIONS + _SME_CITIES
+                if re.search(rf"(?<![가-힣])(?:{pat}){tail}", word)}
+        if len(hits) == 1:
+            office, first = hits.pop()
+            return f"{office}지방중소벤처기업청장", "성장지원과장" if first else "지역정책과장"
+        if len(hits) > 1:
+            return None
     return None
 
 
 def _recipient(to: str, agency: str, ci: dict, opts: dict) -> str:
+    if to == "pps":  # 수요기관 불법부당 신고센터 — 자체조달 불법사항(구매협력과), 우편·방문 접수처와 같음
+        return "조달청장(구매협력과장)"
     if to == "sme":
         hit = sme_office(agency)
         return f"{hit[0]}({hit[1]})" if hit else "관할 지방중소벤처기업청장(공공구매업무담당과장)"
@@ -464,14 +523,19 @@ def _compose(nid: str, v: dict, to: str, cfg: _config.Config | None, *, contact_
     L.append("")
     L.append(f"수신  {_recipient(to, agency, ci, opts)}")
     L.append("(경유)")
-    if to == "sme":
+    if to == "pps":
+        L.append(f"제목  수요기관 자체조달 불법사항 신고({agency} — {m.get('bidNtceNm', '')})")
+    elif to == "sme":
         L.append(f"제목  공공기관 입찰공고의 중소기업제품 구매 관련 법령 위반 의심 사항 신고({agency})")
     else:
         L.append(f"제목  입찰공고 직접생산 관련 확인 및 시정 요청({m.get('bidNtceNm', '')})")
     L.append(RULE)
 
     # ---- 본문: 1. 취지 2. 대상 공고 3. 확인된 사항 4. 관계 법령 5. 요청 사항
-    if to == "sme":
+    if to == "pps":
+        intro = ("아래 수요기관의 입찰공고에서 관계 법령에 맞지 않는 것으로 보이는 사항을 확인하여 신고하오니, "
+                 "「전자조달의 이용 및 촉진에 관한 법률」 제13조제2항에 따라 해당 수요기관에 수정 또는 변경을 요청하여 주시기 바랍니다.")
+    elif to == "sme":
         intro = ("아래 입찰공고에서 관계 법령에 맞지 않는 것으로 보이는 사항을 확인하여 신고하오니, "
                  "「중소기업제품 구매촉진 및 판로지원에 관한 법률」 제21조에 따라 해당 공공기관에 대한 "
                  "개선 권고 등 필요한 조치를 하여 주시기 바랍니다.")
@@ -512,17 +576,20 @@ def _compose(nid: str, v: dict, to: str, cfg: _config.Config | None, *, contact_
         L += _items(lv, subs) if subs else []
 
     L.append("4. 관계 법령")
-    L += _items(1, [f"{LAW[k][0]}: {LAW[k][1]}" for k in law_keys])
+    L += _items(1, [f"{LAW[k][0]}: {LAW[k][1]}" for k in (law_keys + ["pps"] if to == "pps" else law_keys)])
 
     L.append("5. 요청 사항")
-    if to == "sme":
+    if to == "pps":
+        req = ["해당 수요기관에 대한 사실 확인과 입찰공고 수정·변경 요청(입찰 마감 전 처리 요망)",
+               "처리 결과 통지(신고인 연락처는 아래 결문 참조)"]
+    elif to == "sme":
         req = ["해당 공공기관에 대한 사실 확인 및 개선 권고", "처리 결과 회신"]
     elif grade == "M":
         req = ["중소기업자간 경쟁입찰 및 직접생산 확인을 적용하여 정정공고하거나, 예외 사유에 해당하는 경우 그 근거를 회신하여 주시기 바랍니다."]
     else:
         req = ["특정 상표·모델 지정을 삭제하고 성능·규격 기준으로 정정공고하여 주시기 바랍니다.",
                "특정 제품이 반드시 필요한 사유가 있는 경우 그 근거를 회신하여 주시기 바랍니다."]
-    if to != "sme":
+    if to not in ("sme", "pps"):
         dl = fmt_date(t + timedelta(days=int(cfg.letter.reply_days))) if cfg.letter.reply_days else "(    .   .   .)"
         req.append(f"회신 기한: {dl}")
     # 민원처리법: 문서(전자문서 포함) 신청은 접수를 거부할 수 없고(제8조·제9조) 결과는 문서로 통지(제27조).
@@ -1118,6 +1185,9 @@ def write_letters(nid: str, v: dict, targets=("agency",), cfg: _config.Config | 
             if _write_docx(body, tmp / f"letter_{to}.docx", font=font):
                 produced.append(f"letter_{to}.docx")
                 paths["docx"].append(str(folder / f"letter_{to}.docx"))
+            if to == "pps":
+                (tmp / "report_pps.txt").write_text(pps_form(nid, v, cfg, body))
+                produced.append("report_pps.txt")
         deadline = clean_html((detail.get("dmItemMap") or {}).get("slprRcptDdlnDt"))
         try:
             from . import recipients
@@ -1166,7 +1236,8 @@ def write_letters(nid: str, v: dict, targets=("agency",), cfg: _config.Config | 
 def main():
     ap = argparse.ArgumentParser(prog="g2b letter", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("nid")
-    ap.add_argument("--to", choices=["agency", "sme", "both"], default="agency")
+    ap.add_argument("--to", choices=["agency", "sme", "pps", "both", "all"], default="all",
+                    help="all: 설정 경로(route)대로 / both: 기관+지방중기청 / pps: 조달청 신고서")
     ap.add_argument("--findings", default=str(DATA / "findings_g2b.json"))
     ap.add_argument("--config", default=None, help="config.toml 경로(기본: 저장소 루트)")
     a = ap.parse_args()
@@ -1182,8 +1253,9 @@ def main():
         docno = cases.get_docno(a.nid) or ""
     except Exception:  # noqa: BLE001 — 사건 대장이 없어도 초안은 만든다
         pass
-    targets = ("agency", "sme") if a.to == "both" else (a.to,)
-    p = write_letters(a.nid, f[a.nid], targets, _config.load(a.config), docno=docno)
+    cfg = _config.load(a.config)
+    targets = (targets_for(f[a.nid].get("grade"), cfg) if a.to == "all" else ("agency", "sme") if a.to == "both" else (a.to,))
+    p = write_letters(a.nid, f[a.nid], targets, cfg, docno=docno)
     for x in p["letters"] + p["docx"] + [p["review"]]:
         print(x)
     for at in p["attachments"]:
