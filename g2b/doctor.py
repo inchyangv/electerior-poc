@@ -139,6 +139,19 @@ def check_settings(r: Report, cfg: _config.Config):
 
     if not sc.enabled:
         r.add(OK, "발송: 상태", "꺼짐(send.enabled=false)")
+        todo = [f"채널 {sc.channel}: " + ", ".join(m) for m in [channel_missing(cfg)] if m]
+        if testing_sender(cfg):
+            todo.append("보내는 주소가 @resend.dev — 실제 발송 전 인증한 도메인 주소로")
+        miss = cfg.sender_missing()
+        if miss:
+            todo.append("발신 정보(.env G2B_SENDER_*): " + ", ".join(miss))
+        r.add(OK if not todo else WARN, "발송: 켜기 전 준비",
+              "모두 됨 — 시험 전환(G2B_SEND_REDIRECT_TO)을 넣고 [send] enabled = true" if not todo else " / ".join(todo))
+        f = cfg.follow
+        r.add(OK, "후속: 재요청·자동 종결",
+              (f"재요청 송부 {f.remind_after_days}일 뒤·간격 {f.remind_interval_days}일·최대 {f.remind_max}회" if f.remind else "재요청 꺼짐")
+              + (" · 시정 분명하면 자동 종결" if f.auto_close else " · 자동 종결 꺼짐")
+              + " — 발송이 꺼져 있으면 재요청은 초안만")
     else:
         miss = channel_missing(cfg)
         r.add(BAD if miss else OK, "발송: 채널", f"{sc.channel}" + (f" — 빠짐: {', '.join(miss)}" if miss else " 준비됨"))
