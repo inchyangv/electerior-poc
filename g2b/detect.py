@@ -698,7 +698,23 @@ SME_ONLY = re.compile(r"소기업\s*(?:또는|및|·|ㆍ|,)\s*소상공인[^.\n]
 M_NOT_GOODS = re.compile(r"공급\s*인증서|(?<![A-Za-z])REC(?![A-Za-z])|배출권")  # 재생에너지 공급인증서 등 무형 권리
 M_PRIVATE_AGENT = re.compile(r"민간\s*대행|민간\s*보조|보조\s*사업자|(?:계약|입찰)\s*대행")  # 보조사업 대행: 실제 구매자는 민간
 # 모든 공고에 붙는 공통 규정 문서(예외 문구를 일반론으로 담고 있어 M 예외 판단에서 뺀다)
-GENERIC_RULE_DOC = re.compile(r"(?:^|/)규정_|일반\s*조건|계약\s*예규|집행\s*기준|연금\s*보험료|청렴\s*계약|입찰\s*유의서")
+# '관련규정_….7z' 처럼 나라장터가 붙이는 공통 규정 묶음도 같다(2026-12-06: 그 안의 품질관리 특수조건(조달청지침)의
+# '성능인증' 일반론이 예외로 잡혀 M 1건을 놓침). 묶음 밖의 '…(조달청지침)' 특수조건은 공고마다 달라 남긴다.
+GENERIC_RULE_DOC = re.compile(r"(?:^|/)(?:관련\s*)?규정_|일반\s*조건|계약\s*예규|집행\s*기준|연금\s*보험료|청렴\s*계약|입찰\s*유의서")
+# 나라장터 '관련규정_{법}_수의({사유})_…' 묶음 이름의 사유. 묶음 안 지침 본문은 일반론이라 빼지만 이 사유는 공고의 실제 계약 방식이다.
+RULE_BUNDLE = re.compile(r"(?:^|/)관련\s*규정_[^/]*?수의\s*\(([^)/]{1,30})\)")
+BUNDLE_EXEMPT = re.compile(r"우수|성능\s*인증|신제품|\bNEP\b|\bNET\b|혁신|기술\s*개발|중증|장애인|사회적|보훈|특허|신기술")
+
+
+def rule_bundle_exemption(docs) -> str:
+    """관련규정 묶음 이름의 수의계약 사유가 경쟁제품 예외(우수제품·성능인증 등)면 그 사유. 아니면 ""."""
+    for n, _ in docs or ():
+        m = RULE_BUNDLE.search(n or "")
+        if m and BUNDLE_EXEMPT.search(m.group(1)):
+            return m.group(1)
+    return ""
+
+
 M_MIN_PRICE = 10_000_000
 M_MIN_BODY = 5000
 
@@ -805,6 +821,9 @@ def m_candidate(f: Finding, comp: list[str], price: float, body: str, title: str
     ex_body = body if docs is None else " ".join(t for n, t in docs if t and not GENERIC_RULE_DOC.search(n))
     if M_EXEMPT.search(ex_body):
         return False, "우선구매 대상 등 예외 문구"
+    bundle = rule_bundle_exemption(docs)
+    if bundle:
+        return False, f"수의계약 사유가 경쟁제품 예외에 해당할 수 있음(관련규정 묶음 '{bundle}')"
     ex = suui_exception(ex_body)
     if ex:
         return False, f"수의계약 사유가 경쟁제품 예외에 해당할 수 있음({ex})"

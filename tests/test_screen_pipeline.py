@@ -178,3 +178,18 @@ def test_screen_passes_model_only_spec_with_empty_brand(monkeypatch):
                        "file": "내역서.xlsx", "quote": "벽걸이형 냉난방기"})
     monkeypatch.setattr(llm_judge, "call_structured", lambda *a, **k: (raw2, {"seconds": 1}))
     assert not screen.screen("N", f, [("내역서.xlsx", "벽걸이형 냉난방기 5대")])["pass"]
+
+
+def test_llm_order_prefers_nearer_deadline_within_same_grade(monkeypatch):
+    from datetime import datetime, timedelta
+
+    from g2b import cases, cli
+
+    now = datetime.now()
+    dl = {"A-000": now + timedelta(days=10), "B-000": now + timedelta(days=1), "C-000": now - timedelta(days=1),
+          "D-000": now + timedelta(days=20)}
+    monkeypatch.setattr(cases, "local_deadline", lambda nid: dl[nid].strftime("%Y-%m-%d %H:%M"))
+    v = {"grade": "A", "institution": {"public": True, "basis": "list"}}
+    vm = {"grade": "M", "institution": {"public": True, "basis": "list"}}
+    items = [("A-000", v), ("B-000", v), ("C-000", v), ("D-000", vm)]
+    assert [n for n, x in sorted(items, key=lambda x: cli._llm_order(*x))] == ["B-000", "A-000", "D-000", "C-000"]

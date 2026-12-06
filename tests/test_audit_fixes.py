@@ -1,4 +1,4 @@
-"""codex 감사(docs/감사_codex_2026-11-30.md) 항목별 회귀 시험. 실제 네트워크·메일 없음(SMTP·HTTP 가짜)."""
+"""codex 감사(docs/기록/감사_codex_2026-11-30.md) 항목별 회귀 시험. 실제 네트워크·메일 없음(SMTP·HTTP 가짜)."""
 import json
 import os
 import smtplib

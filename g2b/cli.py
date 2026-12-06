@@ -51,9 +51,24 @@ def _folder_signature(folder: Path) -> list:
     return [sig, [f"parser:{extract.PARSER_VERSION}"]]
 
 
+def _cache_path(folder: Path, text_dir: Path) -> Path:
+    return PARSE_CACHE / f"{text_dir.parent.name}__{folder.name}.json"
+
+
+def _cache_fresh(folder: Path, text_dir: Path) -> bool:
+    """파싱 캐시가 지금 첨부 구성·파서 버전과 맞는지."""
+    cache = _cache_path(folder, text_dir)
+    if not cache.exists():
+        return False
+    try:
+        return json.loads(cache.read_text()).get("sig") == _folder_signature(folder)
+    except (OSError, ValueError):
+        return False
+
+
 def _scan_folder(folder: Path, text_dir: Path):
     """파싱 결과를 공고 단위로 캐시한다. 첨부나 파서가 바뀌지 않았으면 다시 파싱하지 않는다."""
-    cache = PARSE_CACHE / f"{text_dir.parent.name}__{folder.name}.json"
+    cache = _cache_path(folder, text_dir)
     sig = _folder_signature(folder)
     if cache.exists():
         try:
@@ -64,8 +79,71 @@ def _scan_folder(folder: Path, text_dir: Path):
             pass
     docs, stats = _parse_folder(folder, text_dir)
     PARSE_CACHE.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps({"sig": sig, "docs": docs, "stats": stats}, ensure_ascii=False))
+    tmp = cache.with_name(cache.name + ".tmp")  # 병렬 파싱 중 중단돼도 반쯤 쓴 캐시가 남지 않게
+    tmp.write_text(json.dumps({"sig": sig, "docs": docs, "stats": stats}, ensure_ascii=False))
+    tmp.replace(cache)
     return docs, stats
+
+
+def _warm_one(folder: str, text_dir: str, cache_dir: str = "") -> str:
+    """프로세스 풀 작업: 폴더 하나를 파싱해 캐시에 넣는다. 실패는 문자열로 돌려준다(탐지 루프가 다시 시도)."""
+    global PARSE_CACHE
+    if cache_dir:
+        PARSE_CACHE = Path(cache_dir)
+    try:
+        _scan_folder(Path(folder), Path(text_dir))
+        return ""
+    except Exception as e:  # noqa: BLE001 — 한 공고의 실패가 나머지를 막지 않게
+        return f"{Path(folder).name}: {type(e).__name__}: {str(e)[:160]}"
+
+
+def _parse_workers() -> int:
+    import os
+
+    env = os.environ.get("G2B_PARSE_WORKERS")
+    if env and env.strip().isdigit():
+        return max(1, int(env))
+    try:
+        from . import config
+
+        return max(1, int(config.load().run.parse_workers))
+    except Exception:  # noqa: BLE001
+        return 1
+
+
+def prewarm_parse_cache(folders: list[Path], tag: str, workers: int | None = None, log=print, force: bool = False) -> dict:
+    """캐시가 없거나 오래된 폴더만 여러 프로세스로 미리 파싱한다. 탐지 루프는 그 뒤 캐시만 읽는다.
+    파서 버전이 바뀐 날 전체 재파싱(4천여 건, 순차 2시간 이상)을 줄이려는 것이다. 결과(캐시 내용)는 순차 파싱과 같다."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    workers = workers or _parse_workers()
+    stale = [f for f in folders if not _cache_fresh(f, TEXT / tag / f.name)]
+    out = {"stale": len(stale), "workers": workers, "errors": []}
+    if workers <= 1 or len(stale) < 8:
+        if force:  # --warm-cache: 병렬이 아니어도 지금 갱신한다
+            out["errors"] = [e for e in (_warm_one(str(f), str(TEXT / tag / f.name)) for f in stale) if e]
+        return out
+    workers = min(workers, max(1, (os.cpu_count() or 2) - 1))
+    out["workers"] = workers
+    t0 = time.time()
+    log(f"  파싱 캐시 갱신: {len(stale)}건, 프로세스 {workers}개")
+    done = 0
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(_warm_one, str(f), str(TEXT / tag / f.name), str(PARSE_CACHE)) for f in stale]
+        for fut in as_completed(futs):
+            done += 1
+            try:
+                err = fut.result()
+            except Exception as e:  # noqa: BLE001 — 작업 프로세스가 죽은 경우 등
+                err = f"{type(e).__name__}: {str(e)[:160]}"
+            if err:
+                out["errors"].append(err)
+            if done % 500 == 0:
+                log(f"  파싱 캐시 {done}/{len(stale)} ({time.time() - t0:.0f}초)")
+    out["seconds"] = round(time.time() - t0, 1)
+    log(f"  파싱 캐시 갱신 끝: {len(stale)}건 {out['seconds']}초, 오류 {len(out['errors'])}건(탐지 단계에서 다시 시도)")
+    return out
 
 
 def _parse_folder(folder: Path, text_dir: Path):
@@ -337,6 +415,129 @@ def undecidable(state: str, kind: str, note: str, has_text: bool = True) -> str:
     return ""
 
 
+def _analyze_one(folder: Path, meta: dict, tag: str) -> tuple[dict, dict, int]:
+    """공고 하나를 파싱(캐시)·탐지한다. (보고서 행, findings 항목, 탐지 hit 수) — 이전 LLM 판정 유지는 호출한 쪽이 한다.
+    다른 공고와 공유하는 상태가 없어 프로세스 풀에서 병렬로 돌린다(_scan)."""
+    nid = folder.name
+    docs, stats = _scan_folder(folder, TEXT / tag / nid)
+    if meta.get("bidNtceNm"):
+        docs.append(("공고명", meta["bidNtceNm"]))
+    f = detect.analyze(docs, title=meta.get("bidNtceNm", ""), agency=meta.get("dminsttNm", "") or "")
+    detail = load_detail(nid)
+    a_state, a_note, a_kind = attach_status(meta, detail)
+    undec = undecidable(a_state, a_kind, a_note, has_text=any((t or "").strip() for n, t in docs if n != "공고명"))
+    raw_grade = f.grade
+    if undec:
+        f.grade = "-"  # 근거 문서가 빠졌으니 등급을 매기지 않는다('판단 불가'로 따로 셈)
+        f.confidence, f.confidence_score = "low", 0.0
+        f.counter_signals = list(getattr(f, "counter_signals", []) or []) + [f"판단 불가: {undec}"]
+    comp, price = competition_items(nid)
+    if not comp and str((meta.get("fetch") or {}).get("kind") or "").startswith("기관원문"):
+        comp = competition_from_text(docs)
+    # M: 경쟁제품인데 중소기업자간 경쟁·직접생산 요구가 없음(규칙은 detect.m_candidate)
+    body = " ".join(t for _, t in docs)
+    title = meta.get("bidNtceNm", "") or ""
+    inst = classify_institution(meta, detail)
+    is_m, m_reason = (False, "") if undec else detect.m_candidate(f, comp, price, body, title, inst, detail=detail, docs=docs)
+    if is_m:
+        f.grade = "M"
+    f.m_reason = m_reason
+    f.comp, f.price = comp, price
+    row = _row(nid, meta, f, stats)
+    row["첨부상태"], row["판단불가"] = a_state, undec
+    row["첨부불완전"] = attach_incomplete(meta)
+    fd = {
+        "meta": {k: meta.get(k) for k in META_FIELDS},
+        "grade": f.grade,
+        "direct_prod": f.direct_prod_snippets,
+        "mfg_only": f.mfg_only,
+        "competition_items": comp,
+        "price": price,
+        "hits": [asdict(h) for h in f.hits],
+        "parse_errors": stats["errors"],
+        # 탐지 신뢰도(detect): 자동 발송은 confidence == "high" 일 때만
+        "confidence": getattr(f, "confidence", "low"),
+        "confidence_score": getattr(f, "confidence_score", 0.0),
+        "reasons": list(getattr(f, "reasons", []) or []),
+        "counter_signals": list(getattr(f, "counter_signals", []) or []),
+        "doc_types": dict(getattr(f, "doc_types", {}) or {}),
+    }
+    if stats.get("skipped"):
+        fd["parse_skipped"] = stats["skipped"]
+    if stats.get("partial"):
+        fd["parse_partial"] = stats["partial"]
+    if inst:
+        fd["institution"] = inst
+    if m_reason:
+        fd["m_reason"] = m_reason
+        if not is_m:
+            fd["m_excluded"] = m_reason
+    if a_state:
+        fd["attach_state"] = a_state
+        fd["attach_note"] = a_note
+    fd["fetch_kind"] = a_kind
+    if undec:
+        fd["undecidable"] = undec
+        if raw_grade != "-":
+            fd["grade_raw"] = raw_grade
+    ehash = evidence_hash(docs, title, meta.get("dminsttNm", "") or "")
+    fd["evidence_hash"] = ehash
+    inc = attach_incomplete(meta)
+    if inc:
+        fd["attach_incomplete"] = inc
+    return row, fd, len(f.hits)
+
+
+def _analyze_task(args: tuple) -> tuple:
+    """프로세스 풀 작업. 실패는 (nid, None, 오류) 로 돌려주고 호출한 쪽이 순차로 다시 시도한다."""
+    folder, meta, tag, data_dirs = args
+    if data_dirs:
+        _set_data_dirs(data_dirs)
+    try:
+        return (Path(folder).name, _analyze_one(Path(folder), meta, tag), "")
+    except Exception as e:  # noqa: BLE001
+        return (Path(folder).name, None, f"{type(e).__name__}: {str(e)[:160]}")
+
+
+def _data_dirs() -> dict:
+    return {"DATA": str(DATA), "RAW": str(RAW), "TEXT": str(TEXT), "PARSE_CACHE": str(PARSE_CACHE)}
+
+
+def _set_data_dirs(d: dict) -> None:
+    g = globals()
+    for k, v in d.items():
+        g[k] = Path(v)
+
+
+def _analyze_all(folders: list[Path], notices: dict, tag: str, workers: int | None = None, log=print) -> dict:
+    """공고별 탐지를 여러 프로세스로 나눠 돌린다. {nid: (행, findings 항목, hit 수)}.
+    공고 수가 적거나 프로세스가 1개면 빈 dict(호출한 쪽이 순차로 처리). 실패한 공고도 빠지며 순차로 다시 시도된다.
+    탐지는 매 실행 저장된 공고 전체를 다시 보므로(공고 1건 약 0.13초) 쌓일수록 순차로는 수 시간이 걸린다."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+
+    workers = workers or _parse_workers()
+    workers = min(workers, max(1, (os.cpu_count() or 2) - 1))
+    if workers <= 1 or len(folders) < 50:
+        return {}
+    t0 = time.time()
+    dirs = _data_dirs()
+    out, errors = {}, []
+    try:
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            tasks = ((str(f), notices.get(f.name, {}), tag, dirs) for f in folders)
+            for nid, res, err in ex.map(_analyze_task, tasks, chunksize=16):
+                if res is None:
+                    errors.append(f"{nid}: {err}")
+                else:
+                    out[nid] = res
+    except Exception as e:  # noqa: BLE001 — 풀 자체가 깨지면 받은 것까지만 쓰고 나머지는 순차로
+        errors.append(f"프로세스 풀: {type(e).__name__}: {str(e)[:160]}")
+    log(f"  탐지 병렬 {len(out)}/{len(folders)}건, 프로세스 {workers}개, {time.time() - t0:.0f}초"
+        + (f", 순차로 다시 할 것 {len(folders) - len(out)}건({errors[0]})" if errors else ""))
+    return out
+
+
 def _scan(folders: list[Path], notices: dict, tag: str):
     rows, findings = [], {}
     old_path = DATA / f"findings_{tag}.json"
@@ -344,79 +545,17 @@ def _scan(folders: list[Path], notices: dict, tag: str):
         old = json.loads(old_path.read_text()) if old_path.exists() else {}
     except (OSError, json.JSONDecodeError):
         old = {}
+    if tag != "local":
+        prewarm_parse_cache(folders, tag)
+    results = _analyze_all(folders, notices, tag)
     for folder in folders:
         nid = folder.name
-        meta = notices.get(nid, {})
-        docs, stats = _scan_folder(folder, TEXT / tag / nid)
-        if meta.get("bidNtceNm"):
-            docs.append(("공고명", meta["bidNtceNm"]))
-        f = detect.analyze(docs, title=meta.get("bidNtceNm", ""), agency=meta.get("dminsttNm", "") or "")
-        detail = load_detail(nid)
-        a_state, a_note, a_kind = attach_status(meta, detail)
-        undec = undecidable(a_state, a_kind, a_note, has_text=any((t or "").strip() for n, t in docs if n != "공고명"))
-        raw_grade = f.grade
-        if undec:
-            f.grade = "-"  # 근거 문서가 빠졌으니 등급을 매기지 않는다('판단 불가'로 따로 셈)
-            f.confidence, f.confidence_score = "low", 0.0
-            f.counter_signals = list(getattr(f, "counter_signals", []) or []) + [f"판단 불가: {undec}"]
-        comp, price = competition_items(nid)
-        if not comp and str((meta.get("fetch") or {}).get("kind") or "").startswith("기관원문"):
-            comp = competition_from_text(docs)
-        # M: 경쟁제품인데 중소기업자간 경쟁·직접생산 요구가 없음(규칙은 detect.m_candidate)
-        body = " ".join(t for _, t in docs)
-        title = meta.get("bidNtceNm", "") or ""
-        inst = classify_institution(meta, detail)
-        is_m, m_reason = (False, "") if undec else detect.m_candidate(f, comp, price, body, title, inst, detail=detail, docs=docs)
-        if is_m:
-            f.grade = "M"
-        f.m_reason = m_reason
-        f.comp, f.price = comp, price
-        row = _row(nid, meta, f, stats)
-        row["첨부상태"], row["판단불가"] = a_state, undec
-        row["첨부불완전"] = attach_incomplete(meta)
+        row, fd, n_hits = results.get(nid) or _analyze_one(folder, notices.get(nid, {}), tag)
         rows.append(row)
-        findings[nid] = {
-            "meta": {k: meta.get(k) for k in META_FIELDS},
-            "grade": f.grade,
-            "direct_prod": f.direct_prod_snippets,
-            "mfg_only": f.mfg_only,
-            "competition_items": comp,
-            "price": price,
-            "hits": [asdict(h) for h in f.hits],
-            "parse_errors": stats["errors"],
-            # 탐지 신뢰도(detect): 자동 발송은 confidence == "high" 일 때만
-            "confidence": getattr(f, "confidence", "low"),
-            "confidence_score": getattr(f, "confidence_score", 0.0),
-            "reasons": list(getattr(f, "reasons", []) or []),
-            "counter_signals": list(getattr(f, "counter_signals", []) or []),
-            "doc_types": dict(getattr(f, "doc_types", {}) or {}),
-        }
-        if stats.get("skipped"):
-            findings[nid]["parse_skipped"] = stats["skipped"]
-        if stats.get("partial"):
-            findings[nid]["parse_partial"] = stats["partial"]
-        if inst:
-            findings[nid]["institution"] = inst
-        if m_reason:
-            findings[nid]["m_reason"] = m_reason
-            if not is_m:
-                findings[nid]["m_excluded"] = m_reason
-        if a_state:
-            findings[nid]["attach_state"] = a_state
-            findings[nid]["attach_note"] = a_note
-        findings[nid]["fetch_kind"] = a_kind
-        if undec:
-            findings[nid]["undecidable"] = undec
-            if raw_grade != "-":
-                findings[nid]["grade_raw"] = raw_grade
-        ehash = evidence_hash(docs, title, meta.get("dminsttNm", "") or "")
-        findings[nid]["evidence_hash"] = ehash
-        inc = attach_incomplete(meta)
-        if inc:
-            findings[nid]["attach_incomplete"] = inc
-        kept = carry_llm(old.get(nid) or {}, f.grade, len(f.hits), ehash)
+        kept = carry_llm(old.get(nid) or {}, fd["grade"], n_hits, fd["evidence_hash"])
         if kept:
-            findings[nid]["llm"] = kept  # 근거가 그대로일 때만 이전 LLM 판정을 유지(재호출 비용 절약)
+            fd["llm"] = kept  # 근거가 그대로일 때만 이전 LLM 판정을 유지(재호출 비용 절약)
+        findings[nid] = fd
     if not rows:
         print("검사할 폴더가 없습니다.")
         return
@@ -425,6 +564,10 @@ def _scan(folders: list[Path], notices: dict, tag: str):
 
 def cmd_scan(a):
     folders = sorted(p for p in RAW.iterdir() if p.is_dir()) if RAW.exists() else []
+    if getattr(a, "warm_cache", False):
+        r = prewarm_parse_cache(folders, "g2b", workers=getattr(a, "workers", 0) or None, force=True)
+        print(f"오래된 캐시 {r['stale']}건, 오류 {len(r['errors'])}건" + "".join(f"\n  {e}" for e in r["errors"][:20]))
+        return
     _scan(folders, _load_notices(), "g2b")
     if getattr(a, "llm", False):
         print(apply_llm())
@@ -441,7 +584,8 @@ def _docs_from_cache(nid: str, tag: str = "g2b", title: str = "") -> list[tuple[
 
 
 def _llm_order(nid: str, v: dict) -> tuple:
-    """추천이 될 가능성이 높은 순: A·T·S > M > P·B, 공식 공공 확인 > 그 밖, 마감 전 > 마감 지남·미상."""
+    """추천이 될 가능성이 높은 순: 마감 전 > 마감 지남·미상, A·T·S > M > P·B, 공식 공공 확인 > 그 밖,
+    같은 조건이면 마감이 가까운 순(하루 상한에 걸려도 곧 마감되는 공고가 밀리지 않게)."""
     from datetime import datetime
 
     from .cases import local_deadline, parse_dt
@@ -452,7 +596,7 @@ def _llm_order(nid: str, v: dict) -> tuple:
     ik = 0 if inst.get("public") is True and inst.get("basis") in ("list", "nara") else 1 if inst.get("public") is True else 2
     dl = parse_dt(local_deadline(nid))
     dk = 0 if dl and dl > datetime.now() else 1
-    return (dk, gk, ik, nid)
+    return (dk, gk, ik, dl.timestamp() if dl and not dk else float("inf"), nid)
 
 
 def _screen_order(nid: str, v: dict) -> tuple:
@@ -460,7 +604,8 @@ def _screen_order(nid: str, v: dict) -> tuple:
     from .cases import local_deadline, parse_dt
 
     dl = parse_dt(local_deadline(nid))
-    dk, _gk, ik, _ = _llm_order(nid, v)
+    o = _llm_order(nid, v)
+    dk, ik = o[0], o[2]
     return (dk, ik, dl.timestamp() if dl else float("inf"), nid)
 
 
@@ -831,6 +976,9 @@ def cmd_refetch(a):
 def add_parsers(sub):
     s = sub.add_parser("scan", help="수집된 공고 전체를 파싱·탐지")
     s.add_argument("--llm", action="store_true", help="A/T/M/B 후보에 LLM 2차 판정(키·모듈 없으면 건너뜀)")
+    s.add_argument("--warm-cache", action="store_true",
+                   help="탐지 결과는 그대로 두고 오래된 파싱 캐시만 병렬로 갱신(PARSER_VERSION 을 올린 뒤 정기 실행 전에)")
+    s.add_argument("--workers", type=int, default=0, help="--warm-cache 프로세스 수(기본 [run] parse_workers)")
     s.set_defaults(fn=cmd_scan)
     d = sub.add_parser("scan-dir", help="직접 받은 파일 폴더를 파싱·탐지")
     d.add_argument("path")

@@ -1188,7 +1188,9 @@ def write_letters(nid: str, v: dict, targets=("agency",), cfg: _config.Config | 
             if to == "pps":
                 (tmp / "report_pps.txt").write_text(pps_form(nid, v, cfg, body))
                 produced.append("report_pps.txt")
-        deadline = clean_html((detail.get("dmItemMap") or {}).get("slprRcptDdlnDt"))
+        from .cases import detail_deadline
+
+        deadline = clean_html(detail_deadline(detail))
         try:
             from . import recipients
 
