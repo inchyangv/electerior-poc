@@ -80,7 +80,7 @@ def plan(store: C.Store, cfg, *, now: datetime | None = None, test_mode: bool = 
         done = ev["test"] if test_mode else ev["delivered"]
         n = len(done) + 1
         if n > int(f.remind_max):
-            out["skipped"].append({"nid": nid, "why": f"재요청 {f.remind_max}회 모두 함 — 지방중기청 신고 검토"})
+            out["skipped"].append({"nid": nid, "why": f"재요청 {f.remind_max}회 모두 함 — 국민신문고 고충민원·소극행정 신고(M이면 지방중기청 신고) 검토"})
             continue
         drafted_open = [x for x in ev["drafted"] if x[0] == n]
         if drafted_open and not test_mode:

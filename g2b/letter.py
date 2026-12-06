@@ -525,6 +525,10 @@ def _compose(nid: str, v: dict, to: str, cfg: _config.Config | None, *, contact_
     if to != "sme":
         dl = fmt_date(t + timedelta(days=int(cfg.letter.reply_days))) if cfg.letter.reply_days else "(    .   .   .)"
         req.append(f"회신 기한: {dl}")
+    # 민원처리법: 문서(전자문서 포함) 신청은 접수를 거부할 수 없고(제8조·제9조) 결과는 문서로 통지(제27조).
+    # 기관이 부여한 전자우편으로 받은 문서도 접수 절차대로 처리(행정업무규정 제18조제6항). 발신자 정보가 분명해야 한다.
+    req.append("이 문서는 「민원 처리에 관한 법률」 제8조에 따른 민원으로 접수하여 주시고, 처리 결과는 같은 법 제27조에 따라 "
+               "문서로 통지하여 주시기 바랍니다.")
     L += _items(1, req)
 
     # 붙임(규칙 제4조제4항) — 둘 이상이면 항목 구분, 마지막 줄 뒤 한 글자(2타) 띄우고 "끝."(규칙 제4조제5항)
@@ -563,6 +567,51 @@ def _compose(nid: str, v: dict, to: str, cfg: _config.Config | None, *, contact_
 
 
 # ---------------------------------------------------------------- 검토 메모
+
+OBJECTION_MIN = 50_000_000  # 물품·용역 이의신청 기준금액(국가·지방계약법 시행령 제110조)
+
+
+def objection(v: dict, local: bool) -> dict:
+    """계약법 이의신청 대상·기한(게시일을 '안 날'로 보아 계산). 반환 {"ok", "basis", "know_days", "act_days", "by", "why"}"""
+    m = v.get("meta") or {}
+    try:
+        price = float(m.get("presmptPrce") or v.get("price") or 0)
+    except (TypeError, ValueError):
+        price = 0.0
+    kind = str((v.get("institution") or {}).get("kind") or "")
+    if re.search(r"공기업|준정부", kind):
+        basis, know, act = "공기업·준정부기관 계약사무규칙 제17조", 15, 20
+    elif re.search(r"지방공사|지방공단|지방공기업|도시공사|시설관리공단", kind + " " + str(m.get("dminsttNm") or "")):
+        basis, know, act = "지방공기업법 제64조의6(지방계약법 제34조 준용)", 15, 20
+    elif local:
+        basis, know, act = "지방계약법 제34조", 15, 20
+    else:
+        basis, know, act = "국가계약법 제28조", 25, 30
+    posted = None
+    dt = str(m.get("bidNtceDt") or "")
+    if re.match(r"\d{8}", dt):
+        posted = datetime.strptime(dt[:8], "%Y%m%d")
+    by = (posted + timedelta(days=know - 1)) if posted else None
+    ok = price >= OBJECTION_MIN
+    why = (f"추정가격 {price:,.0f}원 ≥ 5천만 원" if ok else
+           f"추정가격 {price:,.0f}원 < 5천만 원 — 이의신청 대상 아님" if price else "추정가격 미상 — 대상 여부 확인")
+    return {"ok": ok, "basis": basis, "know_days": know, "act_days": act, "by": by.strftime("%Y-%m-%d") if by else "", "why": why}
+
+
+def filing_guide(v: dict, local: bool) -> list[str]:
+    """검토 메모의 송부 경로 안내(공식 접수·이메일·이의신청·무응답 시)."""
+    m = v.get("meta") or {}
+    ob = objection(v, local)
+    L = [f"- [ ] **공식 접수: 문서24**(https://docu.gdoc.go.kr, 법인·단체 명의, 무료) — 수신기관 '{m.get('dminsttNm', '')}' 검색, "
+         "공문 DOCX 첨부, 직인 날인 권장. 보낸 뒤 '접수' 상태를 확인하고 `cases sent <ID> --via 문서24`"
+         " (이미 이메일로 보냈으면 `cases filed <ID> --via 문서24 --ref 접수번호`). 약관상 자동 발송은 할 수 없다.",
+         "- 이메일: 기관이 부여한 담당자 주소로 보내면 접수 대상이지만(행정업무규정 제18조제6항) 접수 여부를 밖에서 확인할 수 없다 — 보조 수단.",
+         f"- 이의신청({ob['basis']}): {ob['why']}. 안 날부터 {ob['know_days']}일·있은 날부터 {ob['act_days']}일"
+         + (f" — 게시일 기준 {ob['by']}까지" if ob["by"] else "")
+         + ". 신청인은 불이익을 받은 자(입찰 참가 예정 회원사) 명의, 제출 방법은 공고문의 '이의신청 방법'을 따른다.",
+         "- 무응답(고충민원 7일·건의민원 14일, 토·공휴일 제외)이면: 재요청 → 국민신문고 고충민원·소극행정 신고"
+         + (" → 지방중기청 신고(`letter <ID> --to sme`)" if v.get("grade") == "M" else "") + "."]
+    return L
 
 
 def review_memo(nid: str, v: dict, *, local: bool, basis: str, contact_info: dict, cfg: _config.Config,
@@ -644,6 +693,7 @@ def review_memo(nid: str, v: dict, *, local: bool, basis: str, contact_info: dic
         L += ["", "## 탐지 신뢰도", "", f"- {v['confidence']} ({float(v.get('confidence_score') or 0):.2f}) — 실제 자동 발송은 high 일 때만"]
         L += [f"- 근거 신호: {x}" for x in (v.get("reasons") or [])]
         L += [f"- 반대 신호: {x}" for x in (v.get("counter_signals") or [])]
+    L += ["", "## 송부 경로(2026-12-06 조사 — docs/안내서.md '공문은 어디로 접수하나')", ""] + filing_guide(v, local)
     inst = v.get("institution")
     if inst:
         L += ["", "## 기관 판정", "", f"- 공공기관: {inst.get('public')} / 구분: {inst.get('regime')} / 유형: {inst.get('kind')}", f"- 사유: {inst.get('reason')}"]

@@ -640,3 +640,26 @@ def test_apply_llm_daily_cap_across_runs(tmp_path, monkeypatch):
     assert llm_judge._call_cli("p", "m", "e")[0] == {"ok": True}  # 막았던 호출 함수는 되돌린다
     monkeypatch.setattr(cli.time, "strftime", lambda f: "2099-01-01")  # 날짜가 바뀌면 다시 0부터
     assert cli._judge_usage()["calls"] == 0
+
+
+
+def test_claude_bin_prefers_newest(monkeypatch, tmp_path):
+    from g2b import llm_judge
+
+    paths = []
+    for name, v in (("old", "2.1.278"), ("new", "2.1.337"), ("mid", "2.1.300")):
+        p = tmp_path / name / "claude"
+        p.parent.mkdir()
+        p.write_text(f"#!/bin/sh\necho '{v} (Claude Code)'\n")
+        p.chmod(0o755)
+        paths.append(str(p))
+    monkeypatch.setattr(llm_judge, "_BIN_CACHE", {})
+    assert llm_judge._pick_newest([paths[0], None, str(tmp_path / "missing"), paths[1], paths[2]]) == paths[1]
+    assert llm_judge._pick_newest([paths[0]]) == paths[0] and llm_judge._pick_newest([None]) is None
+
+
+def test_config_error_pattern():
+    from g2b import llm_judge
+
+    assert llm_judge.CONFIG_ERROR.search("CLI 오류: success API Error: 400 Claude Code 2.1.278 does not support this model")
+    assert not llm_judge.CONFIG_ERROR.search("시간 초과(600초)")

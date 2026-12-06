@@ -493,6 +493,7 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
     blocked = []
     saved = _block_llm_calls(blocked) if cached_only else {}
     usage = _judge_usage()
+    config_fail = 0
     day_blocked = False
     try:
         for nid, v in todo:
@@ -521,9 +522,19 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
                     st["skipped_uncached"] += 1  # 캐시에 없는 판정이 있어 건너뜀(실패 아님)
                 else:
                     st["failed"] += 1
-                    if not day_blocked and not cached_only:
+                    err = getattr(llm_judge, "LAST_ERROR", "") or ""
+                    if llm_judge.CONFIG_ERROR.search(err):
+                        # 실행 전에 거부된 설정 오류(구버전 CLI·로그인 등)는 상한에 넣지 않고, 3번 이어지면 그날 판정을 멈춘다
+                        config_fail += 1
+                        if config_fail >= 3:
+                            st["aborted"] = f"설정 오류로 판정 중단: {err[:160]} — doctor 확인"
+                            print(f"  {st['aborted']}")
+                            break
+                    elif not day_blocked and not cached_only:
+                        config_fail = 0
                         _judge_usage(add=1, usage=usage)  # 실패해도 호출은 썼다
                 continue
+            config_fail = 0
             r["evidence_hash"] = v.get("evidence_hash")
             v["llm"] = r
             st["judged"] += 1

@@ -27,6 +27,10 @@ import unicodedata
 from pathlib import Path
 
 MODEL = "claude-opus-5-5"
+LAST_ERROR = ""  # 마지막 판정 실패 사유(cli.apply_llm 이 설정 오류를 구분하는 데 쓴다)
+# 호출이 실행되기 전에 거부된 설정 오류(CLI 버전·모델·로그인·키). 하루 상한에 넣지 않고, 이어지면 그날 판정을 멈춘다.
+CONFIG_ERROR = re.compile(r"API Error: 4\d\d|does not support this model|version [\d.]+ or newer|not logged in|login|"
+                          r"authentication|invalid x-api-key|model.*not found|실행 파일", re.I)
 MAX_EXCERPT_CHARS = 60_000  # 발췌 총량 상한(문자)
 WINDOW = 1500  # 근거 앞뒤로 붙일 문맥(문자)
 MIN_QUOTE = 8  # 공백 제외 최소 글자 수
@@ -120,14 +124,46 @@ P(브랜드 없이 모델만 지정), B(동등 이상·호환 문맥). 등급은
 - violation_likelihood·justification_likelihood 는 verdict 와 일관되게 적는다."""
 
 
+def _cli_version(path: str) -> tuple:
+    """'2.1.337 (Claude Code)' → (2, 1, 337). 실패하면 ()."""
+    import subprocess
+
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ()
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", out or "")
+    return tuple(int(x) for x in m.groups()) if m else ()
+
+
+_BIN_CACHE: dict = {}
+
+
 def _claude_bin() -> str | None:
-    """Claude Code 실행 파일(셸 alias 와 무관하게 실제 경로). launchd 처럼 PATH 가 짧아도 찾도록 흔한 위치를 본다."""
-    cands = [os.environ.get("G2B_CLAUDE_BIN"), shutil.which("claude"),
-             str(Path.home() / ".local" / "bin" / "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
-    for c in cands:
-        if c and Path(c).exists() and os.access(c, os.X_OK):
-            return c
-    return None
+    """Claude Code 실행 파일(셸 alias 와 무관하게 실제 경로). launchd 처럼 PATH 가 짧아도 찾도록 흔한 위치를 본다.
+    G2B_CLAUDE_BIN 이 있으면 그것을 쓰고, 없으면 여러 설치 중 가장 새 버전을 고른다 — Homebrew 의 오래된 claude 가
+    PATH 앞에 있어 새 모델을 거부한 일이 있었다(2026-12-06, 2.1.278 vs 2.1.337)."""
+    forced = os.environ.get("G2B_CLAUDE_BIN")
+    if forced and Path(forced).exists() and os.access(forced, os.X_OK):
+        return forced
+    return _pick_newest([shutil.which("claude"), str(Path.home() / ".local" / "bin" / "claude"),
+                         "/opt/homebrew/bin/claude", "/usr/local/bin/claude"])
+
+
+def _pick_newest(cands: list) -> str | None:
+    seen, found = set(), []
+    for c in cands:  # 같은 실체를 가리키는 링크는 하나만, 경로는 링크 그대로(자동 업데이트로 실제 파일이 바뀌어도 유지)
+        if c and Path(c).exists() and os.access(c, os.X_OK) and Path(c).resolve() not in seen:
+            seen.add(Path(c).resolve())
+            found.append(c)
+    if not found:
+        return None
+    if len(found) == 1:
+        return found[0]
+    key = tuple(found)
+    if key not in _BIN_CACHE:
+        _BIN_CACHE[key] = max(found, key=_cli_version)
+    return _BIN_CACHE[key]
 
 
 def _has_sdk() -> bool:
@@ -662,6 +698,8 @@ def _judge_once(nid: str, finding: dict, docs: list[tuple[str, str]], *, client=
                          else _with_lock(lambda: _call_api(prompt, model, effort, _client())))
         if raw is None:
             import sys
+            global LAST_ERROR
+            LAST_ERROR = str(meta.get("error") or "")
             print(f"[llm_judge] {nid} 판정 실패: {meta.get('error')}", file=sys.stderr)
             return None
         if client is None:

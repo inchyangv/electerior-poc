@@ -103,7 +103,8 @@ def test_single_item_has_no_symbol_and_no_attachment_puts_end_on_body():
     body = letter.parse_letter(t)["body"]
     k = body.index("4. 관계 법령")
     assert body[k + 1].startswith("  「지방자치단체 입찰 및 계약집행기준」")  # 항목이 하나면 기호 없이
-    assert "붙임" not in t and body[-1].endswith("회신 기한: (    .   .   .)  끝.")
+    assert "붙임" not in t and "회신 기한: (    .   .   .)" in t
+    assert body[-1].endswith("문서로 통지하여 주시기 바랍니다.  끝.") and "「민원 처리에 관한 법률」 제8조" in body[-1]
 
 
 def test_sme_letter_heading():
@@ -367,3 +368,15 @@ def test_model_only_hit_citation():
     ("충남대학교", None), ("한국환경공단", None), ("제주특별자치도 제주시", None)])
 def test_sme_office_by_agency_region(agency, want):
     assert letter.sme_office(agency) == want
+
+
+
+def test_objection_window_and_filing_guide():
+    v = {"grade": "M", "meta": {"presmptPrce": "60000000", "bidNtceDt": "20261201100000", "dminsttNm": "강원특별자치도 강릉시"},
+         "institution": {"kind": "지방자치단체"}}
+    ob = letter.objection(v, local=True)
+    assert ob["ok"] and ob["know_days"] == 15 and ob["by"] == "2026-12-15"
+    assert letter.objection({**v, "meta": {**v["meta"], "presmptPrce": "30000000"}}, local=False)["ok"] is False
+    assert letter.objection({**v, "institution": {"kind": "공기업"}}, local=False)["basis"].startswith("공기업")
+    g = "\n".join(letter.filing_guide(v, local=True))
+    assert "문서24" in g and "이의신청" in g and "지방중기청" in g
