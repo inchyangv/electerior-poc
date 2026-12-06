@@ -402,3 +402,18 @@ def test_training_institution_is_not_public():
 def test_m_other_law_suui_reasons_are_exceptions(reason):
     assert detect.suui_exception("수의계약 사유: " + reason)
     assert not detect.suui_exception("수의계약 사유: 추정가격 2천만원 이하 소액(제26조제1항제5호)")
+
+
+def test_m_exemption_words_in_regulation_docs_do_not_block():
+    pub = {"public": True, "kind": "지방자치단체", "reason": ""}
+    reg = ("규정_물품계약 일반조건.hwp", "제1조 목적 … 2. 특정인의 기술이 필요하거나 해당 물품의 생산자가 1인뿐인 경우 … "
+           "3) 원산지와 우수제품 지정여부가 계약조건과 다른 경우 " + "가" * 6000)
+    head = ("00_공고상세.txt", "공고명: 책상 구매\n낙찰방법: 수의시담")
+    docs = [head, reg]
+    body = " ".join(t for _, t in docs)
+    f = detect.Finding()
+    assert detect.m_candidate(f, ["책상(5610170301)"], 1.4e7, body, "책상 구매", pub, docs=docs)[0]
+    # 이 공고 문서에 있는 예외 문구는 여전히 막는다
+    docs2 = [("공고문.hwp", "본 건은 우수제품 수의계약입니다. " + "가" * 6000), reg]
+    body2 = " ".join(t for _, t in docs2)
+    assert not detect.m_candidate(detect.Finding(), ["책상(5610170301)"], 1.4e7, body2, "책상 구매", pub, docs=docs2)[0]

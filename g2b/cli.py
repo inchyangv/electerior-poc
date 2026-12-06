@@ -366,7 +366,7 @@ def _scan(folders: list[Path], notices: dict, tag: str):
         body = " ".join(t for _, t in docs)
         title = meta.get("bidNtceNm", "") or ""
         inst = classify_institution(meta, detail)
-        is_m, m_reason = (False, "") if undec else detect.m_candidate(f, comp, price, body, title, inst, detail=detail)
+        is_m, m_reason = (False, "") if undec else detect.m_candidate(f, comp, price, body, title, inst, detail=detail, docs=docs)
         if is_m:
             f.grade = "M"
         f.m_reason = m_reason
