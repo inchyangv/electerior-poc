@@ -40,7 +40,7 @@ DATA = ROOT / "data"
 LABELS = ROOT / "tests" / "eval" / "labels.json"
 OUT = DATA / "eval"
 PRE_IDS = OUT / "pre_holdout_ids.txt"  # holdout 수집 전에 있던 공고(= 개발에 쓴 공고)
-SPLITS = ("dev", "holdout", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "recall_a", "recall_b", "fresh", "blind1202", "blind1204")
+SPLITS = ("dev", "holdout", "holdout_a", "holdout_b", "holdout2", "day1", "week", "recall", "recall_a", "recall_b", "fresh", "blind1202", "blind1204", "blind1206")
 POSITIVE = ("A", "T")
 
 
@@ -181,7 +181,7 @@ def judge_notice(nid: str, notices: dict | None = None, det=None) -> dict:
         is_m, why = False, ""
     else:
         try:
-            is_m, why = det.m_candidate(f, comp, price, body, title, inst, detail=detail)
+            is_m, why = det.m_candidate(f, comp, price, body, title, inst, detail=detail, docs=docs)
         except TypeError:  # detail 인자가 없는 예전 판 규칙
             is_m, why = det.m_candidate(f, comp, price, body, title, inst)
     if is_m:

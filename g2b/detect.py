@@ -697,6 +697,8 @@ SME_ONLY = re.compile(r"소기업\s*(?:또는|및|·|ㆍ|,)\s*소상공인[^.\n]
 # M 이 아닌 구매 형태(공고명): 품목번호는 경쟁제품과 겹치지만 실제 구매 대상·계약 주체가 다른 경우 — week 표본에서 추가
 M_NOT_GOODS = re.compile(r"공급\s*인증서|(?<![A-Za-z])REC(?![A-Za-z])|배출권")  # 재생에너지 공급인증서 등 무형 권리
 M_PRIVATE_AGENT = re.compile(r"민간\s*대행|민간\s*보조|보조\s*사업자|(?:계약|입찰)\s*대행")  # 보조사업 대행: 실제 구매자는 민간
+# 모든 공고에 붙는 공통 규정 문서(예외 문구를 일반론으로 담고 있어 M 예외 판단에서 뺀다)
+GENERIC_RULE_DOC = re.compile(r"(?:^|/)규정_|일반\s*조건|계약\s*예규|집행\s*기준|연금\s*보험료|청렴\s*계약|입찰\s*유의서")
 M_MIN_PRICE = 10_000_000
 M_MIN_BODY = 5000
 
@@ -762,7 +764,8 @@ def suui_exception(body: str) -> str:
 
 
 def m_candidate(f: Finding, comp: list[str], price: float, body: str, title: str = "",
-                inst: dict | None = None, detail: dict | None = None) -> tuple[bool, str]:
+                inst: dict | None = None, detail: dict | None = None,
+                docs: list[tuple[str, str]] | None = None) -> tuple[bool, str]:
     """M 등급 여부와 사유. cli.py 의 기존 규칙 + 기관 유형(g2b.institution.classify 결과 inst).
 
     inst["public"] is False(사립대·민간기업·사회복지법인 등)이면 판로지원법 적용 대상이 아니므로 M에서 뺀다.
@@ -795,9 +798,14 @@ def m_candidate(f: Finding, comp: list[str], price: float, body: str, title: str
     # 본문이 짧아도 공고상세 구조 항목을 읽을 수 있고 중기간 경쟁·직접생산 확인이 없으면 M 후보로 둔다(검토용).
     # recall 표본: 첨부 없는 경쟁제품 수의시담 7건을 놓쳤다(2026-12-02). 제조물품 등록 제한(mnftr=Y)은
     # 직접생산 확인이 아니므로 막지 않는다(블라인드 표본 컨테이너하우스).
-    if M_EXEMPT.search(body):
+    # 예외 문구는 이 공고의 문서에서만 찾는다. 규정·일반조건(물품계약 일반조건 등)은 우수제품·신제품·특허·생산자 1인 같은
+    # 말을 일반론으로 늘어놓아 모든 공고를 예외로 만들었다(2026-12-04 표본 서울시의회 책상·의자 수의시담을 놓침).
+    # 특수조건·유의사항·안내문은 공고마다 다른 내용(우수제품 추가특수조건, 중증장애인생산품 지정서 제출 등)이라 남기고,
+    # 나라장터가 붙이는 공통 규정(파일명 '규정_…')과 일반조건·예규·집행기준만 뺀다.
+    ex_body = body if docs is None else " ".join(t for n, t in docs if t and not GENERIC_RULE_DOC.search(n))
+    if M_EXEMPT.search(ex_body):
         return False, "우선구매 대상 등 예외 문구"
-    ex = suui_exception(body)
+    ex = suui_exception(ex_body)
     if ex:
         return False, f"수의계약 사유가 경쟁제품 예외에 해당할 수 있음({ex})"
     # '가상입찰'(종합쇼핑몰 납품업체 선정)·'중기간 제한 완화'(유찰 뒤 재공고)도 같은 예외 — 2026-12-04 블라인드 표본
