@@ -11,6 +11,7 @@
   python -m g2b send [--dry-run | --check | --test-to ADDR] [--nid ID]  # 공문 이메일 발송(기본 꺼짐)
   python -m g2b settings                                              # .env·config.toml 적용 상태(비밀은 가림)
   python -m g2b recipients [--coverage | --nid ID | --unverified]     # 수신 이메일 결정 근거·확보율
+  python -m g2b sme-batch [--list | --mark-sent DIR --via 문서24]   # 지방중기청 주간 일괄 신고(M, 승인 건)
   python -m g2b doctor                                                # 운영 점검(도구·설정·마지막 실행·launchd·디스크)
 
 이메일 발송은 config.toml [send] enabled=true 일 때만 한다. 꺼져 있으면 사람이 review 에서 승인하고
@@ -19,7 +20,7 @@
 import argparse
 import sys
 
-DELEGATED = ("collect", "letter", "cases", "review", "run", "eval", "send", "settings", "recipients", "doctor", "automation")
+DELEGATED = ("collect", "letter", "cases", "review", "run", "eval", "send", "settings", "recipients", "doctor", "automation", "sme-batch")
 
 
 def main():
@@ -48,6 +49,9 @@ def main():
     if cmd == "recipients":
         from . import recipients
         return recipients.main(argv[1:])
+    if cmd == "sme-batch":
+        from . import sme_batch
+        raise SystemExit(sme_batch.main(argv[1:]))
     if cmd == "doctor":
         from . import doctor
         raise SystemExit(doctor.main(argv[1:]))

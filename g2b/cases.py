@@ -1022,7 +1022,7 @@ def register(store: Store, nid: str, finding: dict, *, actor: str, make_letter: 
             else:
                 from . import letter
 
-                p = letter.write_letters(nid, finding, ("agency", "sme") if finding.get("grade") == "M" else ("agency",), cfg)
+                p = letter.write_letters(nid, finding, letter.targets_for(finding.get("grade"), cfg), cfg)
             letter_dir = p["dir"]
         except Exception as e:  # noqa: BLE001
             note = f"초안 생성 실패: {type(e).__name__}: {e}"
@@ -1070,8 +1070,7 @@ def refresh_pending(store: Store, nid: str, finding: dict, *, cfg=None) -> dict:
     if valid:
         return {"nid": nid, "refreshed": False}
     try:
-        targets = ("agency", "sme") if finding.get("grade") == "M" else ("agency",)
-        p = letter.write_letters(nid, finding, targets, cfg, out_root=folder.parent)
+        p = letter.write_letters(nid, finding, letter.targets_for(finding.get("grade"), cfg), cfg, out_root=folder.parent)
         store.set(nid, letter_dir=p["dir"], grade=finding.get("grade"), deadline=local_deadline(nid) or c.get("deadline"))
         sync_draft_evidence(store, nid, Path(p["dir"]))
         if (c.get("note") or "").startswith("초안 생성 실패:"):

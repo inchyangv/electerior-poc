@@ -37,6 +37,7 @@ class LetterCfg:
     reply_days: int = 0                 # 0이면 회신 기한 빈칸
     docno_format: str = ""              # 예: "{prefix}-{year}-{seq:03d}" — 비면 문서번호 빈칸
     docno_prefix: str = ""
+    route: str = "report"               # report: 조달청 신고(+M은 지방중기청 주간 일괄 신고)가 기본, 기관 공문은 선택 | agency: 기관 공문이 기본
 
 
 @dataclass

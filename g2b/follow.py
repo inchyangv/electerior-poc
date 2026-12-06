@@ -27,6 +27,7 @@ TEST_SENT = re.compile(r"^리마인드 (\d+)차 시험 발송$")
 DRAFTED = re.compile(r"^리마인드 (\d+)차 초안\(수동 송부 필요\)$")
 NOT_FIXED = ("미수정", "정정됨(문구 유지)")
 FRESH_DAYS = 2
+REPORT_WAIT_DAYS = 10  # 조달청 자체조달 불법사항 신고: 법령 위반이면 10일 안에 시정 요구(신고센터 안내)
 
 
 def _fmt(d: datetime) -> str:
@@ -52,7 +53,7 @@ def plan(store: C.Store, cfg, *, now: datetime | None = None, test_mode: bool = 
     반환 {"due": [{nid, n, last}], "manual_pending": [{nid, n}], "skipped": [{nid, why}], "near_deadline": [...]}"""
     now = now or datetime.now()
     f = cfg.follow
-    out = {"due": [], "manual_pending": [], "skipped": [], "near_deadline": []}
+    out = {"due": [], "manual_pending": [], "skipped": [], "near_deadline": [], "escalate": []}
     if not f.remind:
         return out
     for c in store.list(C.ACTIVE):
@@ -69,6 +70,14 @@ def plan(store: C.Store, cfg, *, now: datetime | None = None, test_mode: bool = 
             out["skipped"].append({"nid": nid, "why": "최근 수정 확인 없음 — 확인 뒤 재요청"})
             continue
         ev = events(store, nid)
+        via = " ".join([c.get("sent_via") or ""] + [h["reason"] or "" for h in store.history(nid) if h["action"] in ("공식 접수 기록", "지방중기청 일괄 신고 송부")])
+        if re.search(r"조달청|중기청|신고", via) and not via.startswith("email:"):
+            # 신고 건: 기관에 재요청하지 않는다. 조달청은 10일 안에 시정 요구 — 그 뒤에도 미수정이면 다음 단계
+            sent = C.parse_dt(c.get("sent_at"))
+            if sent and now - sent >= timedelta(days=REPORT_WAIT_DAYS):
+                out["escalate"].append({"nid": nid, "why": f"신고 {REPORT_WAIT_DAYS}일 경과·미수정 — 신고센터 처리 결과 조회"
+                                        " → 국민신문고 고충민원" + (" · 지방중기청 신고 여부 확인" if c.get("grade") == "M" else "")})
+            continue
         if ev["replies"] and f.skip_if_reply:
             out["skipped"].append({"nid": nid, "why": "기관 회신 기록 있음 — 사람이 판단"})
             continue
@@ -205,7 +214,7 @@ def run(store: C.Store, cfg, *, transport_factory=None, now: datetime | None = N
             store.note_event(nid, f"리마인드 {n}차 발송", actor="follow", reason=f"{md.name} → {to}")
             res["sent"].append({"nid": nid, "n": n})
     msg = (f"재요청 발송 {len(res['sent'])}건, 시험 발송 {len(res['test'])}건, 수동 송부 필요 {len(res['manual'])}건"
-           f"(밀린 초안 {len(p['manual_pending'])}건), 마감 임박 {len(p['near_deadline'])}건, 실패 {len(res['failed'])}건")
+           f"(밀린 초안 {len(p['manual_pending'])}건), 마감 임박 {len(p['near_deadline'])}건, 신고 후속 {len(p['escalate'])}건, 실패 {len(res['failed'])}건")
     res["_status"] = "부분 실패" if res["failed"] else "성공"
     res["_message"] = msg
     return res
@@ -238,6 +247,8 @@ def markdown(res: dict) -> list[str]:
         L.append(f"- 아직 안 보낸 초안: {x['nid']} {x['n']}차(초안 {x['drafted_at']}) — `data/letters/{x['nid']}/reminder_{x['n']}.md`")
     for x in res.get("near_deadline") or []:
         L.append(f"- 마감 임박 미수정: {x['nid']}(마감 {x['deadline']}) — {x['why']}")
+    for x in res.get("escalate") or []:
+        L.append(f"- 신고 후속: {x['nid']} — {x['why']}")
     for x in res.get("failed") or []:
         L.append(f"- 실패: {x['nid']} {x['n']}차 — {x['detail']}")
     if len(L) == 3:

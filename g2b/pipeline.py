@@ -769,6 +769,9 @@ def _run(args) -> dict:
                                   auto_close=bool(full_cfg.follow.auto_close)))
         from . import follow
 
+        from . import sme_batch
+
+        steps.append(run_step("지방중기청 묶음", sme_batch.step, store, full_cfg))
         steps.append(run_step("재요청", follow.run, store, getattr(args, "send_cfg", None) or full_cfg,
                               transport_factory=getattr(args, "transport_factory", None),
                               send_ok=not getattr(args, "no_send", False)))
