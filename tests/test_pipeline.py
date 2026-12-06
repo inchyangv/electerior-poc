@@ -606,3 +606,37 @@ def test_priority_suui_small_goes_to_review():
               {**good, "price": 44_200_000, "suui": {"method": "수의시담", "one": True}}):
         p = priority.compute(case, v, now)
         assert p["level"] == "검토" and any("수의계약" in m for m in p["missing"]), p
+
+
+def test_apply_llm_daily_cap_across_runs(tmp_path, monkeypatch):
+    """같은 날 두 번 실행해도 새 호출은 하루 limit 건까지. 넘으면 캐시 판정만 쓴다."""
+    from g2b import cli, llm_judge
+
+    def findings(n, prefix):
+        return {f"{prefix}{i}-000": {"grade": "A", "direct_prod": ["[공고서.hwpx] 직접생산확인증명서를 소지한 자"],
+                                     "evidence_hash": f"{prefix}{i}", "institution": {"public": True, "basis": "list"},
+                                     "meta": {"bidNtceNm": "t"}} for i in range(n)}
+
+    cache = {"C0-000"}  # 캐시에 판정이 있는 공고
+
+    def fake_judge(nid, v, docs, **k):
+        if nid in cache:
+            return {"ok": True, "verdict": "위반 가능성 높음", "cached": True}
+        r, _ = llm_judge._call_cli("p", "m", "e")  # 막혀 있으면 (None, ...)
+        return r and {"ok": True, "verdict": "위반 가능성 높음"}
+
+    monkeypatch.setattr(llm_judge, "_call_cli", lambda *a, **k: ({"ok": True}, {}))
+    monkeypatch.setattr(llm_judge, "available", lambda: True)
+    monkeypatch.setattr(llm_judge, "judge", fake_judge)
+    monkeypatch.setattr(cli, "_docs_from_cache", lambda nid, **k: [("a", "b")])
+    monkeypatch.setattr("g2b.cases.local_deadline", lambda nid: "")
+    fp = tmp_path / "f.json"
+    fp.write_text(json.dumps(findings(3, "A")))
+    r = cli.apply_llm(fp, limit=3)
+    assert r["called"] == 3 and cli._judge_usage()["calls"] == 3
+    fp.write_text(json.dumps({**findings(2, "B"), **findings(1, "C")}))
+    r = cli.apply_llm(fp, limit=3)  # 같은 날 두 번째 실행: 새 호출 0, 캐시 1건만
+    assert r["called"] == 0 and r["cached"] == 1 and r["skipped_cap"] == 2 and r["day_used"] == 3
+    assert llm_judge._call_cli("p", "m", "e")[0] == {"ok": True}  # 막았던 호출 함수는 되돌린다
+    monkeypatch.setattr(cli.time, "strftime", lambda f: "2099-01-01")  # 날짜가 바뀌면 다시 0부터
+    assert cli._judge_usage()["calls"] == 0

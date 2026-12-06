@@ -468,7 +468,8 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
               cached_only: bool = False, deadline: float | None = None) -> dict:
     """후보에 LLM 2차 판정을 붙인다(등급은 바꾸지 않음). 판정은 근거 해시(evidence_hash)에 묶는다.
 
-    - 하루 상한 limit 건(새 호출·캐시 모두 셈), 추천 가능성이 높은 순(_llm_order).
+    - 실행당 limit 건(새 호출·캐시 모두 셈), 추천 가능성이 높은 순(_llm_order).
+    - 하루 새 호출도 limit 건(data/llm_cache/judge_usage.json, 같은 날 여러 번 실행해도). 넘으면 캐시 판정만 쓴다.
     - 근거 해시가 같은 기존 판정은 그대로 두고, 다르면 다시 판정(llm_judge 캐시가 있으면 호출 없이 재검증).
     - cached_only: 캐시에 있는 것만(새 호출 없음) — 시험·개발용.
     - 건당 실패는 건너뛰고 센다.
@@ -491,11 +492,17 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
     st = {"judged": 0, "cached": 0, "called": 0, "failed": 0, "skipped_cap": 0, "skipped_uncached": 0, "skipped_budget": 0}
     blocked = []
     saved = _block_llm_calls(blocked) if cached_only else {}
+    usage = _judge_usage()
+    day_blocked = False
     try:
         for nid, v in todo:
             if st["judged"] + st["failed"] >= limit:
                 st["skipped_cap"] += 1
                 continue
+            if not cached_only and not day_blocked and usage["calls"] >= limit:
+                saved = {**_block_llm_calls(blocked), **saved}  # 하루 새 호출 상한 — 이제부터 캐시만
+                day_blocked = True
+                st["day_used"] = usage["calls"]
             if deadline is not None and time.time() > deadline:
                 st["skipped_budget"] += 1
                 continue
@@ -508,20 +515,46 @@ def apply_llm(findings_path: Path | None = None, grades=G.LLM, only: set[str] | 
                 print(f"  LLM 판정 실패 {nid}: {type(e).__name__}: {e}")
                 continue
             if not r:
-                if cached_only and len(blocked) > n_blocked:
+                if day_blocked and len(blocked) > n_blocked:
+                    st["skipped_cap"] += 1  # 하루 새 호출 상한(실패 아님)
+                elif cached_only and len(blocked) > n_blocked:
                     st["skipped_uncached"] += 1  # 캐시에 없는 판정이 있어 건너뜀(실패 아님)
                 else:
                     st["failed"] += 1
+                    if not day_blocked and not cached_only:
+                        _judge_usage(add=1, usage=usage)  # 실패해도 호출은 썼다
                 continue
             r["evidence_hash"] = v.get("evidence_hash")
             v["llm"] = r
             st["judged"] += 1
             st["cached" if r.get("cached") else "called"] += 1
+            if not r.get("cached"):
+                _judge_usage(add=1, usage=usage)
     finally:
         for fn, f0 in saved.items():
             setattr(llm_judge, fn, f0)
     fp.write_text(json.dumps(findings, ensure_ascii=False, indent=1))
     return {"status": "적용", "reason": "", **st}
+
+
+def _judge_usage(add: int = 0, usage: dict | None = None) -> dict:
+    """LLM 2차 판정의 오늘 새 호출 건수(공고 기준). add 만큼 더해 저장한다. 날짜가 바뀌면 0 부터."""
+    from . import llm_judge
+
+    p = llm_judge.CACHE / "judge_usage.json"
+    day = time.strftime("%Y-%m-%d")
+    if usage is None or usage.get("day") != day:
+        try:
+            usage = json.loads(p.read_text()) if p.exists() else {}
+        except ValueError:
+            usage = {}
+        if usage.get("day") != day:
+            usage = {"day": day, "calls": 0}
+    if add:
+        usage["calls"] += add
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(usage))
+    return usage
 
 
 def _block_llm_calls(blocked: list) -> dict:
